@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load path — Global bending: vertical 6000 N at mid-wheelbase, simply supported at axles</title>
+<style>
+body{font-family:system-ui,Segoe UI,Helvetica,Arial,sans-serif;margin:0;padding:24px;background:#eef0f4;color:#1c1c22;}
+.wrap{max-width:1080px;margin:0 auto;}
+h1{font-size:20px;margin:0 0 4px;} .sub{color:#555;margin:0 0 16px;font-size:14px;}
+.card{background:#fff;border:1px solid #dfe1e8;border-radius:10px;padding:16px;margin-bottom:18px;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.views{display:flex;gap:16px;flex-wrap:wrap;}
+.view{flex:1 1 360px;min-width:300px;}
+.kpis{display:flex;gap:24px;flex-wrap:wrap;}
+.kpi{min-width:150px;} .kpi .v{font-size:22px;font-weight:700;}
+.kpi .l{font-size:12px;color:#666;text-transform:uppercase;letter-spacing:.04em;}
+table{border-collapse:collapse;width:100%;font-size:13px;}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid #eceef2;}
+th:first-child,td:first-child{text-align:left;}
+.legend{display:flex;gap:20px;align-items:center;font-size:13px;color:#333;flex-wrap:wrap;}
+.sw{display:inline-block;width:26px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px;}
+.note{font-size:12px;color:#777;margin-top:10px;line-height:1.5;}
+</style></head><body><div class="wrap">
+<h1>cynistruct load-path solver</h1>
+<p class="sub">Global bending: vertical 6000 N at mid-wheelbase, simply supported at axles &nbsp;·&nbsp; units N, mm, MPa</p>
+<div class="card"><div class="kpis">
+<div class="kpi"><div class="v">338.7 N/mm</div><div class="l">stiffness</div></div>
+<div class="kpi"><div class="v">-17.72 mm</div><div class="l">deflection</div></div>
+<div class="kpi"><div class="v">6000 N</div><div class="l">applied load</div></div>
+<div class="kpi"><div class="v">611.3 N</div><div class="l">peak |axial|</div></div>
+</div></div>
+<div class="card"><div class="views">
+<div class="view"><svg viewBox="0 0 520 360" width="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+<rect x="0" y="0" width="520" height="360" fill="#fbfbfd" stroke="#d8d8e0"/>
+<text x="10" y="18" font-family="sans-serif" font-size="13" font-weight="bold" fill="#333">Side view (X-Z)</text>
+<line x1="28" y1="241.44" x2="28" y2="241.44" stroke="#2e6f95" stroke-width="1.961" stroke-linecap="round"/>
+<line x1="28" y1="28" x2="28" y2="28" stroke="#d1495b" stroke-width="2.099" stroke-linecap="round"/>
+<line x1="28" y1="241.44" x2="28" y2="28" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="28" y1="241.44" x2="28" y2="28" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="492" y1="241.44" x2="492" y2="241.44" stroke="#2e6f95" stroke-width="1.961" stroke-linecap="round"/>
+<line x1="492" y1="28" x2="492" y2="28" stroke="#d1495b" stroke-width="2.099" stroke-linecap="round"/>
+<line x1="492" y1="241.44" x2="492" y2="28" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="492" y1="241.44" x2="492" y2="28" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="28" y1="241.44" x2="260" y2="241.44" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="260" y1="241.44" x2="492" y2="241.44" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="28" y1="241.44" x2="260" y2="241.44" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="260" y1="241.44" x2="492" y2="241.44" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="28" y1="28" x2="492" y2="28" stroke="#2e6f95" stroke-width="5.451" stroke-linecap="round"/>
+<line x1="28" y1="28" x2="492" y2="28" stroke="#2e6f95" stroke-width="5.451" stroke-linecap="round"/>
+<line x1="260" y1="241.44" x2="260" y2="241.44" stroke="#2e6f95" stroke-width="2.969" stroke-linecap="round"/>
+<line x1="28" y1="28" x2="492" y2="28" stroke="#2e6f95" stroke-width="3.294" stroke-linecap="round"/>
+<line x1="28" y1="28" x2="492" y2="28" stroke="#2e6f95" stroke-width="3.294" stroke-linecap="round"/>
+<line x1="28" y1="241.44" x2="260" y2="241.44" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<line x1="28" y1="241.44" x2="260" y2="241.44" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<line x1="492" y1="241.44" x2="260" y2="241.44" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<line x1="492" y1="241.44" x2="260" y2="241.44" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<circle cx="28" cy="241.44" r="2.6" fill="#2b2b2b"/>
+<circle cx="28" cy="241.44" r="2.6" fill="#2b2b2b"/>
+<circle cx="28" cy="28" r="2.6" fill="#2b2b2b"/>
+<circle cx="28" cy="28" r="2.6" fill="#2b2b2b"/>
+<circle cx="492" cy="241.44" r="2.6" fill="#2b2b2b"/>
+<circle cx="492" cy="241.44" r="2.6" fill="#2b2b2b"/>
+<circle cx="492" cy="28" r="2.6" fill="#2b2b2b"/>
+<circle cx="492" cy="28" r="2.6" fill="#2b2b2b"/>
+<circle cx="260" cy="241.44" r="2.6" fill="#2b2b2b"/>
+<circle cx="260" cy="241.44" r="2.6" fill="#2b2b2b"/>
+</svg>
+</div>
+<div class="view"><svg viewBox="0 0 520 360" width="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+<rect x="0" y="0" width="520" height="360" fill="#fbfbfd" stroke="#d8d8e0"/>
+<text x="10" y="18" font-family="sans-serif" font-size="13" font-weight="bold" fill="#333">Isometric</text>
+<line x1="146.893" y1="140.774" x2="28" y2="209.419" stroke="#2e6f95" stroke-width="1.961" stroke-linecap="round"/>
+<line x1="146.893" y1="28" x2="28" y2="96.6452" stroke="#d1495b" stroke-width="2.099" stroke-linecap="round"/>
+<line x1="146.893" y1="140.774" x2="146.893" y2="28" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="28" y1="209.419" x2="28" y2="96.6452" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="359.203" y1="263.355" x2="240.31" y2="332" stroke="#2e6f95" stroke-width="1.961" stroke-linecap="round"/>
+<line x1="359.203" y1="150.581" x2="240.31" y2="219.226" stroke="#d1495b" stroke-width="2.099" stroke-linecap="round"/>
+<line x1="359.203" y1="263.355" x2="359.203" y2="150.581" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="240.31" y1="332" x2="240.31" y2="219.226" stroke="#9aa0a6" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="146.893" y1="140.774" x2="253.048" y2="202.065" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="253.048" y1="202.065" x2="359.203" y2="263.355" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="28" y1="209.419" x2="134.155" y2="270.71" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="134.155" y1="270.71" x2="240.31" y2="332" stroke="#d1495b" stroke-width="6.4" stroke-linecap="round"/>
+<line x1="146.893" y1="28" x2="359.203" y2="150.581" stroke="#2e6f95" stroke-width="5.451" stroke-linecap="round"/>
+<line x1="28" y1="96.6452" x2="240.31" y2="219.226" stroke="#2e6f95" stroke-width="5.451" stroke-linecap="round"/>
+<line x1="253.048" y1="202.065" x2="134.155" y2="270.71" stroke="#2e6f95" stroke-width="2.969" stroke-linecap="round"/>
+<line x1="146.893" y1="28" x2="240.31" y2="219.226" stroke="#2e6f95" stroke-width="3.294" stroke-linecap="round"/>
+<line x1="28" y1="96.6452" x2="359.203" y2="150.581" stroke="#2e6f95" stroke-width="3.294" stroke-linecap="round"/>
+<line x1="146.893" y1="140.774" x2="134.155" y2="270.71" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<line x1="28" y1="209.419" x2="253.048" y2="202.065" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<line x1="359.203" y1="263.355" x2="134.155" y2="270.71" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<line x1="240.31" y1="332" x2="253.048" y2="202.065" stroke="#d1495b" stroke-width="2.455" stroke-linecap="round"/>
+<circle cx="146.893" cy="140.774" r="2.6" fill="#2b2b2b"/>
+<circle cx="28" cy="209.419" r="2.6" fill="#2b2b2b"/>
+<circle cx="146.893" cy="28" r="2.6" fill="#2b2b2b"/>
+<circle cx="28" cy="96.6452" r="2.6" fill="#2b2b2b"/>
+<circle cx="359.203" cy="263.355" r="2.6" fill="#2b2b2b"/>
+<circle cx="240.31" cy="332" r="2.6" fill="#2b2b2b"/>
+<circle cx="359.203" cy="150.581" r="2.6" fill="#2b2b2b"/>
+<circle cx="240.31" cy="219.226" r="2.6" fill="#2b2b2b"/>
+<circle cx="253.048" cy="202.065" r="2.6" fill="#2b2b2b"/>
+<circle cx="134.155" cy="270.71" r="2.6" fill="#2b2b2b"/>
+</svg>
+</div>
+</div>
+<div class="legend" style="margin-top:12px;">
+<span><span class="sw" style="background:#d1495b;"></span>tension</span>
+<span><span class="sw" style="background:#2e6f95;"></span>compression</span>
+<span><span class="sw" style="background:#9aa0a6;"></span>~zero axial</span>
+<span>stroke width &prop; |axial force|</span>
+</div></div>
+<div class="card"><h1 style="font-size:15px;margin:0 0 10px;">Peak members (by |axial|)</h1>
+<table><thead><tr><th>member</th><th>axial (N)</th><th>sense</th><th>&sigma;<sub>ax</sub> (MPa)</th><th>util</th><th>length (mm)</th></tr></thead><tbody>
+<tr><td>railL_f</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
+<tr><td>railR_f</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
+<tr><td>railR_r</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
+<tr><td>railL_r</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
+<tr><td>roofR</td><td>-495.29</td><td style="text-align:right;">compression</td><td>-0.7241</td><td>0.338%</td><td>2500</td></tr>
+<tr><td>roofL</td><td>-495.29</td><td style="text-align:right;">compression</td><td>-0.7241</td><td>0.338%</td><td>2500</td></tr>
+</tbody></table>
+<p class="note">This visualization <b>informs and checks</b> load-path faithfulness; it does <b>not certify</b>. Joints are modelled rigid in v0 — bonded/riveted aluminium joint compliance (the dominant real uncertainty) is out of scope. See loadpath/README.md.</p>
+</div>
+</div></body></html>

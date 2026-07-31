@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 752" width="1000" height="752">
+<rect x="0" y="0" width="1000" height="752" fill="#eef0f4"/>
+<text x="16" y="28" font-family="sans-serif" font-size="18" font-weight="bold" fill="#1c1c22">Frame geometry &#183; 10 nodes, 21 members</text>
+<text x="16" y="48" font-family="sans-serif" font-size="12" fill="#555">X fore/aft (+ rear), Y lateral (+ right), Z vertical (+ up) &#183; 10 nodes, 21 members &#183; units mm</text>
+<g transform="translate(16,62)">
+<rect x="0" y="0" width="477" height="330" rx="6" fill="#ffffff" stroke="#d8d8e0"/>
+<text x="12" y="19" font-family="sans-serif" font-size="13" font-weight="bold" fill="#333">Isometric</text>
+<line x1="197.6" y1="128.7" x2="93.6" y2="188.7" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="197.6" y1="30" x2="93.6" y2="90.06" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="197.6" y1="128.7" x2="197.6" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="93.6" y1="188.7" x2="93.6" y2="90.06" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="383.4" y1="235.9" x2="279.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="383.4" y1="137.3" x2="279.4" y2="197.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="383.4" y1="235.9" x2="383.4" y2="137.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="279.4" y1="296" x2="279.4" y2="197.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="197.6" y1="128.7" x2="290.5" y2="182.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="290.5" y1="182.3" x2="383.4" y2="235.9" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="93.6" y1="188.7" x2="186.5" y2="242.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="186.5" y1="242.4" x2="279.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="197.6" y1="30" x2="383.4" y2="137.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="93.6" y1="90.06" x2="279.4" y2="197.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="290.5" y1="182.3" x2="186.5" y2="242.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="197.6" y1="30" x2="279.4" y2="197.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="93.6" y1="90.06" x2="383.4" y2="137.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="197.6" y1="128.7" x2="186.5" y2="242.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="93.6" y1="188.7" x2="290.5" y2="182.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="383.4" y1="235.9" x2="186.5" y2="242.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="279.4" y1="296" x2="290.5" y2="182.3" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="197.6" cy="128.7" r="2.6" fill="#2b2b2b"/>
+<text x="201.6" y="124.7" font-family="sans-serif" font-size="9" fill="#555">FL</text>
+<circle cx="93.6" cy="188.7" r="2.6" fill="#2b2b2b"/>
+<text x="97.6" y="184.7" font-family="sans-serif" font-size="9" fill="#555">FR</text>
+<circle cx="197.6" cy="30" r="2.6" fill="#2b2b2b"/>
+<text x="201.6" y="26" font-family="sans-serif" font-size="9" fill="#555">FUL</text>
+<circle cx="93.6" cy="90.06" r="2.6" fill="#2b2b2b"/>
+<text x="97.6" y="86.06" font-family="sans-serif" font-size="9" fill="#555">FUR</text>
+<circle cx="383.4" cy="235.9" r="2.6" fill="#2b2b2b"/>
+<text x="387.4" y="231.9" font-family="sans-serif" font-size="9" fill="#555">RL</text>
+<circle cx="279.4" cy="296" r="2.6" fill="#2b2b2b"/>
+<text x="283.4" y="292" font-family="sans-serif" font-size="9" fill="#555">RR</text>
+<circle cx="383.4" cy="137.3" r="2.6" fill="#2b2b2b"/>
+<text x="387.4" y="133.3" font-family="sans-serif" font-size="9" fill="#555">RUL</text>
+<circle cx="279.4" cy="197.3" r="2.6" fill="#2b2b2b"/>
+<text x="283.4" y="193.3" font-family="sans-serif" font-size="9" fill="#555">RUR</text>
+<circle cx="290.5" cy="182.3" r="2.6" fill="#2b2b2b"/>
+<text x="294.5" y="178.3" font-family="sans-serif" font-size="9" fill="#555">ML</text>
+<circle cx="186.5" cy="242.4" r="2.6" fill="#2b2b2b"/>
+<text x="190.5" y="238.4" font-family="sans-serif" font-size="9" fill="#555">MR</text>
+<line x1="417" y1="52" x2="431.7" y2="60.5" stroke="#c0392b" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="439.5,65 429.5,64.4 434,56.6" fill="#c0392b"/>
+<text x="443.8" y="70.5" font-family="sans-serif" font-size="10" font-weight="bold" fill="#c0392b">X</text>
+<line x1="417" y1="52" x2="402.3" y2="60.5" stroke="#27ae60" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="394.5,65 400,56.6 404.5,64.4" fill="#27ae60"/>
+<text x="390.2" y="70.5" font-family="sans-serif" font-size="10" font-weight="bold" fill="#27ae60">Y</text>
+<line x1="417" y1="52" x2="417" y2="35" stroke="#2c3e90" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="417,26 421.5,35 412.5,35" fill="#2c3e90"/>
+<text x="417" y="24" font-family="sans-serif" font-size="10" font-weight="bold" fill="#2c3e90">Z</text>
+<line x1="16" y1="316" x2="101.8" y2="316" stroke="#333" stroke-width="2"/>
+<line x1="16" y1="312" x2="16" y2="320" stroke="#333" stroke-width="2"/>
+<line x1="101.8" y1="312" x2="101.8" y2="320" stroke="#333" stroke-width="2"/>
+<text x="107.8" y="319" font-family="sans-serif" font-size="10" fill="#333">1000 mm</text>
+</g>
+<g transform="translate(507,62)">
+<rect x="0" y="0" width="477" height="330" rx="6" fill="#ffffff" stroke="#d8d8e0"/>
+<text x="12" y="19" font-family="sans-serif" font-size="13" font-weight="bold" fill="#333">Side (X-Z, from +Y)</text>
+<line x1="16" y1="265.4" x2="16" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="60.65" x2="16" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="265.4" x2="16" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="265.4" x2="16" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="265.4" x2="461" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="60.65" x2="461" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="265.4" x2="461" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="265.4" x2="461" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="265.4" x2="238.5" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="238.5" y1="265.4" x2="461" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="265.4" x2="238.5" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="238.5" y1="265.4" x2="461" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="60.65" x2="461" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="60.65" x2="461" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="238.5" y1="265.4" x2="238.5" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="60.65" x2="461" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="60.65" x2="461" y2="60.65" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="265.4" x2="238.5" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="265.4" x2="238.5" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="265.4" x2="238.5" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="265.4" x2="238.5" y2="265.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="16" cy="265.4" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="261.4" font-family="sans-serif" font-size="9" fill="#555">FL</text>
+<circle cx="16" cy="265.4" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="261.4" font-family="sans-serif" font-size="9" fill="#555">FR</text>
+<circle cx="16" cy="60.65" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="56.65" font-family="sans-serif" font-size="9" fill="#555">FUL</text>
+<circle cx="16" cy="60.65" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="56.65" font-family="sans-serif" font-size="9" fill="#555">FUR</text>
+<circle cx="461" cy="265.4" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="261.4" font-family="sans-serif" font-size="9" fill="#555">RL</text>
+<circle cx="461" cy="265.4" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="261.4" font-family="sans-serif" font-size="9" fill="#555">RR</text>
+<circle cx="461" cy="60.65" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="56.65" font-family="sans-serif" font-size="9" fill="#555">RUL</text>
+<circle cx="461" cy="60.65" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="56.65" font-family="sans-serif" font-size="9" fill="#555">RUR</text>
+<circle cx="238.5" cy="265.4" r="2.6" fill="#2b2b2b"/>
+<text x="242.5" y="261.4" font-family="sans-serif" font-size="9" fill="#555">ML</text>
+<circle cx="238.5" cy="265.4" r="2.6" fill="#2b2b2b"/>
+<text x="242.5" y="261.4" font-family="sans-serif" font-size="9" fill="#555">MR</text>
+<line x1="417" y1="52" x2="434" y2="52" stroke="#c0392b" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="443,52 434,56.5 434,47.5" fill="#c0392b"/>
+<text x="448" y="55" font-family="sans-serif" font-size="10" font-weight="bold" fill="#c0392b">X</text>
+<line x1="417" y1="52" x2="417" y2="35" stroke="#2c3e90" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="417,26 421.5,35 412.5,35" fill="#2c3e90"/>
+<text x="417" y="24" font-family="sans-serif" font-size="10" font-weight="bold" fill="#2c3e90">Z</text>
+<line x1="16" y1="316" x2="105" y2="316" stroke="#333" stroke-width="2"/>
+<line x1="16" y1="312" x2="16" y2="320" stroke="#333" stroke-width="2"/>
+<line x1="105" y1="312" x2="105" y2="320" stroke="#333" stroke-width="2"/>
+<text x="111" y="319" font-family="sans-serif" font-size="10" fill="#333">500 mm</text>
+</g>
+<g transform="translate(16,406)">
+<rect x="0" y="0" width="477" height="330" rx="6" fill="#ffffff" stroke="#d8d8e0"/>
+<text x="12" y="19" font-family="sans-serif" font-size="13" font-weight="bold" fill="#333">Front (Y-Z, from front)</text>
+<line x1="76.59" y1="296" x2="400.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="30" x2="400.4" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="76.59" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="296" x2="400.4" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="400.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="30" x2="400.4" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="76.59" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="296" x2="400.4" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="76.59" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="76.59" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="296" x2="400.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="296" x2="400.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="30" x2="76.59" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="30" x2="400.4" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="400.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="30" x2="400.4" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="30" x2="76.59" y2="30" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="400.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="296" x2="76.59" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="76.59" y1="296" x2="400.4" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="400.4" y1="296" x2="76.59" y2="296" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="76.59" cy="296" r="2.6" fill="#2b2b2b"/>
+<text x="80.59" y="292" font-family="sans-serif" font-size="9" fill="#555">FL</text>
+<circle cx="400.4" cy="296" r="2.6" fill="#2b2b2b"/>
+<text x="404.4" y="292" font-family="sans-serif" font-size="9" fill="#555">FR</text>
+<circle cx="76.59" cy="30" r="2.6" fill="#2b2b2b"/>
+<text x="80.59" y="26" font-family="sans-serif" font-size="9" fill="#555">FUL</text>
+<circle cx="400.4" cy="30" r="2.6" fill="#2b2b2b"/>
+<text x="404.4" y="26" font-family="sans-serif" font-size="9" fill="#555">FUR</text>
+<circle cx="76.59" cy="296" r="2.6" fill="#2b2b2b"/>
+<text x="80.59" y="292" font-family="sans-serif" font-size="9" fill="#555">RL</text>
+<circle cx="400.4" cy="296" r="2.6" fill="#2b2b2b"/>
+<text x="404.4" y="292" font-family="sans-serif" font-size="9" fill="#555">RR</text>
+<circle cx="76.59" cy="30" r="2.6" fill="#2b2b2b"/>
+<text x="80.59" y="26" font-family="sans-serif" font-size="9" fill="#555">RUL</text>
+<circle cx="400.4" cy="30" r="2.6" fill="#2b2b2b"/>
+<text x="404.4" y="26" font-family="sans-serif" font-size="9" fill="#555">RUR</text>
+<circle cx="76.59" cy="296" r="2.6" fill="#2b2b2b"/>
+<text x="80.59" y="292" font-family="sans-serif" font-size="9" fill="#555">ML</text>
+<circle cx="400.4" cy="296" r="2.6" fill="#2b2b2b"/>
+<text x="404.4" y="292" font-family="sans-serif" font-size="9" fill="#555">MR</text>
+<line x1="417" y1="52" x2="434" y2="52" stroke="#27ae60" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="443,52 434,56.5 434,47.5" fill="#27ae60"/>
+<text x="448" y="55" font-family="sans-serif" font-size="10" font-weight="bold" fill="#27ae60">Y</text>
+<line x1="417" y1="52" x2="417" y2="35" stroke="#2c3e90" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="417,26 421.5,35 412.5,35" fill="#2c3e90"/>
+<text x="417" y="24" font-family="sans-serif" font-size="10" font-weight="bold" fill="#2c3e90">Z</text>
+<line x1="16" y1="316" x2="131.7" y2="316" stroke="#333" stroke-width="2"/>
+<line x1="16" y1="312" x2="16" y2="320" stroke="#333" stroke-width="2"/>
+<line x1="131.7" y1="312" x2="131.7" y2="320" stroke="#333" stroke-width="2"/>
+<text x="137.7" y="319" font-family="sans-serif" font-size="10" fill="#333">500 mm</text>
+</g>
+<g transform="translate(507,406)">
+<rect x="0" y="0" width="477" height="330" rx="6" fill="#ffffff" stroke="#d8d8e0"/>
+<text x="12" y="19" font-family="sans-serif" font-size="13" font-weight="bold" fill="#333">Top (X-Y, from above)</text>
+<line x1="16" y1="38.4" x2="16" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="38.4" x2="16" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="38.4" x2="16" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="287.6" x2="16" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="38.4" x2="461" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="38.4" x2="461" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="38.4" x2="461" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="287.6" x2="461" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="38.4" x2="238.5" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="238.5" y1="38.4" x2="461" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="287.6" x2="238.5" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="238.5" y1="287.6" x2="461" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="38.4" x2="461" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="287.6" x2="461" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="238.5" y1="38.4" x2="238.5" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="38.4" x2="461" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="287.6" x2="461" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="38.4" x2="238.5" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="16" y1="287.6" x2="238.5" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="38.4" x2="238.5" y2="287.6" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="461" y1="287.6" x2="238.5" y2="38.4" stroke="#5b6470" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="16" cy="38.4" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="34.4" font-family="sans-serif" font-size="9" fill="#555">FL</text>
+<circle cx="16" cy="287.6" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="283.6" font-family="sans-serif" font-size="9" fill="#555">FR</text>
+<circle cx="16" cy="38.4" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="34.4" font-family="sans-serif" font-size="9" fill="#555">FUL</text>
+<circle cx="16" cy="287.6" r="2.6" fill="#2b2b2b"/>
+<text x="20" y="283.6" font-family="sans-serif" font-size="9" fill="#555">FUR</text>
+<circle cx="461" cy="38.4" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="34.4" font-family="sans-serif" font-size="9" fill="#555">RL</text>
+<circle cx="461" cy="287.6" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="283.6" font-family="sans-serif" font-size="9" fill="#555">RR</text>
+<circle cx="461" cy="38.4" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="34.4" font-family="sans-serif" font-size="9" fill="#555">RUL</text>
+<circle cx="461" cy="287.6" r="2.6" fill="#2b2b2b"/>
+<text x="465" y="283.6" font-family="sans-serif" font-size="9" fill="#555">RUR</text>
+<circle cx="238.5" cy="38.4" r="2.6" fill="#2b2b2b"/>
+<text x="242.5" y="34.4" font-family="sans-serif" font-size="9" fill="#555">ML</text>
+<circle cx="238.5" cy="287.6" r="2.6" fill="#2b2b2b"/>
+<text x="242.5" y="283.6" font-family="sans-serif" font-size="9" fill="#555">MR</text>
+<line x1="417" y1="52" x2="434" y2="52" stroke="#c0392b" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="443,52 434,56.5 434,47.5" fill="#c0392b"/>
+<text x="448" y="55" font-family="sans-serif" font-size="10" font-weight="bold" fill="#c0392b">X</text>
+<line x1="417" y1="52" x2="417" y2="69" stroke="#27ae60" stroke-width="1.6" stroke-linecap="round"/>
+<polygon points="417,78 412.5,69 421.5,69" fill="#27ae60"/>
+<text x="417" y="86" font-family="sans-serif" font-size="10" font-weight="bold" fill="#27ae60">Y</text>
+<line x1="16" y1="316" x2="105" y2="316" stroke="#333" stroke-width="2"/>
+<line x1="16" y1="312" x2="16" y2="320" stroke="#333" stroke-width="2"/>
+<line x1="105" y1="312" x2="105" y2="320" stroke="#333" stroke-width="2"/>
+<text x="111" y="319" font-family="sans-serif" font-size="10" fill="#333">500 mm</text>
+</g>
+</svg>

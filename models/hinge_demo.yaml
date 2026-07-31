@@ -1,0 +1,23 @@
+# Free-free (unsupported) two-beam chain A-B-C with an UNINTENDED HINGE: the
+# z-bending moment is released at member BC's B-end (a joint rate of 0 = full
+# release). A generic mechanism demonstrator for `loadpath --diagnose`, NOT a
+# vehicle model. Expected B2 result: 6 rigid-body modes + 1 mechanism (part BC
+# swings about the hinge at B), verdict = mechanism.
+units: {force: N, length: mm, stress: MPa}
+materials:
+  - id: alu
+    E_MPa: 68000
+    poisson: 0.33
+sections:
+  - id: rail
+    A_mm2: 684
+    Iy_mm4: 200000
+    Iz_mm4: 320000
+    J_mm4: 380000
+nodes:
+  - {id: A, x: 0,    y: 0, z: 0}
+  - {id: B, x: 1000, y: 0, z: 0}
+  - {id: C, x: 2000, y: 0, z: 0}
+members:
+  - {id: AB, from: A, to: B, section: rail, material: alu}
+  - {id: BC, from: B, to: C, section: rail, material: alu, joint: {end1: {krz: 0}, end2: {}}}

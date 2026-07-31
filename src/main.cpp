@@ -1,0 +1,333 @@
+// main.cpp — thin CLI for the cynistruct load-path solver.
+//
+// @design 2026-07-20 — WIRING ONLY (AGENTS.md host-main rule): parse args, call
+// the unit-tested header helpers (model_io / loadcases / report / svg_view /
+// frame_gen), write files, print a summary. No decision logic lives here.
+//
+// Usage:
+//   loadpath <model.yaml> --case bending|torsion|point [--load N] --out <prefix>
+//       -> writes <prefix>.txt, <prefix>.json, <prefix>.html; prints a summary.
+//   loadpath --gen-2door <out.yaml>
+//       -> regenerates the generic 2-door model file (reproducible generator).
+
+#include <cstdio>
+#include <fstream>
+#include <string>
+
+#include "loadpath/diagnostics.hpp"
+#include "loadpath/frame_gen.hpp"
+#include "loadpath/joint_library.hpp"
+#include "loadpath/joint_payoff.hpp"
+#include "loadpath/loadcases.hpp"
+#include "loadpath/model_io.hpp"
+#include "loadpath/report.hpp"
+#include "loadpath/scenario_cases.hpp"
+#include "loadpath/standalone_svg.hpp"
+#include "loadpath/svg_view.hpp"
+
+using namespace loadpath;
+
+namespace {
+
+int usage() {
+  std::fprintf(stderr,
+      "usage: loadpath <model.yaml> --case <case> [opts] --out <prefix>\n"
+      "  <case>: bending|torsion|point            (stiffness cases; --load N)\n"
+      "          accel|brake|corner|bump          (inertial g-field; --g <g>)\n"
+      "          frontal                          (crash analog; --g <g>, ~30)\n"
+      "          roofcrush                        (FMVSS 216a analog; --swr <v>)\n"
+      "  opts:  --load N   applied load [N] for bending/torsion/point\n"
+      "         --g <mag>  g-field magnitude [g] for accel/brake/corner/bump/frontal\n"
+      "         --swr <v>  strength-to-weight target for roofcrush (216a: 3.0)\n"
+      "         --svg      also write <prefix>_geometry.svg + <prefix>_loadpath.svg\n"
+      "         --joints <class>  override member joints: rigid | weld_bond\n"
+      "                           (default: whatever the model specifies, else rigid)\n"
+      "         --joints-lib <f>  joint-class library YAML (default: built-in rates)\n"
+      "       loadpath --payoff <model.yaml> [--joints-lib f] [--out-dir dir]\n"
+      "                           rigid-vs-weld_bond payoff table + sensitivity sweep;\n"
+      "                           writes <dir>/joint_payoff.json + joint_sensitivity.json\n"
+      "       loadpath --diagnose <model.yaml> [--case <case>] [--joints-lib f]\n"
+      "                           [--expected-rbm <n>]\n"
+      "                           model-completeness diagnostics (well-posed / floating /\n"
+      "                           under-constrained / mechanism / indefinite); text + JSON.\n"
+      "                           With --case, applies that case's supports+loads first\n"
+      "                           (so a well-posed deck reports epsilon).\n"
+      "                           --expected-rbm <n>: intended free (rigid-body) mode\n"
+      "                           count for a support-free deck (default 6). A declared\n"
+      "                           multi-body / body-on-frame deck (e.g. n=12 for two\n"
+      "                           free bodies) is then not false-flagged as a mechanism.\n"
+      "       loadpath --gen-2door <out.yaml>\n");
+  return 2;
+}
+
+// Human label for a node id (falls back to the raw id).
+std::string peakLabel(const ModelDoc& doc, NodeId id) {
+  if (id >= 0 && id < static_cast<NodeId>(doc.nodeLabel.size()))
+    return doc.nodeLabel[id];
+  return std::to_string(id);
+}
+
+// Map a --case token to the LoadCase enum. Returns false on an unknown token.
+bool parseLoadCase(const std::string& name, LoadCase& out) {
+  if (name == "bending") out = LoadCase::Bending;
+  else if (name == "torsion") out = LoadCase::Torsion;
+  else if (name == "point") out = LoadCase::Point;
+  else if (name == "accel") out = LoadCase::Accel;
+  else if (name == "brake") out = LoadCase::Brake;
+  else if (name == "corner") out = LoadCase::Corner;
+  else if (name == "bump") out = LoadCase::Bump;
+  else if (name == "frontal") out = LoadCase::Frontal;
+  else if (name == "roofcrush") out = LoadCase::RoofCrush;
+  else return false;
+  return true;
+}
+
+bool isScenario(LoadCase c) {
+  switch (c) {
+    case LoadCase::Accel: case LoadCase::Brake: case LoadCase::Corner:
+    case LoadCase::Bump: case LoadCase::Frontal: case LoadCase::RoofCrush:
+      return true;
+    default: return false;
+  }
+}
+
+bool writeFile(const std::string& path, const std::string& content) {
+  std::ofstream out(path);
+  if (!out) { std::fprintf(stderr, "error: cannot write '%s'\n", path.c_str()); return false; }
+  out << content;
+  return true;
+}
+
+// Default per-case load magnitude [N] when --load is not given. Only the
+// stiffness cases consult this; scenario cases carry their own g/SWR defaults.
+double defaultLoad(LoadCase c) {
+  switch (c) {
+    case LoadCase::Bending: return 6000.0;
+    case LoadCase::Torsion: return 3000.0;
+    case LoadCase::Point:   return 4000.0;
+    default:                return 1000.0;
+  }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  std::string modelPath, caseName, outPrefix, genPath, jointsOverride;
+  std::string jointsLib, outDir = "reports";
+  bool haveLoad = false, haveG = false, haveSwr = false;
+  bool wantSvg = false, wantPayoff = false, wantDiagnose = false;
+  double load = 0.0, gMag = 0.0, swr = 0.0;
+  int expectedRbm = 6;  // --diagnose: intended free-mode count for a support-free deck
+
+  for (int i = 1; i < argc; ++i) {
+    std::string a = argv[i];
+    auto next = [&](const char* what) -> std::string {
+      if (i + 1 >= argc) { std::fprintf(stderr, "error: %s needs a value\n", what); std::exit(usage()); }
+      return argv[++i];
+    };
+    if (a == "--case") caseName = next("--case");
+    else if (a == "--out") outPrefix = next("--out");
+    else if (a == "--load") { load = std::stod(next("--load")); haveLoad = true; }
+    else if (a == "--g") { gMag = std::stod(next("--g")); haveG = true; }
+    else if (a == "--swr") { swr = std::stod(next("--swr")); haveSwr = true; }
+    else if (a == "--svg") wantSvg = true;
+    else if (a == "--joints") jointsOverride = next("--joints");
+    else if (a == "--joints-lib") jointsLib = next("--joints-lib");
+    else if (a == "--payoff") wantPayoff = true;
+    else if (a == "--diagnose" || a == "--check") wantDiagnose = true;
+    else if (a == "--expected-rbm") expectedRbm = std::stoi(next("--expected-rbm"));
+    else if (a == "--out-dir") outDir = next("--out-dir");
+    else if (a == "--gen-2door") genPath = next("--gen-2door");
+    else if (a == "-h" || a == "--help") { usage(); return 0; }
+    else if (!a.empty() && a[0] == '-') { std::fprintf(stderr, "error: unknown flag '%s'\n", a.c_str()); return usage(); }
+    else modelPath = a;
+  }
+
+  // Reproducible generator mode.
+  if (!genPath.empty()) {
+    if (!writeFile(genPath, serializeModel(generate2door()))) return 1;
+    std::printf("wrote generic 2-door model -> %s\n", genPath.c_str());
+    return 0;
+  }
+
+  // Payoff mode: rigid-vs-weld_bond table + joint-rate sensitivity sweep. Thin
+  // wiring — the decision logic lives in joint_payoff.hpp (AGENTS.md host-main).
+  if (wantPayoff) {
+    if (modelPath.empty()) { std::fprintf(stderr, "error: --payoff needs a model.yaml\n"); return usage(); }
+    try {
+      JointLibrary lib;
+      bool haveLib = false;
+      if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
+      ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
+      PayoffReport payoff = runPayoff(doc, haveLib ? &lib : nullptr);
+      SweepReport sweep = runSweep(doc, haveLib ? &lib : nullptr);
+      if (!writeFile(outDir + "/joint_payoff.json", payoffJson(payoff))) return 1;
+      if (!writeFile(outDir + "/joint_sensitivity.json", sweepJson(sweep))) return 1;
+      std::printf("loadpath — joint-model payoff (rigid vs weld_bond)\n");
+      std::printf("  model:   %s  (%zu members)\n", modelPath.c_str(), doc.model.members.size());
+      std::printf("  joints:  %s\n", haveLib ? jointsLib.c_str() : "(built-in weld_bond rates)");
+      std::printf("\n%s\n", payoffTable(payoff).c_str());
+      std::printf("  rigid asymptote (lambda->inf): bending %.6g N/mm, torsion %.6g N.m/deg\n",
+                  sweep.rigidBending, sweep.rigidTorsion);
+      std::printf("  wrote:   %s/joint_payoff.json  %s/joint_sensitivity.json\n",
+                  outDir.c_str(), outDir.c_str());
+      return 0;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "error: %s\n", e.what());
+      return 1;
+    }
+  }
+
+  // Diagnostics mode: model-completeness checks (B1/B3/B4/B5). Thin wiring —
+  // decision logic lives in diagnostics.hpp (AGENTS.md host-main rule). Optional
+  // --case applies that case's supports+loads (via the same builders) so a
+  // well-posed deck also reports the post-solve epsilon; without --case the bare
+  // (typically unsupported) deck is diagnosed as-is.
+  if (wantDiagnose) {
+    if (modelPath.empty()) { std::fprintf(stderr, "error: --diagnose needs a model.yaml\n"); return usage(); }
+    try {
+      JointLibrary lib;
+      bool haveLib = false;
+      if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
+      ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
+
+      lp::diag::DiagnosticsReport rep;
+      if (!caseName.empty()) {
+        LoadCase which;
+        if (!parseLoadCase(caseName, which)) { std::fprintf(stderr, "error: unknown --case '%s'\n", caseName.c_str()); return usage(); }
+        if (!haveLoad) load = defaultLoad(which);
+        CaseResult cr;
+        if (isScenario(which)) {
+          ScenarioParams sp;
+          if (haveG) sp.gMag = gMag;
+          if (haveSwr) sp.swr = swr;
+          cr = runScenario(doc, which, sp);
+        } else {
+          cr = runCase(doc, which, load);
+        }
+        rep = lp::diag::diagnose(cr.model, &doc, &cr.result, expectedRbm);
+      } else {
+        rep = lp::diag::diagnose(doc.model, &doc, nullptr, expectedRbm);
+      }
+
+      std::printf("model:   %s  (%zu nodes, %zu members)%s%s\n", modelPath.c_str(),
+                  doc.model.nodes.size(), doc.model.members.size(),
+                  doc.archetype.empty() ? "" : "  archetype=", doc.archetype.c_str());
+      std::printf("%s", lp::diag::diagnosticsText(rep).c_str());
+      std::printf("\n%s\n", lp::diag::diagnosticsJson(rep).c_str());
+      return 0;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "error: %s\n", e.what());
+      return 1;
+    }
+  }
+
+  if (modelPath.empty() || caseName.empty() || outPrefix.empty()) return usage();
+
+  LoadCase which;
+  if (caseName == "bending") which = LoadCase::Bending;
+  else if (caseName == "torsion") which = LoadCase::Torsion;
+  else if (caseName == "point") which = LoadCase::Point;
+  else if (caseName == "accel") which = LoadCase::Accel;
+  else if (caseName == "brake") which = LoadCase::Brake;
+  else if (caseName == "corner") which = LoadCase::Corner;
+  else if (caseName == "bump") which = LoadCase::Bump;
+  else if (caseName == "frontal") which = LoadCase::Frontal;
+  else if (caseName == "roofcrush") which = LoadCase::RoofCrush;
+  else { std::fprintf(stderr, "error: unknown --case '%s'\n", caseName.c_str()); return usage(); }
+
+  if (!haveLoad) load = defaultLoad(which);
+
+  try {
+    JointLibrary lib;
+    bool haveLib = false;
+    if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
+    ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
+
+    // Optional joint-class override (applies to ALL members) — previews the
+    // rigid-vs-weld_bond payoff without editing the model file. Default: keep
+    // whatever the model specifies. Resolves data-driven from the library when
+    // one is given, else joint.hpp's built-in rates.
+    if (!jointsOverride.empty()) {
+      std::optional<MemberJoint> oj;
+      std::string label;
+      if (jointsOverride == "rigid") { label = "rigid"; }
+      else if (haveLib && lib.has(jointsOverride)) {
+        MemberJoint mj = lib.resolve(jointsOverride);
+        if (!mj.allRigid()) oj = mj;
+        label = jointsOverride;
+      } else {
+        const JointClass jc = jointClassFromString(jointsOverride);
+        if (jc != JointClass::Rigid) oj = jointFromClass(jc);
+        label = jointClassName(jc);
+      }
+      for (std::size_t i = 0; i < doc.model.members.size(); ++i) {
+        doc.model.members[i].joint = oj;
+        if (i < doc.memberJointLabel.size()) doc.memberJointLabel[i] = label;
+        else doc.memberJointLabel.push_back(label);
+      }
+    }
+
+    // Route to the right builder: stiffness cases via runCase, scenario /
+    // crash-analog cases via runScenario (mass-driven).
+    CaseResult cr;
+    if (isScenario(which)) {
+      ScenarioParams sp;
+      if (haveG) sp.gMag = gMag;
+      if (haveSwr) sp.swr = swr;
+      cr = runScenario(doc, which, sp);
+    } else {
+      cr = runCase(doc, which, load);
+    }
+
+    // Report against the model that was actually SOLVED, not the base deck.
+    const ModelDoc rdoc = caseDoc(doc, cr);
+    const std::string txt = textReport(rdoc, cr.result);
+    const std::string json = jsonReport(rdoc, cr.result);
+    const std::string html = htmlReport(doc, cr);  // does the swap itself
+    if (!writeFile(outPrefix + ".txt", txt)) return 1;
+    if (!writeFile(outPrefix + ".json", json)) return 1;
+    if (!writeFile(outPrefix + ".html", html)) return 1;
+    if (wantSvg) {
+      if (!writeFile(outPrefix + "_geometry.svg", standaloneGeometrySvg(doc))) return 1;
+      if (!writeFile(outPrefix + "_loadpath.svg", standaloneLoadPathSvg(doc, cr))) return 1;
+    }
+
+    const std::string archTag = doc.archetype.empty() ? std::string() : ("  [archetype: " + doc.archetype + "]");
+    std::printf("loadpath — %s\n", cr.description.c_str());
+    std::printf("  model:     %s%s  (%zu nodes, %zu members)\n", modelPath.c_str(),
+                archTag.c_str(), doc.model.nodes.size(), doc.model.members.size());
+    std::printf("  joints:    %s\n", dominantJointClass(doc).c_str());
+    if (which == LoadCase::Torsion) {
+      std::printf("  stiffness: %.6g %s\n", cr.stiffness, cr.stiffnessUnit.c_str());
+      std::printf("  twist:     %.6g deg (couple %.6g N over track)\n", cr.twistDeg, cr.appliedLoad);
+    } else if (isScenario(which)) {
+      std::printf("  total mass:%.6g kg\n", cr.totalMassTonne * 1000.0);
+      if (which == LoadCase::RoofCrush) {
+        std::printf("  platen:    SWR %.4g x weight -> %.6g N along n=(%.4f,%.4f,%.4f) [5deg/25deg]\n",
+                    cr.swr, cr.appliedLoad, cr.platenNormal[0], cr.platenNormal[1], cr.platenNormal[2]);
+        std::printf("  peak defl: %.6g mm (roof node %s)\n", cr.peakDeflection, peakLabel(doc, cr.peakNode).c_str());
+        std::printf("  stiffness: %.6g %s (elastic);  SWR/mm slope: %.6g /mm\n",
+                    cr.stiffness, cr.stiffnessUnit.c_str(), cr.swrSlope);
+      } else {
+        std::printf("  g-field:   %.4g g along (%.3f,%.3f,%.3f) -> %.6g N total inertial force\n",
+                    cr.gMagnitude, cr.gDir[0], cr.gDir[1], cr.gDir[2], cr.totalInertialForce);
+        std::printf("  peak defl: %.6g mm (node %s)\n", cr.peakDeflection, peakLabel(doc, cr.peakNode).c_str());
+      }
+      std::printf("  reaction sum (F): %.6g %.6g %.6g N  (== -applied, equilibrium)\n",
+                  cr.reactionForceSum[0], cr.reactionForceSum[1], cr.reactionForceSum[2]);
+    } else {
+      std::printf("  stiffness: %.6g %s\n", cr.stiffness, cr.stiffnessUnit.c_str());
+      std::printf("  deflection:%.6g mm (load %.6g N)\n", cr.deflection, cr.appliedLoad);
+    }
+    std::printf("  wrote:     %s.txt  %s.json  %s.html\n",
+                outPrefix.c_str(), outPrefix.c_str(), outPrefix.c_str());
+    if (wantSvg)
+      std::printf("  wrote:     %s_geometry.svg  %s_loadpath.svg\n",
+                  outPrefix.c_str(), outPrefix.c_str());
+    return 0;
+  } catch (const std::exception& e) {
+    std::fprintf(stderr, "error: %s\n", e.what());
+    return 1;
+  }
+}

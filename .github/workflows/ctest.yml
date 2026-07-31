@@ -1,0 +1,32 @@
+name: ctest
+
+# Builds the solver and runs the whole CTest suite. The suite is 27 tests and
+# finishes in well under a second, so there is no reason for it to be unchecked.
+# The build and test commands live in the Makefile, not here, so this file and a
+# developer's terminal cannot drift apart.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ctest:
+    name: build + ctest (gcc, Release)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          cmake --version
+          g++ --version
+
+      - name: Build and run the suite
+        run: make test
+
+      - name: Print the reference-case results table
+        run: ./build/test_validation_reference_cases

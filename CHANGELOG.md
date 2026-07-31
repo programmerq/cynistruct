@@ -1,0 +1,136 @@
+# Changelog
+
+## Where this code came from
+
+cynistruct was written between 2026-07-20 and 2026-07-30 as the load-path solver
+inside a private vehicle-engineering project, and then separated out to stand on
+its own. The separation removed **coupling**, not **history** — this section is
+the history, because origin is a source and this project cites its sources.
+
+What that origin explains about the design:
+
+- **The solver core was already domain-free**, deliberately and from the first
+  commit. The application-specific parts lived in the input deck, never in the
+  code, and a test (`test_vehicle_agnostic`) asserted that a deck carrying
+  semantic tags solves byte-identically to one without. Separating the two was
+  therefore an editing job on comments, titles and one alloy record — not a
+  rewrite.
+- **The joint-spring work exists because bonded and weld-bonded joints were the
+  dominant uncertainty in that project.** That is why `weld_bond` is the shipped
+  worked example rather than, say, a bolted steel connection, and why the
+  literature survey in `docs/joint_modeling_literature.md` leans on automotive
+  body-in-white sources.
+- **The units contract is N-mm-MPa with mass in tonne**, which is the automotive
+  and general-mechanical FE convention rather than the civil-engineering one.
+- **"Informs, does not certify"** is a phrase inherited verbatim. It was true
+  there and it is true here.
+
+Nothing about the originating project is required to build, run, understand or
+extend this code, and nothing in this repository refers to it.
+
+## 2026-07-30 — separated out
+
+**Removed, being coupling rather than substance:**
+
+- All application-domain identity from the code, comments, output titles, data
+  files and documentation.
+- **Four disclaimers of the form "this is not X-specific."** They were deleted
+  rather than reworded: a denial of provenance is meaningless in a repository
+  that was never about X, and it drags the name it denies into the reader's
+  head. The invariant they were gesturing at is now **enforced** instead. Both
+  SVG emitters and the HTML report have their captions asserted *exactly*, and
+  the SVG captions are built from the input deck rather than compiled in — so
+  hard-coding any name into a title breaks a test. Demonstrated failing by
+  hard-coding a fictitious vehicle name into both renderers: three assertions
+  went red, including one proving the caption still follows the deck's own
+  `archetype:` tag.
+- The `c210-t6` alloy record. It was an unresolvable designation read off one
+  manufacturer's service manual, with every property borrowed from A356-T6 and a
+  `source_note` that was entirely about that vehicle's archaeology. Its removal
+  cost the `test_alloys_data` suite a case, so that case was replaced by a
+  **generalised** invariant: every alloy record must carry a substantive
+  `source_note` and a `confidence` flag, and any record with `proxy_for` must be
+  low-confidence and numerically match the record it proxies. That check now
+  applies to every future entry rather than to one.
+- A requirements dossier about the state of structural-analysis software in 1994
+  and how two specific in-house tools measured against it. Program history, not
+  solver documentation.
+
+**Added:**
+
+- `LICENSE` (Apache-2.0), `NOTICE`, and `docs/licence.md` recording why
+  Apache-2.0 rather than MIT — the argument is entirely about the inbound patent
+  grant for contributions. Carried as an open question, and settled on
+  Apache-2.0.
+- `CONTRIBUTING.md` — the citation standard, the rule that a check must be
+  demonstrated failing, the licence constraint on adding benchmark material, and
+  the difference between *verified* and *validated*.
+- `docs/references.md` — every source with an identifier that resolves. Each DOI
+  was checked against the CrossRef API (author, year and title returned), not
+  against a search-result snippet. Two errors were caught doing this: SAE 910548
+  was credited to "Honda R&D" as a corporate author when CrossRef returns
+  Komatsu, and the DOI initially guessed for Mundo et al. 2009 belonged to an
+  unrelated paper.
+- `docs/joint_springs.md` — the joint-spring contract. `joint.hpp`,
+  `data/joints.yaml` and `test_joint_springs.cpp` all cited section numbers in a
+  spec file that had never been committed; that document now exists, in this
+  repository, reconstructed from the code it governs and re-cited. The same
+  applies to two other dangling spec references, now pointed at
+  `docs/formulation.md` and `docs/validation.md`.
+- `docs/TODO.md` — the gaps, led by the one that matters: **no reference case
+  anywhere here is a real structure that was built, loaded and measured.**
+- A `Reproducible?` column on the reference-case table, splitting the seven
+  published cases into the three a reader can check end to end and the four that
+  rest on documents this project may cite but not redistribute.
+- `.github/workflows/ctest.yml`. The suite ran in under half a second and
+  nothing ran it automatically.
+- `.claude/` — skills for an agent working in this repository.
+
+## Before the separation
+
+Condensed from the originating project's history; the dates are when the work
+landed there.
+
+### 2026-07-29 — distributed span loads, full 6-DOF joint springs
+
+Span loads (`member_loads`) with global or local direction. Joint springs
+generalised from per-block Monforton–Wu end-fixity factors to exact static
+condensation of the spring extensions, which lifted two refusals: a rotational
+spring may now sit on a shear-flexible (Timoshenko) member, and a finite
+shear-translation spring is accepted. Modified fixed-end forces fall out of the
+same algebra. Monforton–Wu survives as the test oracle, agreeing to 1e-12.
+
+Consequence: **CSI verification example 1-008 became expressible and reproduced
+to 6.9e-16**, with all four of its published decomposition terms — beam bending,
+beam shear, moment-spring rotation, shear-spring translation — matching
+individually rather than summing to a lucky total.
+
+### 2026-07-28 — seven published reference answers
+
+Code_Aster SSLL11, SSLL14, SSLL110; CSI 1-018; Ansys VM217; SOFiSTiK BE1, all
+asserted by one test. SSLL14 reproduces F. Voldoire's 31-page hand derivation
+across 24 quantities. Two findings came out of it: **SSLL11's residual belongs to
+the published reference, not to this solver** (a from-scratch check agrees with
+us to 1.2e-15 while Code_Aster's own published value sits further from analytic),
+and **one of EDF's published `u_z` figures for SSLL14 is contradicted by the
+note's own internal additivity.**
+
+Seven deliberate mutations were injected into the beam element to establish which
+bug classes the suite detects. Six were caught. The seventh — corrupting a single
+upper-triangle entry — is invisible by construction, because `LDLᵀ` never reads
+the upper triangle; that bug class is caught by the symmetry assertion in a
+different test, and the gap is recorded rather than hidden.
+
+### 2026-07-21 — joint springs, joint library, diagnostics B2
+
+6-DOF member-end springs; the data-driven joint-class library; the cyclic-Jacobi
+eigensolver and the rigid-body-versus-mechanism classification, with its scope
+limits documented as limits.
+
+### 2026-07-20 — the solver
+
+The locked beam formulation, the direct-stiffness solve, the YAML-subset reader,
+the reporting and SVG output, the completeness diagnostics B1/B3/B4/B5, and the
+independent PyNite cross-check (worst relative difference 7.27e-12, with an
+explicit note that the independence is at the implementation level and not the
+formulation level).

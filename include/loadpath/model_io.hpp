@@ -1,0 +1,661 @@
+#ifndef LOADPATH_MODEL_IO_HPP
+#define LOADPATH_MODEL_IO_HPP
+
+// model_io.hpp — parse a model YAML (yaml_lite.hpp) into the solver's Model
+// structs, and serialize a model back out to the same schema.
+//
+// @design 2026-07-20 — the loader keeps the numeric core's model.hpp untouched:
+// the extra bookkeeping the report/HTML layers want (human labels for ids, the
+// per-material yield strength for a utilization estimate) rides in a ModelDoc
+// wrapper alongside the plain Model, not by widening the core structs.
+//
+// Integer Model ids are assigned in insertion order; YAML ids (int or string)
+// are canonicalised to labels and cross-references (member from/to/section/
+// material, support/load node) resolve through those label tables. So the
+// *solution* round-trips exactly (same node order -> same displacement vector),
+// which is what the loader contract guarantees; raw id integers are internal.
+//
+// Schema (documented in loadpath/README.md):
+//   units:     {force: N, length: mm, stress: MPa}   # asserted; error if wrong
+//   materials: [ {id, E_MPa, poisson, G_MPa?, yield_MPa?, density_kg_m3?,
+//                 density_tonne_mm3?, ...} ]
+//   sections:  [ {id, A_mm2, Iy_mm4, Iz_mm4, J_mm4, Asy_mm2?, Asz_mm2?} ]
+//   nodes:     [ {id, x, y, z} ]   # mm, global frame; {id, ref: ...} is a TODO
+//   joints:    weld_bond | rigid           # OPTIONAL default joint class for all
+//                                          # members (else rigid). See joint.hpp.
+//   members:   [ {id, from, to, section, material, roll_deg?, joint?} ]
+//              # per-member `joint:` overrides the default. Forms:
+//              #   joint: weld_bond                       (named class)
+//              #   joint: {ka: 8.2e5, krz: 3.3e8}         (symmetric explicit rates;
+//              #                                           unset DOFs = rigid)
+//              #   joint: {end1: {ka: 8.2e5}, end2: {krz: 3.3e8}}  (per-end)
+//              # Rates: ka/ksy/ksz [N/mm], krx/kry/krz [N.mm/rad]. A rate of 0 is a
+//              # full release (hinge); an omitted DOF is rigid.
+//   supports:  [ {node, fix: [ux,uy,uz,rx,ry,rz]} | {node, prescribed:{dof:val}} ]
+//   loads:     [ {node, Fx,Fy,Fz,Mx,My,Mz} ]
+//   member_loads: [ {member, wx,wy,wz, frame?} ]   # OPTIONAL uniform span loads
+//              # Intensity in N/mm, per unit MEMBER length (an inclined member
+//              # under a global-direction load picks up w x its own length, not
+//              # w x its projection). `frame: local` reads wx/wy/wz along the
+//              # member's own local axes; the default `global` reads them along
+//              # global X/Y/Z. See span_load.hpp.
+//   masses:    [ {node, mass_kg, label?} ]   # lumped point masses; kg -> tonne
+//              # internally (units.hpp mass contract). Feed the inertial /
+//              # crash-analog load cases only, never the linear stiffness solve.
+
+#include <cmath>
+#include <fstream>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "loadpath/joint_library.hpp"
+#include "loadpath/model.hpp"
+#include "loadpath/units.hpp"
+#include "loadpath/yaml_lite.hpp"
+
+namespace loadpath {
+
+// A Model plus the side data the reporting layers use: human labels for each
+// integer id, and the per-material yield strength (MPa; <=0 if the alloy row
+// did not cite one). Vectors are indexed by the Model's integer id, which the
+// loader assigns as the 0-based insertion index.
+struct ModelDoc {
+  Model model;
+  std::vector<std::string> nodeLabel;
+  std::vector<std::string> sectionLabel;
+  std::vector<std::string> materialLabel;
+  std::vector<std::string> memberLabel;
+  std::vector<double> materialYield;  // MPa, <=0 if unknown
+  std::vector<std::string> massLabel;  // human label per Model::masses entry
+  // Human joint-class label per Model::members entry: "rigid" (default / no
+  // spring), a named class ("weld_bond"), or "custom" (explicit per-DOF rates).
+  // Drives serialization + the report's "joint class in effect" line.
+  std::vector<std::string> memberJointLabel;
+
+  // --- SOLVER-IGNORED semantic side-tables (the companion completeness/archetype
+  //     analyzer's seam; @design 2026-07-21). The numeric `Model` never sees any
+  //     of these, so a deck carrying them solves BYTE-IDENTICALLY to one without
+  //     (proven by the round-trip guard). They exist only for the analyzer and
+  //     human-readable diagnostics reports. Untagged decks stay valid — every
+  //     field is optional and defaults empty.
+  // `archetype` — optional top-level tag naming which archetype manifest applies
+  // ("2door", "pickup", "truck", ...). See models/archetypes/README.md.
+  std::string archetype;
+  // Per-entity role tag (indexed by the same 0-based id the loader assigns);
+  // "" when the entity carries no `role:`. E.g. role: rocker / a_pillar.
+  std::vector<std::string> nodeRole;
+  std::vector<std::string> memberRole;
+  // Per-entity free-form tag list; empty when the entity carries no `tags:`.
+  std::vector<std::vector<std::string>> nodeTags;
+  std::vector<std::vector<std::string>> memberTags;
+};
+
+namespace detail_io {
+
+// Canonical label of a YAML scalar id: ints render without a decimal point so
+// `id: 3` and a reference `from: 3` resolve to the same key.
+inline std::string label_of(const yaml::Node& n) {
+  if (n.isInt()) return std::to_string(n.asInt());
+  if (n.isString()) return n.asString();
+  if (n.isDouble()) {
+    std::ostringstream os;
+    os << n.asDouble();
+    return os.str();
+  }
+  throw std::runtime_error("model_io: id/reference must be a scalar");
+}
+
+inline double req_num(const yaml::Node& m, const std::string& key,
+                      const std::string& ctx) {
+  if (!m.isMap() || !m.has(key) || !m.at(key).isNumber())
+    throw std::runtime_error("model_io: " + ctx + " missing numeric '" + key + "'");
+  return m.at(key).asDouble();
+}
+
+// Parse an optional `tags:` sequence-of-scalars on an entity mapping into a
+// string list. Absent / non-seq => empty. Solver-ignored (analyzer seam).
+inline std::vector<std::string> parse_tags(const yaml::Node& e) {
+  std::vector<std::string> out;
+  if (e.isMap() && e.has("tags") && e.at("tags").isSeq()) {
+    for (const yaml::Node& t : e.at("tags").seq()) out.push_back(label_of(t));
+  }
+  return out;
+}
+
+// Parse an optional `role:` scalar on an entity mapping. Absent => "".
+inline std::string parse_role(const yaml::Node& e) {
+  if (e.isMap() && e.has("role") && e.at("role").isString())
+    return e.at("role").asString();
+  return "";
+}
+
+inline int dof_index(const std::string& name) {
+  if (name == "ux") return 0;
+  if (name == "uy") return 1;
+  if (name == "uz") return 2;
+  if (name == "rx") return 3;
+  if (name == "ry") return 4;
+  if (name == "rz") return 5;
+  throw std::runtime_error("model_io: unknown DOF name '" + name +
+                           "' (use ux/uy/uz/rx/ry/rz)");
+}
+
+// Parse one end's springs from a mapping of DOF -> rate. Recognised keys:
+// ka/ksy/ksz [N/mm], krx/kry/krz [N.mm/rad]. An absent key stays RIGID (nullopt);
+// a present value (incl. 0 = release) sets that spring. Extra keys are rejected so
+// a typo (e.g. `kz`) is caught, not silently dropped.
+inline EndSprings parse_end_springs(const yaml::Node& e, const std::string& ctx) {
+  if (!e.isMap())
+    throw std::runtime_error("model_io: " + ctx + " must be a mapping of DOF->rate");
+  EndSprings s;
+  for (const auto& kv : e.map()) {
+    const std::string& key = kv.first;
+    if (!kv.second.isNumber())
+      throw std::runtime_error("model_io: " + ctx + " spring '" + key +
+                               "' must be numeric");
+    const double v = kv.second.asDouble();
+    if (v < 0.0)
+      throw std::runtime_error("model_io: " + ctx + " spring '" + key +
+                               "' must be >= 0 (0 = release, omit = rigid)");
+    if (key == "ka") s.ka = v;
+    else if (key == "ksy") s.ksy = v;
+    else if (key == "ksz") s.ksz = v;
+    else if (key == "krx") s.krx = v;
+    else if (key == "kry") s.kry = v;
+    else if (key == "krz") s.krz = v;
+    else
+      throw std::runtime_error("model_io: " + ctx + " unknown spring DOF '" + key +
+                               "' (use ka/ksy/ksz/krx/kry/krz)");
+  }
+  return s;
+}
+
+}  // namespace detail_io
+
+// Parse a model document (text) into a ModelDoc. Throws std::runtime_error with
+// a clear message on any schema violation.
+//
+// `lib` (optional) is the direction-dependent joint-class library
+// (joint_library.hpp / data/joints.yaml). When supplied, a named joint class
+// resolves DATA-DRIVEN from the library; when null, named classes fall back to
+// joint.hpp's built-in resolver (so the base tests need no data file). A class
+// name the library does not carry still resolves through the built-in path.
+inline ModelDoc parseModel(const std::string& text,
+                           const JointLibrary* lib = nullptr) {
+  using detail_io::label_of;
+  using detail_io::req_num;
+  yaml::Node root = yaml::parse(text);
+  if (!root.isMap())
+    throw std::runtime_error("model_io: top level must be a mapping");
+
+  ModelDoc doc;
+
+  // ---- archetype tag (optional, top-level; SOLVER-IGNORED analyzer seam) ---
+  // Declares which archetype manifest the companion analyzer applies. The
+  // numeric solve never reads it. @design 2026-07-21.
+  if (root.has("archetype") && root.at("archetype").isString())
+    doc.archetype = root.at("archetype").asString();
+
+  // Resolve a joint-class NAME to (optional MemberJoint, label). The library
+  // wins when present; else the built-in JointClass path (jointClassFromString
+  // throws on an unknown name). "rigid" is always the base (no spring).
+  auto resolveJointClass = [&](const std::string& name,
+                               std::optional<MemberJoint>& outJoint,
+                               std::string& outLabel) {
+    if (name == "rigid") { outJoint.reset(); outLabel = "rigid"; return; }
+    if (lib && lib->has(name)) {
+      MemberJoint mj = lib->resolve(name);
+      if (!mj.allRigid()) outJoint = mj;
+      outLabel = name;
+      return;
+    }
+    const JointClass jc = jointClassFromString(name);  // throws on unknown name
+    if (jc != JointClass::Rigid) outJoint = jointFromClass(jc);
+    outLabel = jointClassName(jc);
+  };
+
+  // ---- units contract (asserted) ----------------------------------------
+  if (root.has("units")) {
+    const yaml::Node& u = root.at("units");
+    auto expect = [&](const char* k, const char* want) {
+      if (u.has(k) && u.at(k).isString() && u.at(k).asString() != want)
+        throw std::runtime_error(std::string("model_io: units.") + k +
+                                 " must be '" + want + "' (got '" +
+                                 u.at(k).asString() + "')");
+    };
+    expect("force", "N");
+    expect("length", "mm");
+    expect("stress", "MPa");
+  }
+
+  // ---- default joint class (optional) -----------------------------------
+  // A top-level `joints: weld_bond` applies that class to every member that does
+  // not carry its own `joint:` override. Absent => rigid (base element).
+  std::optional<std::string> defaultJointName;
+  if (root.has("joints")) {
+    const yaml::Node& jn = root.at("joints");
+    if (!jn.isString())
+      throw std::runtime_error(
+          "model_io: top-level 'joints' must be a class name (rigid | weld_bond)");
+    defaultJointName = jn.asString();
+    // Fail fast on an unknown default even if the model has no members.
+    std::optional<MemberJoint> probe; std::string probeLabel;
+    resolveJointClass(*defaultJointName, probe, probeLabel);
+  }
+
+  std::unordered_map<std::string, int> matIx, secIx, nodeIx;
+
+  // ---- materials --------------------------------------------------------
+  if (root.has("materials") && root.at("materials").isSeq()) {
+    for (const yaml::Node& e : root.at("materials").seq()) {
+      const std::string lab = label_of(e.at("id"));
+      Material mat;
+      mat.id = static_cast<MaterialId>(doc.materialLabel.size());
+      mat.E = req_num(e, "E_MPa", "material '" + lab + "'");
+      mat.nu = req_num(e, "poisson", "material '" + lab + "'");
+      if (e.has("G_MPa") && e.at("G_MPa").isNumber()) mat.G = e.at("G_MPa").asDouble();
+      // Density: prefer the consistent-unit tonne/mm^3 field; else convert the
+      // human-friendly kg/m^3 (1 kg/m^3 = 1e-12 tonne/mm^3). @design 2026-07-20.
+      if (e.has("density_tonne_mm3") && e.at("density_tonne_mm3").isNumber())
+        mat.density = e.at("density_tonne_mm3").asDouble();
+      else if (e.has("density_kg_m3") && e.at("density_kg_m3").isNumber())
+        mat.density = e.at("density_kg_m3").asDouble() * 1.0e-12;
+      double yld = -1.0;
+      if (e.has("yield_MPa") && e.at("yield_MPa").isNumber())
+        yld = e.at("yield_MPa").asDouble();
+      matIx[lab] = mat.id;
+      doc.model.materials.push_back(mat);
+      doc.materialLabel.push_back(lab);
+      doc.materialYield.push_back(yld);
+    }
+  }
+
+  // ---- sections ---------------------------------------------------------
+  if (root.has("sections") && root.at("sections").isSeq()) {
+    for (const yaml::Node& e : root.at("sections").seq()) {
+      const std::string lab = label_of(e.at("id"));
+      Section s;
+      s.id = static_cast<SectionId>(doc.sectionLabel.size());
+      s.A = req_num(e, "A_mm2", "section '" + lab + "'");
+      s.Iy = req_num(e, "Iy_mm4", "section '" + lab + "'");
+      s.Iz = req_num(e, "Iz_mm4", "section '" + lab + "'");
+      s.J = req_num(e, "J_mm4", "section '" + lab + "'");
+      if (e.has("Asy_mm2") && e.at("Asy_mm2").isNumber()) s.Asy = e.at("Asy_mm2").asDouble();
+      if (e.has("Asz_mm2") && e.at("Asz_mm2").isNumber()) s.Asz = e.at("Asz_mm2").asDouble();
+      secIx[lab] = s.id;
+      doc.model.sections.push_back(s);
+      doc.sectionLabel.push_back(lab);
+    }
+  }
+
+  // ---- nodes ------------------------------------------------------------
+  if (root.has("nodes") && root.at("nodes").isSeq()) {
+    for (const yaml::Node& e : root.at("nodes").seq()) {
+      const std::string lab = label_of(e.at("id"));
+      Node nd;
+      nd.id = static_cast<NodeId>(doc.nodeLabel.size());
+      if (!(e.has("x") && e.has("y") && e.has("z"))) {
+        if (e.has("ref"))
+          throw std::runtime_error(
+              "model_io: node '" + lab +
+              "' uses ref:" + label_of(e.at("ref")) +
+              " — datum-ref resolution is a TODO; provide inline x/y/z coords "
+              "(the path today).");
+        throw std::runtime_error("model_io: node '" + lab + "' missing x/y/z");
+      }
+      nd.x = e.at("x").asDouble();
+      nd.y = e.at("y").asDouble();
+      nd.z = e.at("z").asDouble();
+      nodeIx[lab] = nd.id;
+      doc.model.nodes.push_back(nd);
+      doc.nodeLabel.push_back(lab);
+      // SOLVER-IGNORED role/tags side-tables (analyzer seam; @design 2026-07-21).
+      doc.nodeRole.push_back(detail_io::parse_role(e));
+      doc.nodeTags.push_back(detail_io::parse_tags(e));
+    }
+  }
+
+  auto resolveNode = [&](const yaml::Node& ref, const std::string& ctx) -> NodeId {
+    const std::string lab = label_of(ref);
+    auto it = nodeIx.find(lab);
+    if (it == nodeIx.end())
+      throw std::runtime_error("model_io: " + ctx + " references unknown node '" +
+                               lab + "'");
+    return it->second;
+  };
+
+  // ---- members ----------------------------------------------------------
+  if (root.has("members") && root.at("members").isSeq()) {
+    for (const yaml::Node& e : root.at("members").seq()) {
+      const std::string lab = label_of(e.at("id"));
+      Member mem;
+      mem.id = static_cast<MemberId>(doc.memberLabel.size());
+      mem.fromNode = resolveNode(e.at("from"), "member '" + lab + "'");
+      mem.toNode = resolveNode(e.at("to"), "member '" + lab + "'");
+      const std::string sl = label_of(e.at("section"));
+      const std::string ml = label_of(e.at("material"));
+      auto si = secIx.find(sl), mi = matIx.find(ml);
+      if (si == secIx.end())
+        throw std::runtime_error("model_io: member '" + lab +
+                                 "' references unknown section '" + sl + "'");
+      if (mi == matIx.end())
+        throw std::runtime_error("model_io: member '" + lab +
+                                 "' references unknown material '" + ml + "'");
+      mem.section = si->second;
+      mem.material = mi->second;
+      if (e.has("roll_deg") && e.at("roll_deg").isNumber())
+        mem.roll = e.at("roll_deg").asDouble() * M_PI / 180.0;
+
+      // ---- joint (per-member override, else the top-level default) --------
+      std::string jointLabel = "rigid";
+      if (e.has("joint")) {
+        const yaml::Node& jn = e.at("joint");
+        if (jn.isString()) {  // named class (library-driven when a lib is given)
+          resolveJointClass(jn.asString(), mem.joint, jointLabel);
+        } else if (jn.isMap()) {  // explicit rates
+          MemberJoint mj;
+          if (jn.has("end1") || jn.has("end2")) {  // per-end
+            if (jn.has("end1"))
+              mj.end1 = detail_io::parse_end_springs(jn.at("end1"),
+                                                     "member '" + lab + "' joint end1");
+            if (jn.has("end2"))
+              mj.end2 = detail_io::parse_end_springs(jn.at("end2"),
+                                                     "member '" + lab + "' joint end2");
+          } else {  // symmetric shorthand — same springs both ends
+            mj.end1 = detail_io::parse_end_springs(jn, "member '" + lab + "' joint");
+            mj.end2 = mj.end1;
+          }
+          if (!mj.allRigid()) mem.joint = mj;
+          jointLabel = "custom";
+        } else {
+          throw std::runtime_error("model_io: member '" + lab +
+                                   "' joint must be a class name or a rate mapping");
+        }
+      } else if (defaultJointName.has_value()) {
+        resolveJointClass(*defaultJointName, mem.joint, jointLabel);
+      }
+
+      doc.model.members.push_back(mem);
+      doc.memberLabel.push_back(lab);
+      doc.memberJointLabel.push_back(jointLabel);
+      // SOLVER-IGNORED role/tags side-tables (analyzer seam; @design 2026-07-21).
+      doc.memberRole.push_back(detail_io::parse_role(e));
+      doc.memberTags.push_back(detail_io::parse_tags(e));
+    }
+  }
+
+  // ---- supports ---------------------------------------------------------
+  if (root.has("supports") && root.at("supports").isSeq()) {
+    for (const yaml::Node& e : root.at("supports").seq()) {
+      BoundaryCondition bc;
+      bc.node = resolveNode(e.at("node"), "support");
+      if (e.has("fix")) {
+        const auto& f = e.at("fix").seq();
+        if (f.size() != 6)
+          throw std::runtime_error("model_io: support fix list must have 6 bools");
+        for (int d = 0; d < 6; ++d) bc.fixed[d] = f[d].asBool();
+      }
+      if (e.has("prescribed")) {
+        for (const auto& kv : e.at("prescribed").map()) {
+          int d = detail_io::dof_index(kv.first);
+          bc.fixed[d] = true;
+          bc.prescribed[d] = kv.second.asDouble();
+        }
+      }
+      doc.model.bcs.push_back(bc);
+    }
+  }
+
+  // ---- loads ------------------------------------------------------------
+  if (root.has("loads") && root.at("loads").isSeq()) {
+    for (const yaml::Node& e : root.at("loads").seq()) {
+      NodalLoad ld;
+      ld.node = resolveNode(e.at("node"), "load");
+      ld.Fx = e.num("Fx", 0.0);
+      ld.Fy = e.num("Fy", 0.0);
+      ld.Fz = e.num("Fz", 0.0);
+      ld.Mx = e.num("Mx", 0.0);
+      ld.My = e.num("My", 0.0);
+      ld.Mz = e.num("Mz", 0.0);
+      doc.model.loads.push_back(ld);
+    }
+  }
+
+  // ---- member (uniform span) loads ---------------------------------------
+  if (root.has("member_loads") && root.at("member_loads").isSeq()) {
+    std::unordered_map<std::string, MemberId> memIx;
+    for (std::size_t i = 0; i < doc.memberLabel.size(); ++i)
+      memIx[doc.memberLabel[i]] = static_cast<MemberId>(i);
+    for (const yaml::Node& e : root.at("member_loads").seq()) {
+      MemberLoad ml;
+      const std::string lab = label_of(e.at("member"));
+      auto it = memIx.find(lab);
+      if (it == memIx.end())
+        throw std::runtime_error(
+            "model_io: member_load references unknown member '" + lab + "'");
+      ml.member = it->second;
+      ml.wx = e.num("wx", 0.0);
+      ml.wy = e.num("wy", 0.0);
+      ml.wz = e.num("wz", 0.0);
+      if (e.has("frame")) {
+        const std::string fr = e.at("frame").asString();
+        if (fr == "local") {
+          ml.localFrame = true;
+        } else if (fr != "global") {
+          throw std::runtime_error(
+              "model_io: member_load on '" + lab + "' has frame: '" + fr +
+              "' (use 'global' or 'local')");
+        }
+      }
+      doc.model.memberLoads.push_back(ml);
+    }
+  }
+
+  // ---- masses (lumped point masses; kg in the YAML -> tonne internally) ----
+  if (root.has("masses") && root.at("masses").isSeq()) {
+    for (const yaml::Node& e : root.at("masses").seq()) {
+      PointMass pm;
+      pm.node = resolveNode(e.at("node"), "mass");
+      const double kg = req_num(e, "mass_kg", "mass");
+      pm.mass = kg * units::kg_to_tonne;  // kg -> tonne (units.hpp contract)
+      std::string lab = e.has("label") && e.at("label").isString()
+                            ? e.at("label").asString()
+                            : ("mass" + std::to_string(doc.massLabel.size()));
+      doc.model.masses.push_back(pm);
+      doc.massLabel.push_back(lab);
+    }
+  }
+
+  return doc;
+}
+
+// Load a model from a file path. `lib` (optional) is the joint-class library
+// (see parseModel) used to resolve named joint classes data-driven.
+inline ModelDoc loadModelFile(const std::string& path,
+                              const JointLibrary* lib = nullptr) {
+  std::ifstream in(path);
+  if (!in)
+    throw std::runtime_error("model_io: cannot open '" + path + "'");
+  std::ostringstream ss;
+  ss << in.rdbuf();
+  return parseModel(ss.str(), lib);
+}
+
+// ---------------------------------------------------------------------------
+// Serialization: ModelDoc -> the input-YAML schema. Deterministic and stable
+// so a generated model file supports a --check round-trip.
+// ---------------------------------------------------------------------------
+namespace detail_io {
+inline std::string fnum(double v) {
+  std::ostringstream os;
+  os.precision(10);
+  os << v;
+  return os.str();
+}
+inline const std::string& lab_at(const std::vector<std::string>& v, std::size_t i) {
+  return v[i];
+}
+
+// Render the optional SOLVER-IGNORED role/tags of an entity id as trailing flow
+// fields (", role: R", ", tags: [a, b]") for a `{...}` entry. Emits nothing when
+// both are empty, so an untagged deck round-trips byte-identically.
+inline std::string role_tags_flow(const std::vector<std::string>& roles,
+                                  const std::vector<std::vector<std::string>>& tags,
+                                  std::size_t id) {
+  std::ostringstream o;
+  if (id < roles.size() && !roles[id].empty()) o << ", role: " << roles[id];
+  if (id < tags.size() && !tags[id].empty()) {
+    o << ", tags: [";
+    for (std::size_t i = 0; i < tags[id].size(); ++i)
+      o << (i ? ", " : "") << tags[id][i];
+    o << "]";
+  }
+  return o.str();
+}
+
+// Serialize one end's finite springs as a flow map `{ka: .., krz: ..}` (only the
+// present/finite DOFs; a rigid DOF is simply omitted). Round-trips through
+// parse_end_springs.
+inline std::string end_springs_flow(const EndSprings& s) {
+  std::ostringstream o;
+  o << "{";
+  bool first = true;
+  auto emit = [&](const char* name, const std::optional<double>& v) {
+    if (!v.has_value()) return;
+    if (!first) o << ", ";
+    first = false;
+    o << name << ": " << fnum(*v);
+  };
+  emit("ka", s.ka);   emit("ksy", s.ksy); emit("ksz", s.ksz);
+  emit("krx", s.krx); emit("kry", s.kry); emit("krz", s.krz);
+  o << "}";
+  return o.str();
+}
+}  // namespace detail_io
+
+// The joint class "in effect" across a model, for the report / CLI summary:
+// "rigid" if every member is rigid, a single class name if all members share it,
+// else "mixed". Reads doc.memberJointLabel (falls back to "rigid" when unlabeled).
+inline std::string dominantJointClass(const ModelDoc& doc) {
+  std::string cls;
+  for (std::size_t i = 0; i < doc.model.members.size(); ++i) {
+    std::string lab = (i < doc.memberJointLabel.size() && !doc.memberJointLabel[i].empty())
+                          ? doc.memberJointLabel[i]
+                          : "rigid";
+    if (cls.empty()) cls = lab;
+    else if (cls != lab) return "mixed";
+  }
+  return cls.empty() ? "rigid" : cls;
+}
+
+inline std::string serializeModel(const ModelDoc& doc) {
+  using detail_io::fnum;
+  const Model& m = doc.model;
+  std::ostringstream o;
+  o << "# loadpath model — schema in loadpath/README.md.\n";
+  o << "# Units: N, mm, MPa, rad. Datum: the model's declared frame.\n";
+  o << "units: {force: N, length: mm, stress: MPa}\n\n";
+  // Optional SOLVER-IGNORED archetype tag (analyzer seam; @design 2026-07-21).
+  if (!doc.archetype.empty()) o << "archetype: " << doc.archetype << "\n\n";
+
+  o << "materials:\n";
+  for (const Material& mat : m.materials) {
+    o << "  - id: " << doc.materialLabel[mat.id] << "\n";
+    o << "    E_MPa: " << fnum(mat.E) << "\n";
+    o << "    poisson: " << fnum(mat.nu) << "\n";
+    if (mat.G.has_value()) o << "    G_MPa: " << fnum(*mat.G) << "\n";
+    if (mat.density.has_value())
+      o << "    density_tonne_mm3: " << fnum(*mat.density) << "\n";
+    if (mat.id < static_cast<int>(doc.materialYield.size()) &&
+        doc.materialYield[mat.id] > 0.0)
+      o << "    yield_MPa: " << fnum(doc.materialYield[mat.id]) << "\n";
+  }
+  o << "\nsections:\n";
+  for (const Section& s : m.sections) {
+    o << "  - id: " << doc.sectionLabel[s.id] << "\n";
+    o << "    A_mm2: " << fnum(s.A) << "\n";
+    o << "    Iy_mm4: " << fnum(s.Iy) << "\n";
+    o << "    Iz_mm4: " << fnum(s.Iz) << "\n";
+    o << "    J_mm4: " << fnum(s.J) << "\n";
+    if (s.Asy.has_value()) o << "    Asy_mm2: " << fnum(*s.Asy) << "\n";
+    if (s.Asz.has_value()) o << "    Asz_mm2: " << fnum(*s.Asz) << "\n";
+  }
+  o << "\nnodes:\n";
+  for (const Node& n : m.nodes) {
+    o << "  - {id: " << doc.nodeLabel[n.id] << ", x: " << fnum(n.x)
+      << ", y: " << fnum(n.y) << ", z: " << fnum(n.z)
+      << detail_io::role_tags_flow(doc.nodeRole, doc.nodeTags, n.id) << "}\n";
+  }
+  o << "\nmembers:\n";
+  for (const Member& mem : m.members) {
+    o << "  - {id: " << doc.memberLabel[mem.id]
+      << ", from: " << doc.nodeLabel[mem.fromNode]
+      << ", to: " << doc.nodeLabel[mem.toNode]
+      << ", section: " << doc.sectionLabel[mem.section]
+      << ", material: " << doc.materialLabel[mem.material];
+    if (mem.roll.has_value())
+      o << ", roll_deg: " << fnum(*mem.roll * 180.0 / M_PI);
+    // Joint: emit only a non-rigid one. A named class round-trips as its name; an
+    // unlabeled / custom joint round-trips as explicit per-end rates.
+    if (mem.joint.has_value() && !mem.joint->allRigid()) {
+      const std::string lab =
+          (mem.id < static_cast<int>(doc.memberJointLabel.size()))
+              ? doc.memberJointLabel[mem.id]
+              : std::string();
+      if (lab == "weld_bond")
+        o << ", joint: weld_bond";
+      else  // "custom" or unlabeled -> explicit per-end rates
+        o << ", joint: {end1: " << detail_io::end_springs_flow(mem.joint->end1)
+          << ", end2: " << detail_io::end_springs_flow(mem.joint->end2) << "}";
+    }
+    o << detail_io::role_tags_flow(doc.memberRole, doc.memberTags, mem.id);
+    o << "}\n";
+  }
+  if (!m.bcs.empty()) {
+    o << "\nsupports:\n";
+    for (const BoundaryCondition& bc : m.bcs) {
+      o << "  - {node: " << doc.nodeLabel[bc.node] << ", fix: [";
+      for (int d = 0; d < 6; ++d)
+        o << (bc.fixed[d] ? "true" : "false") << (d < 5 ? ", " : "");
+      o << "]}\n";
+    }
+  }
+  if (!m.loads.empty()) {
+    o << "\nloads:\n";
+    for (const NodalLoad& ld : m.loads) {
+      o << "  - {node: " << doc.nodeLabel[ld.node]
+        << ", Fx: " << fnum(ld.Fx) << ", Fy: " << fnum(ld.Fy)
+        << ", Fz: " << fnum(ld.Fz) << ", Mx: " << fnum(ld.Mx)
+        << ", My: " << fnum(ld.My) << ", Mz: " << fnum(ld.Mz) << "}\n";
+    }
+  }
+  if (!m.memberLoads.empty()) {
+    o << "\nmember_loads:\n";
+    for (const MemberLoad& ml : m.memberLoads) {
+      o << "  - {member: " << doc.memberLabel[ml.member]
+        << ", wx: " << fnum(ml.wx) << ", wy: " << fnum(ml.wy)
+        << ", wz: " << fnum(ml.wz)
+        << ", frame: " << (ml.localFrame ? "local" : "global") << "}\n";
+    }
+  }
+  if (!m.masses.empty()) {
+    o << "\nmasses:\n";
+    for (std::size_t i = 0; i < m.masses.size(); ++i) {
+      const PointMass& pm = m.masses[i];
+      const double kg = pm.mass / units::kg_to_tonne;  // tonne -> kg for output
+      o << "  - {node: " << doc.nodeLabel[pm.node] << ", mass_kg: " << fnum(kg);
+      if (i < doc.massLabel.size())
+        o << ", label: " << doc.massLabel[i];
+      o << "}\n";
+    }
+  }
+  return o.str();
+}
+
+}  // namespace loadpath
+
+#endif  // LOADPATH_MODEL_IO_HPP

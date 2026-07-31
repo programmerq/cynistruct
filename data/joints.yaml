@@ -1,0 +1,114 @@
+# joints.yaml — direction-dependent member-end JOINT-CLASS library.
+#
+# @design 2026-07-20 — a provenance-tagged catalog of joint CLASSES, each giving
+# a per-local-DOF spring rate (or an explicit `rigid`/`null`). A class NAME in a
+# model YAML (`joints: weld_bond` / `joint: weld_bond`) or the CLI `--joints`
+# flag resolves to these rates through joint_library.hpp — DATA-DRIVEN, not
+# hardcoded. The built-in weldBondEndSprings() in joint.hpp remains the fallback
+# when this file is absent, and the two agree numerically (cross-checked by
+# test_joint_library).
+#
+# The physics, every formula and every correction live in docs/joint_springs.md
+# (§1-§2), with the wider survey in docs/joint_modeling_literature.md. Section
+# anchors (§2.x) below point at docs/joint_springs.md.
+#
+# INFORMS, NOT CERTIFIES. Each rate carries `provenance` and `confidence`. A rate
+# tagged `coupon_test_required: true` is a SANE DEFAULT of the right order and DOF
+# — nothing here is a measured property of any physical joint. Where a rate is
+# only honestly pinned by a physical test, its value is left `null` with
+# `coupon_test_required: true` rather than guessed.
+#
+# Units (§3): axial/shear rates ka/ksy/ksz in N/mm; rotational rates
+# krx/kry/krz in N.mm/rad. `rigid: true` = the spring is ABSENT (nullopt) — the
+# beam DOF IS the node DOF, never a large number (§1.3 byte-identical rule).
+# All six DOFs are sprung by the solver. Where a class leaves ksy/ksz rigid it
+# is because no rate is sourced for it, not because the solver cannot carry one.
+#
+# The representative weld-bonded flange (§2.4): 2 mm 5754-O
+# aluminium, structural-epoxy bondline (Ga=900, Ea=2500 MPa, ta=0.25 mm), flange
+# b=25 mm / overlap Lo=25 mm, resistance spot welds d=5.5 mm at 35 mm pitch
+# (1 weld per cell). Rotational kry==krz here because the flange is square (b==Lo).
+#
+# NOTE: yaml_lite (the solver's minimal YAML) has no folded/block scalars, so
+# every string here stays on one line.
+
+units: {axial: N/mm, shear: N/mm, torsion: N.mm/rad, bending: N.mm/rad}
+
+classes:
+  # rigid — the BASELINE. No spring anywhere: full moment continuity, the base
+  # 12x12 element (§1.3). The k->infinity limit of every class below and,
+  # per the literature, the OVER-STIFF upper bound: idealizing body junctions as
+  # rigid overstates body stiffness ~60-70% (Chang 1974).
+  - id: rigid
+    description: "Fully rigid member-end (baseline / over-stiff upper bound); all six DOFs rigid, equivalent to no joint."
+    rates:
+      ka:  {value: null, rigid: true, confidence: exact, provenance: "baseline: absent spring (§1.3)"}
+      ksy: {value: null, rigid: true, confidence: exact, provenance: "baseline: absent spring"}
+      ksz: {value: null, rigid: true, confidence: exact, provenance: "baseline: absent spring"}
+      krx: {value: null, rigid: true, confidence: exact, provenance: "baseline: absent spring"}
+      kry: {value: null, rigid: true, confidence: exact, provenance: "baseline: absent spring"}
+      krz: {value: null, rigid: true, confidence: exact, provenance: "baseline: absent spring"}
+
+  # weld_bond — the shipped worked example. Structural epoxy bondline IN
+  # PARALLEL WITH resistance spot welds/rivets. Parallel
+  # springs add (§2.3): weld_bond ~= adhesive_only || fastener. At the
+  # single-weld representative cell the fastener adds ~0 to the rotational DOFs
+  # (§2.2 correction), so the rotational rates equal adhesive_only's; the
+  # fastener's contribution shows up in the axial DOF (~4% of ka).
+  - id: weld_bond
+    description: "Weld-bonded sheet-aluminium flange: adhesive bondline in PARALLEL with spot welds/rivets. Representative 2.4 rates, uncalibrated."
+    parallel_of: [adhesive_only, spot_weld_only]
+    rates:
+      ka:  {value: 820060.0, units: N/mm, coupon_test_required: true, confidence: low, provenance: "adhesive shear secant (788268) + 1 Huth weld (31792), §2.3-2.4; COUPON-TEST-REQUIRED secant + fused-nugget model-form"}
+      ksy: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate. The adhesive shear rate would sit ~600x the member 12EI/L^3, i.e. effectively rigid. The solver ACCEPTS a finite ksy (CSI 1-008 uses one); this class does not invent one"}
+      ksz: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate; see ksy"}
+      krx: {value: 2.34375e8, units: N.mm/rad, coupon_test_required: true, confidence: low, provenance: "distributed bond shear (Ga/ta)*J_bond + weld polar (0 at 1-weld cell), §2.3; COUPON-TEST-REQUIRED: the distributed-bond-shear vs weld-polar split needs a coupon"}
+      kry: {value: 3.25521e8, units: N.mm/rad, coupon_test_required: true, confidence: low, provenance: "adhesive peel Winkler bound (Ea/ta)*Lo*b^3/12 + 0 fastener (1-weld cell), §2.3; COUPON-TEST-REQUIRED betaLo~11 => overestimate"}
+      krz: {value: 3.25521e8, units: N.mm/rad, coupon_test_required: true, confidence: low, provenance: "adhesive peel Winkler bound (Ea/ta)*b*Lo^3/12 + 0 fastener (1-weld cell), §2.3; COUPON-TEST-REQUIRED betaLo~11 => overestimate"}
+
+  # adhesive_only — the bondline COMPONENT of the weld-bond (no welds/rivets).
+  # A pure structural-epoxy lap. Volkersen shear-lag secant (axial) + Winkler /
+  # Goland-Reissner peel (bending). The DOMINANT share of the weld-bond rotational
+  # stiffness; the lower bound of the axial share.
+  - id: adhesive_only
+    description: "Structural-epoxy bondline alone (the adhesive component of the weld-bond); shows the bondline's share of the parallel joint."
+    rates:
+      ka:  {value: 788268.0, units: N/mm, coupon_test_required: true, confidence: low, provenance: "Volkersen shear-lag SECANT (Ga b/ta)(2/omega)tanh(omega Lo/2), §2.1a; COUPON-TEST-REQUIRED a secant, not a derived Volkersen form"}
+      ksy: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate for this component; the solver accepts a finite shear spring"}
+      ksz: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate for this component; the solver accepts a finite shear spring"}
+      krx: {value: 2.34375e8, units: N.mm/rad, coupon_test_required: true, confidence: low, provenance: "distributed bond shear (Ga/ta)*J_bond over the patch, §2.3; COUPON-TEST-REQUIRED: the distributed-bond-shear vs weld-polar split needs a coupon"}
+      kry: {value: 3.25521e8, units: N.mm/rad, coupon_test_required: true, confidence: low, provenance: "adhesive peel Winkler bound (Ea/ta)*Lo*b^3/12, §2.1b; COUPON-TEST-REQUIRED betaLo~11 => overestimate"}
+      krz: {value: 3.25521e8, units: N.mm/rad, coupon_test_required: true, confidence: low, provenance: "adhesive peel Winkler bound (Ea/ta)*b*Lo^3/12, §2.1b; COUPON-TEST-REQUIRED betaLo~11 => overestimate"}
+
+  # spot_weld_only — the resistance-spot-weld COMPONENT (no adhesive). Huth
+  # fastener compliance, riveted constants (a=2/5, b_H=2.2), 1 weld per cell.
+  # Axial rate ~25x SOFTER than the bondline: the bond carries the load and the
+  # welds add a discrete redundant path. Rotational rates are `null` + coupon-required:
+  # at the single-weld representative cell the fastener rotational term is EXACTLY
+  # 0 (§2.2 correction, x_1=0); a nonzero rotational rate needs a MULTI-weld
+  # PATTERN with lever arms, coupon-calibrated. A decomposition catalog entry -
+  # NOT a standalone-solve class.
+  - id: spot_weld_only
+    description: "Resistance spot welds alone (fastener component), 1 weld per 35 mm cell; a decomposition catalog entry, rotational DOFs coupon-pending not rigid."
+    rates:
+      ka:  {value: 31792.0, units: N/mm, coupon_test_required: true, confidence: low, provenance: "Huth per-weld shear k=1/C, riveted a=2/5 b_H=2.2 d=5.5, §2.2/2.4; COUPON-TEST-REQUIRED MODEL-FORM (fused nugget vs pin-in-hole)"}
+      ksy: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate for this component; the solver accepts a finite shear spring"}
+      ksz: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate for this component; the solver accepts a finite shear spring"}
+      krx: {value: null, coupon_test_required: true, confidence: pending, provenance: "weld polar Sum(k_i x_i^2) = 0 at the 1-weld cell (§2.2 correction); a multi-weld pattern polar term is coupon-calibrated (needs a coupon)"}
+      kry: {value: null, coupon_test_required: true, confidence: pending, provenance: "fastener rotational = 0 at the 1-weld cell (§2.2 correction, x_1=0); needs a multi-weld pattern with lever arms, coupon-calibrated"}
+      krz: {value: null, coupon_test_required: true, confidence: pending, provenance: "fastener rotational = 0 at the 1-weld cell (§2.2 correction, x_1=0); needs a multi-weld pattern with lever arms, coupon-calibrated"}
+
+  # rivet_only — the RIVET COMPONENT (self-pierce / blind rivets, no adhesive).
+  # Same Huth riveted form as spot_weld_only, but a rivet is a genuine
+  # pin-in-hole, so the Huth form APPLIES (not the fused-nugget model-form caveat)
+  # - hence higher confidence on ka, with only the effective diameter
+  # coupon-pending. Representative structural-rivet effective d=4.8 mm.
+  - id: rivet_only
+    description: "Self-pierce / blind rivets alone (rivet component); a decomposition catalog entry, rotational DOFs coupon-pending as for welds."
+    rates:
+      ka:  {value: 30107.0, units: N/mm, coupon_test_required: true, confidence: medium, provenance: "Huth per-rivet shear k=1/C, riveted a=2/5 b_H=2.2 d=4.8 (§2.2); Huth form APPLIES to a true pin-in-hole rivet (no fused-nugget caveat); COUPON-TEST-REQUIRED only for effective d"}
+      ksy: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate for this component; the solver accepts a finite shear spring"}
+      ksz: {value: null, rigid: true, confidence: high, provenance: "left RIGID: no sourced rate for this component; the solver accepts a finite shear spring"}
+      krx: {value: null, coupon_test_required: true, confidence: pending, provenance: "rivet polar Sum(k_i x_i^2) = 0 at a single rivet; a multi-rivet pattern polar term is coupon-calibrated"}
+      kry: {value: null, coupon_test_required: true, confidence: pending, provenance: "fastener rotational = 0 at a single rivet; needs a multi-rivet pattern with lever arms, coupon-calibrated"}
+      krz: {value: null, coupon_test_required: true, confidence: pending, provenance: "fastener rotational = 0 at a single rivet; needs a multi-rivet pattern with lever arms, coupon-calibrated"}

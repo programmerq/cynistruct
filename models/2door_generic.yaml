@@ -1,0 +1,82 @@
+# Generic 2-door spaceframe — the reference demo deck. Schema in README.md.
+# Units: N, mm, MPa, rad. Axes: X fore/aft (+ rear), Y cross-car (+ right),
+# Z vertical (+ up), millimetres.
+#
+# Every dimension, section, density and mass below is a round stand-in, chosen
+# so the solver and the scenario / crash-analog load cases have a plausible
+# frame to exercise. None of it is measured off a vehicle. Authoritative
+# generator: include/loadpath/frame_gen.hpp; regenerate with
+# `loadpath --gen-2door <file>` (which strips these comments).
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - id: 6063-t6
+    E_MPa: 68000
+    poisson: 0.33
+    G_MPa: 25600
+    density_tonne_mm3: 2.7e-09
+    yield_MPa: 214
+
+sections:
+  - id: rail
+    A_mm2: 684
+    Iy_mm4: 200000
+    Iz_mm4: 320000
+    J_mm4: 380000
+  - id: brace
+    A_mm2: 444
+    Iy_mm4: 100000
+    Iz_mm4: 100000
+    J_mm4: 160000
+
+nodes:
+  - {id: FL, x: 700, y: -700, z: 0}
+  - {id: FR, x: 700, y: 700, z: 0}
+  - {id: FUL, x: 700, y: -700, z: 1150}
+  - {id: FUR, x: 700, y: 700, z: 1150}
+  - {id: RL, x: 3200, y: -700, z: 0}
+  - {id: RR, x: 3200, y: 700, z: 0}
+  - {id: RUL, x: 3200, y: -700, z: 1150}
+  - {id: RUR, x: 3200, y: 700, z: 1150}
+  - {id: ML, x: 1950, y: -700, z: 0}
+  - {id: MR, x: 1950, y: 700, z: 0}
+
+members:
+  - {id: F_floor, from: FL, to: FR, section: rail, material: 6063-t6}
+  - {id: F_roof, from: FUL, to: FUR, section: rail, material: 6063-t6}
+  - {id: A_pillL, from: FL, to: FUL, section: rail, material: 6063-t6}
+  - {id: A_pillR, from: FR, to: FUR, section: rail, material: 6063-t6}
+  - {id: R_floor, from: RL, to: RR, section: rail, material: 6063-t6}
+  - {id: R_roof, from: RUL, to: RUR, section: rail, material: 6063-t6}
+  - {id: C_pillL, from: RL, to: RUL, section: rail, material: 6063-t6}
+  - {id: C_pillR, from: RR, to: RUR, section: rail, material: 6063-t6}
+  - {id: railL_f, from: FL, to: ML, section: rail, material: 6063-t6}
+  - {id: railL_r, from: ML, to: RL, section: rail, material: 6063-t6}
+  - {id: railR_f, from: FR, to: MR, section: rail, material: 6063-t6}
+  - {id: railR_r, from: MR, to: RR, section: rail, material: 6063-t6}
+  - {id: roofL, from: FUL, to: RUL, section: rail, material: 6063-t6}
+  - {id: roofR, from: FUR, to: RUR, section: rail, material: 6063-t6}
+  - {id: M_floor, from: ML, to: MR, section: rail, material: 6063-t6}
+  - {id: roofX1, from: FUL, to: RUR, section: brace, material: 6063-t6}
+  - {id: roofX2, from: FUR, to: RUL, section: brace, material: 6063-t6}
+  - {id: floorX1, from: FL, to: MR, section: brace, material: 6063-t6}
+  - {id: floorX2, from: FR, to: ML, section: brace, material: 6063-t6}
+  - {id: floorX3, from: RL, to: MR, section: brace, material: 6063-t6}
+  - {id: floorX4, from: RR, to: ML, section: brace, material: 6063-t6}
+
+# Lumped point masses [kg] for the inertial / crash-analog cases (converted to
+# tonne internally, units.hpp). A 360 kg battery on the mid-floor centreline,
+# two 80 kg occupants mid-cabin, a 150 kg powertrain at the front axle, and a
+# 20 kg wheel at each corner => 750 kg of point mass plus member self-weight.
+# Round figures for a small car; replace wholesale for anything real.
+masses:
+  - {node: ML, mass_kg: 180, label: battery_pack_L}
+  - {node: MR, mass_kg: 180, label: battery_pack_R}
+  - {node: ML, mass_kg: 80, label: occupant_L}
+  - {node: MR, mass_kg: 80, label: occupant_R}
+  - {node: FL, mass_kg: 75, label: powertrain_L}
+  - {node: FR, mass_kg: 75, label: powertrain_R}
+  - {node: FL, mass_kg: 20, label: wheel_FL}
+  - {node: FR, mass_kg: 20, label: wheel_FR}
+  - {node: RL, mass_kg: 20, label: wheel_RL}
+  - {node: RR, mass_kg: 20, label: wheel_RR}

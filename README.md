@@ -1,0 +1,307 @@
+# cynistruct
+
+A dependency-free **matrix structural analysis** (direct-stiffness) solver for
+3D space frames, in C++17 with nothing but the standard library. Give it a frame
+of beam-column members, loads and supports; it solves for displacements and
+reactions and recovers the per-member internal forces — the **load path** — so
+you can see how force flows through a structure and screen members against
+material strength.
+
+It also runs a **model-completeness pass**: is this model well-posed,
+legitimately floating, under-constrained, or a mechanism? — answered against the
+same stiffness matrix the solver factors, and localised to a real
+`{node, degree of freedom}`.
+
+## What it has been checked against
+
+Seven answers published by other people, before this code existed, are asserted
+by `tests/test_validation_reference_cases.cpp`:
+
+| Reference | Case | Worst relative difference |
+|---|---|---|
+| Code_Aster *Manuel de Validation* V3.01 | SSLL110, self-weight U-frame | 1.5e-16 |
+| CSI SAP2000 verification examples | 1-008, partial end fixity | 6.9e-16 |
+| Ansys Mechanical APDL VM | VM217, portal frame (Hoff 1956) | 2.6e-11 |
+| Code_Aster V3.01 + V3.90.001 | SSLL14, gable bent, 5 load cases, 24 quantities | 4.6e-6 |
+| Code_Aster V3.01 | SSLL11, pin-jointed truss | 8.8e-5 |
+| CSI SAP2000 | 1-018, rigid bent, bending / shear / axial isolated | 6.0e-4 |
+| SOFiSTiK VERiFiCATiON | BE1, 13-bar truss | 3.8e-4 |
+
+Two of those rows are more interesting than their numbers:
+
+- **CSI 1-008 is reproduced term by term**, not just in total. Its published tip
+  deflection of 0.8036 in decomposes into beam bending 0.4608, beam shear 0.0048,
+  moment-spring rotation 0.2880 and shear-spring translation 0.0500. All four
+  match individually, so the total is not a lucky sum of compensating errors.
+- **SSLL11's residual belongs to the reference, not the solver.** A from-scratch
+  2-D truss solver written separately, and the unit-load method applied to the
+  recovered member forces, both agree with cynistruct to 1.2e-15, while
+  Code_Aster's own published value sits further from the analytic answer than
+  ours does.
+
+Full write-up, including an error found in EDF's published `u_z` for one SSLL14
+load case (caught by the note's own internal additivity), and the seven
+deliberate mutations injected to prove the test can actually fail:
+[`docs/validation_reference_cases.md`](docs/validation_reference_cases.md).
+
+## The limitation that matters most
+
+**This solver is verified, not validated.**
+
+Every reference case above is an idealised textbook frame. That is exactly what
+makes its answer exact — and exactly what makes it silent about reality. **No
+case here, and none found in a three-sweep survey of the published literature,
+is a real structure that was built, loaded and measured.** The mathematics is
+checked. The modelling of any physical object is not.
+
+The nearest candidate found was a Formula Student torsion rig with published
+measured stiffness (Padova, Nardin 2015); it publishes the measurement and
+withholds the frame geometry, so it cannot be reproduced. If you have a
+structure with **both** a published node table and a measured stiffness, that is
+the single most valuable thing you could contribute — see
+[`docs/TODO.md`](docs/TODO.md).
+
+A second limitation, related: joint compliance is usually what dominates a real
+frame's global stiffness, and the joint rates shipped here are engineering
+defaults, not measurements. Read
+[`docs/joint_springs.md`](docs/joint_springs.md) §2.5 before quoting a stiffness
+number.
+
+## Build and run
+
+No dependencies beyond a C++17 compiler and CMake.
+
+```bash
+make build                 # configure + build (CMake + CTest), -Wall -Wextra
+make test                  # build + run the whole suite (27 tests, under a second)
+make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
+
+# solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
+./build/loadpath models/2door_generic.yaml --case bending --out /tmp/bending
+
+# regenerate the demo deck reproducibly
+./build/loadpath --gen-2door models/2door_generic.yaml
+
+# model-completeness diagnostics
+./build/loadpath --diagnose models/2door_generic.yaml                 # bare deck
+./build/loadpath --diagnose --case bending models/2door_generic.yaml  # with a case
+```
+
+Stiffness cases: `bending` (vertical stiffness, N/mm), `torsion` (N·m/deg),
+`point` (jacking/anchor point load, N/mm); `--load N` overrides.
+
+`--joints rigid|weld_bond` overrides every member's end-joint compliance
+(default: whatever the model specifies, else rigid). `weld_bond` is softer than
+`rigid`, so it reports a lower stiffness — the demo deck's bending case drops
+from ~339 N/mm to ~272 N/mm. The reports label the joint class in effect.
+
+Mass-driven cases (see
+[`docs/scenario_load_cases.md`](docs/scenario_load_cases.md)): `accel`, `brake`,
+`corner`, `bump` (inertial g-field, `--g <mag>`), `frontal` (`--g`, default
+~30 g), `roofcrush` (platen analog, `--swr <v>`, default 3.0). **These are
+load-path probes, not crash simulations** — there is no plasticity, no failure,
+no contact, no time domain anywhere in this solver. The doc states, per case,
+which are faithful quasi-static and which are elastic analogs only.
+
+Outputs: a human `.txt` report, a machine-readable `.json`, and a self-contained
+`.html` with SVG views coloured by load path (`reports/` holds committed
+examples).
+
+## Units contract (N, mm, MPa, rad)
+
+One consistent system, no runtime unit checking — the contract is the
+enforcement (`include/loadpath/units.hpp`, `docs/formulation.md` §6):
+
+| Quantity | Unit |
+|---|---|
+| Force | N |
+| Length / translation | mm |
+| Modulus E, G, stress | MPa (= N/mm²) |
+| Area A | mm² |
+| Second moments Iy, Iz, torsion J | mm⁴ |
+| Rotation / twist / angle | radian |
+| Moment / torque | N·mm |
+| Mass | **tonne** (1000 kg) |
+| Density | tonne/mm³ |
+| Acceleration / gravity | mm/s² (g0 = 9810) |
+
+`G` defaults to `E / (2(1+ν))` when not supplied. Mass is tonne so `F = m·a` is
+exact (`1 tonne × 1 mm/s² = 1 N`); YAML masses are given in kg and converted at
+parse.
+
+## Input schema
+
+Parsed by the built-in YAML-subset reader
+(`include/loadpath/yaml_lite.hpp`) — block maps and sequences, inline flow
+`{}`/`[]`, `#` comments, typed scalars.
+
+```yaml
+units: {force: N, length: mm, stress: MPa}   # asserted; error if mismatched
+materials:
+  - {id: 6063-t6, E_MPa: 68000, poisson: 0.33, G_MPa: 25600, yield_MPa: 214}
+sections:
+  - {id: rail, A_mm2: 684, Iy_mm4: 2.0e5, Iz_mm4: 3.2e5, J_mm4: 3.8e5}
+    # Asy_mm2 / Asz_mm2 optional -> Timoshenko shear; omitted = Euler-Bernoulli
+nodes:
+  - {id: FL, x: 700, y: -700, z: 0}          # mm
+joints: weld_bond                            # OPTIONAL default class for all
+                                             # members (rigid | weld_bond)
+members:
+  - {id: railL, from: FL, to: ML, section: rail, material: 6063-t6}
+    # roll_deg optional (orientation about the member axis)
+    # joint optional (per-member override of the default)
+supports:
+  - {node: FL, fix: [true, true, true, false, false, false]}   # [ux,uy,uz,rx,ry,rz]
+  - {node: RL, prescribed: {uz: -1.5}}       # support settlement (optional form)
+loads:
+  - {node: ML, Fx: 0, Fy: 0, Fz: -3000, Mx: 0, My: 0, Mz: 0}    # N, N·mm
+member_loads:                                  # uniform load along a span
+  - {member: rocker_L, wz: -0.42}              # N/mm, global direction
+  - {member: rail_R, wy: -0.31, frame: local}  # along the member's own local y
+```
+
+`member_loads` intensity is **per unit member length**, so an inclined member
+under a global-direction load picks up `w × its own length`, not `w × its
+projection`. `frame: local` reads `wx/wy/wz` along the member's local axes;
+`global` (the default) reads them along global X/Y/Z. Only the uniform full-span
+case exists — a partial-span or trapezoidal load is posed by splitting the member
+at the load's ends (`include/loadpath/span_load.hpp`), and closing that gap is on
+[the TODO list](docs/TODO.md).
+
+Ids may be strings or ints; cross-references resolve by label. `Iy`↔`Iz`
+association: deflection in local y bends the section about z → uses **Iz**;
+deflection in z bends about y → uses **Iy** (`docs/formulation.md` §1.4).
+
+### Member-end joint springs (`joint:`)
+
+Each member end can carry 6-DOF linear joint springs. A member with no `joint:`
+is fully rigid — the base 12×12 element, byte-identical — so existing models are
+unchanged. Forms:
+
+```yaml
+members:
+  - {id: m, from: A, to: B, section: s, material: al, joint: weld_bond}  # named class
+  - {id: n, from: B, to: C, section: s, material: al,
+     joint: {ka: 8.2e5, krz: 3.3e8}}                     # symmetric explicit rates
+  - {id: p, from: C, to: D, section: s, material: al,
+     joint: {end1: {ka: 8.2e5}, end2: {krz: 3.3e8}}}     # per-end explicit rates
+```
+
+Rates by DOF (local frame): `ka` axial, `ksy`/`ksz` shear [N/mm]; `krx` torsion,
+`kry`/`krz` bending [N·mm/rad]. An omitted DOF is **rigid**; a rate of `0` is a
+full **release** (hinge). All six are sprung, a finite spring may sit on a
+shear-flexible (Timoshenko) member, and a span load on a sprung member gets the
+modified fixed-end forces that combination implies.
+
+The condensation is exact algebra and rigid-limit exact, and it reproduces the
+published Monforton–Wu end-fixity closed form to 1e-12 wherever that form
+applies. The *rates* are a different matter: see
+[`docs/joint_springs.md`](docs/joint_springs.md).
+
+A named class also resolves **data-driven** from
+[`data/joints.yaml`](data/joints.yaml) (`rigid`, `weld_bond`, and the component
+classes `adhesive_only` / `spot_weld_only` / `rivet_only` that make the parallel
+decomposition visible) via `--joints-lib data/joints.yaml`; absent a library the
+built-in rates in `joint.hpp` are the fallback, and a test asserts the two agree.
+
+## Model-completeness diagnostics
+
+`loadpath --diagnose <model.yaml> [--case <case>]` returns a `{node, DOF}`
+-localised verdict — `well_posed`, `floating_ok`, `under_constrained`,
+`mechanism` or `indefinite` — plus a text and JSON report.
+
+- **B1 — factorisation singularity.** A non-throwing LDLᵀ records every pivot's
+  value, sign and Nastran-MAXRATIO diagonal ratio, mapped to the real DOF. A
+  *soft* mechanism surfaces as a huge ratio even when nothing is exactly zero.
+- **B2 — rigid-body vs mechanism.** A dependency-free cyclic Jacobi eigensolver
+  extracts the null space of the unconstrained `K`; projecting onto the six
+  analytic rigid-body generators splits it into rigid-body modes and
+  **mechanisms** (a missing member, an unintended hinge). Runs for support-free
+  decks only; a grounded deck keeps its B1 verdict and its mode counts stay at a
+  `-1` sentinel meaning *deliberately skipped* (`"modes_computed": false` in the
+  JSON). Grounded-mechanism detection is a known gap — see
+  [`docs/TODO.md`](docs/TODO.md).
+- **B3 — zero-stiffness DOF scan.** A DOF no member stiffens is reported by node
+  and direction.
+- **B4 — load on a floppy DOF.** A load applied to a zero-stiffness or
+  rank-deficient DOF is flagged. Non-fatal; this is the silent-load-loss guard.
+- **B5 — post-solve residual.** `ε = |uᵀr|/|uᵀf|`, the backstop for
+  ill-conditioning the pivot thresholds let through.
+
+Every threshold is either a multiple of the computed `scale = max|Kᵢᵢ|` — never
+an absolute literal — or a comparison against an already-dimensionless quantity.
+The 1e7 MAXRATIO and 1e-6 ε anchors match Nastran and Femap practice. Scope and
+the four honest limitations are in
+[`docs/validation.md`](docs/validation.md#model-completeness-diagnostics).
+
+## Archetype library
+
+The solver core carries **no application-domain vocabulary**. A structure enters
+as an ordinary deck. An **archetype** is a structure family expressed as one such
+deck, and adding one requires **zero solver change** — a property a test guards.
+See [`models/archetypes/README.md`](models/archetypes/README.md).
+
+A deck may carry three **solver-ignored** hooks (`archetype:`, `role:`, `tags:`)
+for downstream tooling. The numeric solve never reads them, so a tagged deck
+solves byte-identically to an untagged one — enforced by `test_vehicle_agnostic`.
+
+## Licence
+
+**Apache-2.0.** See [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), and
+[`docs/licence.md`](docs/licence.md) for why Apache-2.0 rather than MIT — the
+argument turns entirely on the patent grant for *inbound contributions*.
+
+**Contributions and corrections are wanted.** The citation standard, the rule
+that a new check must be demonstrated failing, and the licence constraint on
+adding benchmark material are in
+[`CONTRIBUTING.md`](CONTRIBUTING.md). If you find a wrong number here, that is
+the most useful thing you can send.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `include/loadpath/units.hpp` | units contract |
+| `include/loadpath/linalg.hpp` | dense Matrix/Vector + LDLᵀ solve |
+| `include/loadpath/model.hpp` | Node/Section/Material/Member/BC/Load/Model structs |
+| `include/loadpath/beam_element.hpp` | 12×12 element, transform, end-force recovery |
+| `include/loadpath/span_load.hpp` | distributed span loads → consistent nodal loads |
+| `include/loadpath/joint.hpp` | 6-DOF end-joint spring data + weld-bond rate formulas |
+| `include/loadpath/joint_condensation.hpp` | end-spring static condensation (rigid-limit exact) |
+| `include/loadpath/joint_library.hpp` | joint-class library loader (`data/joints.yaml`) |
+| `include/loadpath/joint_payoff.hpp` | rigid-vs-weld_bond comparison + sensitivity sweep |
+| `include/loadpath/assembly.hpp` | global assembly + DOF map |
+| `include/loadpath/solver.hpp` | partitioned direct-stiffness solve |
+| `include/loadpath/eigensolver.hpp` | cyclic Jacobi symmetric eigensolver |
+| `include/loadpath/diagnostics.hpp` | model-completeness diagnostics B1–B5 |
+| `include/loadpath/yaml_lite.hpp` | dependency-free YAML-subset parser |
+| `include/loadpath/model_io.hpp` | model YAML load + serialise |
+| `include/loadpath/report.hpp` | text + JSON reports; equilibrium wrench |
+| `include/loadpath/frame_gen.hpp` | the generic 2-door demo frame generator |
+| `include/loadpath/mass_model.hpp` | lumped nodal-mass model |
+| `include/loadpath/loadcases.hpp` | bending / torsion / point cases |
+| `include/loadpath/scenario_cases.hpp` | inertial g-field + frontal / roof-crush analogs |
+| `include/loadpath/svg_view.hpp`, `standalone_svg.hpp` | HTML and SVG output |
+| `src/main.cpp` | thin CLI |
+| `data/alloys.yaml` | cited alloy properties |
+| `data/joints.yaml` | joint-class library, provenance-tagged per DOF |
+| `models/2door_generic.yaml` | the demo deck |
+| `docs/agent_brief.md` | cold-start brief: what this is, what is checked, what is open |
+| `docs/formulation.md` | the locked beam formulation, term by term |
+| `docs/joint_springs.md` | joint-spring contract, rate formulas, what they are worth |
+| `docs/validation.md` | closed-form ledger + PyNite oracle cross-check |
+| `docs/validation_reference_cases.md` | the seven published references, and who can check them |
+| `docs/scenario_load_cases.md` | mass-driven cases and their honest fidelity |
+| `docs/joint_modeling_literature.md` | joint-modelling literature survey |
+| `docs/joint_stiffness_payoff.md` | what joint springs change, measured |
+| `docs/references.md` | every citation, with DOIs and paywall flags |
+| `docs/TODO.md` | known gaps, in priority order |
+| `docs/licence.md` | Apache-2.0 vs MIT, decided on the patent grant |
+| `CHANGELOG.md` | where this code came from |
+
+## Provenance
+
+Design choices are tagged `@design <date>`; each formula cites its source; each
+material value cites its external reference. No number here is invented. The
+full bibliography, with DOIs where they exist and an explicit note where a
+source is paywalled, is [`docs/references.md`](docs/references.md).

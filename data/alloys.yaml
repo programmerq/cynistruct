@@ -1,0 +1,65 @@
+# =============================================================================
+# alloys.yaml — structural aluminium alloy properties.
+# =============================================================================
+# Units: E_MPa / G_MPa / yield_MPa / uts_MPa in MPa (= N/mm^2); poisson
+# dimensionless; density_tonne_mm3 in tonne/mm^3 (the mass unit consistent with
+# N-mm-MPa: 1 tonne/mm^3 = 1e12 kg/m^3, so 2670 kg/m^3 = 2.670e-9 t/mm^3);
+# density_kg_m3 carried alongside for human sanity-checking only.
+#
+# These records feed the solver's Material structs (E_MPa -> Material.E,
+# poisson -> Material.nu, G_MPa -> Material.G, yield_MPa -> utilization check).
+# The file is itself parseable by loadpath/yaml_lite.hpp (single-line scalars,
+# no block-folded strings) so our own toolchain can consume it.
+#
+# PROVENANCE POLICY.
+#   Every NUMBER here is looked up from an EXTERNAL materials reference and
+#   cited in that record's `source_note`, with a `confidence` flag. Nothing here
+#   is measured by this project. A record whose properties are borrowed from a
+#   different alloy carries `proxy_for` and `confidence: low` -- see the
+#   citation rules in ../CONTRIBUTING.md.
+#
+#   @inferred 2026-07-20 -- external property lookup; sources per-record.
+# =============================================================================
+
+alloys:
+  # --- A356-T6 -- cast Al-Si-Mg (suspension/structural castings) -----------
+  - id: a356-t6
+    family: Al-Si-Mg 3xx casting alloy
+    application: casting
+    E_MPa: 72400
+    poisson: 0.33
+    G_MPa: 27200
+    yield_MPa: 205
+    uts_MPa: 260
+    density_kg_m3: 2670
+    density_tonne_mm3: 2.670e-9
+    confidence: medium
+    source_note: MatWeb/ASM/MakeItFrom A356.0-T6. E quoted 68.9-74.5 GPa across sources, canonical 72.4 GPa used. Poisson 0.33, shear modulus 27.2 GPa. Yield process-dependent -- AA sand-cast min ~150-165 MPa, PM/typical T6 ~205-240 MPa, 205 taken representative, UTS ~260. Al-Si-Mg 3xx casting alloy.
+
+  # --- 6063-T6 -- extruded Al-Mg-Si (spaceframe extrusions) ---------------
+  - id: 6063-t6
+    family: Al-Mg-Si 6xxx extrusion alloy
+    application: extrusion
+    E_MPa: 68000
+    poisson: 0.33
+    G_MPa: 25600
+    yield_MPa: 214
+    uts_MPa: 241
+    density_kg_m3: 2700
+    density_tonne_mm3: 2.700e-9
+    confidence: high
+    source_note: MatWeb/ASM Aluminum 6063-T6 -- E 68.9 GPa, yield 214 MPa, UTS 241 MPa, density 2.70 g/cm3, Poisson 0.33, shear modulus ~25.8 GPa (25.6 used). Independent sources agree within ~2%.
+
+  # --- 5754-O -- annealed Al-Mg sheet (body/floor sheet) ------------------
+  - id: 5754-o
+    family: Al-Mg 5xxx sheet alloy
+    application: sheet
+    E_MPa: 68000
+    poisson: 0.33
+    G_MPa: 26000
+    yield_MPa: 90
+    uts_MPa: 210
+    density_kg_m3: 2660
+    density_tonne_mm3: 2.660e-9
+    confidence: high
+    source_note: MakeItFrom 5754-O + thyssenkrupp EN AW-5754 -- E 68-70.5 GPa (68 used), density 2.66 g/cm3, Poisson 0.33. EN 485-2 O-temper Rp0.2 (yield) min ~80 MPa (90 representative), Rm 190-240 MPa (210 mid). "5754-HO" seen on drawings means O-temper/H0 (annealed).
