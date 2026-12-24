@@ -35,6 +35,14 @@ are asserted beside the comparisons:
 | SSLL12 | The reference bar forces leave node D out of equilibrium by 198.6 N (1.9e-3 of the largest force); loadpath matches all 68 `VALE_CALC` bar forces to 1e-8 and the reference within the note's 5e-3 |
 | SSLL100 | The self-weight `v_C` reference stays 3.2 % from the computed value at 2x20 and at 2x80 elements, so discretisation does not explain it; the note also labels `w_C` as `w_D` |
 
+## The tube-frame deck
+
+`models/tube_frame.yaml` is an original design, so it has no published answer.
+`test_tube_frame` checks its section numbers against the closed forms, and that
+the member forces crossing a cut through every bay carry exactly the applied
+torque. PyNite 3.0.0, given the same nodes, members and supports by a one-off
+script on 2026-12-24, returned 4338.726 N.m/deg against 4338.73 here.
+
 ## Element- and member-level closed forms
 
 | Test | What it pins | Exact expected value | Source | Status |

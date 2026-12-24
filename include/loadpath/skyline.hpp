@@ -100,10 +100,18 @@ class Skyline {
             std::to_string(i) +
             "). The system is singular or indefinite — commonly an "
             "unconstrained / mechanism structure.");
+      if (std::fabs(aii) > maxRatio_ * d) {
+        maxRatio_ = std::fabs(aii) / d;
+        maxRatioRow_ = i;
+      }
       at(i, i) = d;
     }
     factored_ = true;
   }
+
+  // Largest |A_ii| / D_i seen while factoring (Nastran's MAXRATIO) and its row.
+  double maxPivotRatio() const { return maxRatio_; }
+  std::size_t maxPivotRatioRow() const { return maxRatioRow_; }
 
   // Solve A x = b with the factor.
   Vector solve(const Vector& b) const {
@@ -129,6 +137,8 @@ class Skyline {
   std::vector<std::size_t> start_;
   std::vector<double> val_;
   bool factored_ = false;
+  double maxRatio_ = 0.0;
+  std::size_t maxRatioRow_ = 0;
 };
 
 // Reverse Cuthill-McKee order of a graph given as adjacency lists. Returns

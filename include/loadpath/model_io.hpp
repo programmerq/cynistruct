@@ -68,6 +68,12 @@
 //              # `case: <name>`; a combination multiplies each case it names by
 //              # its factor and leaves the rest out (`--solve --combination
 //              # <id>`). See combinations.hpp.
+//   case_points: {front_left: <node>, front_right: .., rear_left: ..,
+//              rear_right: .., mid_left: .., mid_right: .., jack: ..,
+//              roof_left: .., roof_right: ..}
+//              # OPTIONAL nodes the named load cases act on (case_checks.hpp).
+//              # With none, a case guesses them from the model's extents. Name
+//              # only what the cases you run need; an unknown key is an error.
 //   masses:    [ {node, mass_kg, label?} ]   # lumped point masses; kg -> tonne
 //              # internally (units.hpp mass contract). Feed the inertial /
 //              # crash-analog load cases only, never the linear stiffness solve.
@@ -75,6 +81,7 @@
 #include <array>
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -115,6 +122,9 @@ struct ModelDoc {
   // `archetype` — optional top-level tag naming which archetype manifest applies
   // ("2door", "pickup", "truck", ...). See models/archetypes/README.md.
   std::string archetype;
+  // Nodes the named load cases act on, by point name (case_checks.hpp). Read
+  // only by the case builders; the numeric solve never sees them.
+  std::map<std::string, NodeId> casePoints;
   // Per-entity role tag (indexed by the same 0-based id the loader assigns);
   // "" when the entity carries no `role:`. E.g. role: rocker / a_pillar.
   std::vector<std::string> nodeRole;
@@ -125,6 +135,11 @@ struct ModelDoc {
 };
 
 namespace detail_io {
+
+// Every point name `case_points:` accepts.
+constexpr const char* kCasePoints[] = {
+    "front_left", "front_right", "rear_left", "rear_right", "mid_left",
+    "mid_right",  "jack",        "roof_left", "roof_right"};
 
 // Canonical label of a YAML scalar id: ints render without a decimal point so
 // `id: 3` and a reference `from: 3` resolve to the same key.
@@ -645,6 +660,19 @@ inline ModelDoc parseModel(const std::string& text,
     }
   }
 
+  // ---- case points (optional): where the named load cases act ------------
+  if (root.has("case_points")) {
+    if (!root.at("case_points").isMap())
+      throw std::runtime_error("model_io: case_points must be {point: node, ...}");
+    for (const auto& kv : root.at("case_points").map()) {
+      bool known = false;
+      for (const char* p : detail_io::kCasePoints) known = known || kv.first == p;
+      if (!known)
+        throw std::runtime_error("model_io: unknown case point '" + kv.first + "'");
+      doc.casePoints[kv.first] = resolveNode(kv.second, "case_points." + kv.first);
+    }
+  }
+
   // ---- masses (lumped point masses; kg in the YAML -> tonne internally) ----
   if (root.has("masses") && root.at("masses").isSeq()) {
     for (const yaml::Node& e : root.at("masses").seq()) {
@@ -935,6 +963,11 @@ inline std::string serializeModel(const ModelDoc& doc) {
           << detail_io::fnum17(c.factors[i].second);
       o << "}}\n";
     }
+  }
+  if (!doc.casePoints.empty()) {
+    o << "\ncase_points:\n";
+    for (const auto& kv : doc.casePoints)
+      o << "  " << kv.first << ": " << doc.nodeLabel[kv.second] << "\n";
   }
   if (!m.masses.empty()) {
     o << "\nmasses:\n";

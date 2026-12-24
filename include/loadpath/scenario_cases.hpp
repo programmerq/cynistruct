@@ -139,20 +139,29 @@ inline PeakDefl peakDeflection(const Model& m, const Result& r,
 
 // Build + solve one scenario / crash-analog case.
 inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
-                              ScenarioParams sp = ScenarioParams()) {
+                              ScenarioParams sp = ScenarioParams(),
+                              bool refuse = true) {
   using namespace detail_lc;
+  requireBareDeck(doc);
   const Model& base = doc.model;
   const double span = std::max(maxCoord(base, 0) - minCoord(base, 0), 1.0);
   const double tol = 1e-3 * span + 1e-6;
   const double xF = minCoord(base, 0), xR = maxCoord(base, 0);
 
   // tire-patch (floor) corner nodes — the vehicle's ground interface.
-  const NodeId FL = floorNodeNear(base, xF, -1, tol);
-  const NodeId FR = floorNodeNear(base, xF, +1, tol);
-  const NodeId RL = floorNodeNear(base, xR, -1, tol);
-  const NodeId RR = floorNodeNear(base, xR, +1, tol);
+  const NodeId FL = casePoint(doc, "front_left", [&] { return floorNodeNear(base, xF, -1, tol); });
+  const NodeId FR = casePoint(doc, "front_right", [&] { return floorNodeNear(base, xF, +1, tol); });
+  const NodeId RL = casePoint(doc, "rear_left", [&] { return floorNodeNear(base, xR, -1, tol); });
+  const NodeId RR = casePoint(doc, "rear_right", [&] { return floorNodeNear(base, xR, +1, tol); });
+
+  requireDistinct(doc, {{"front_left", FL}, {"front_right", FR}, {"rear_left", RL},
+                        {"rear_right", RR}});
 
   const MassModel mass = buildMassModel(base);
+  if (!(mass.total() > 0.0))
+    throw std::runtime_error(
+        "load case: this case loads the model through its mass, and the deck has none "
+        "(no masses: and no material density)");
   const double g0 = units::g0;
 
   CaseResult cr;
@@ -171,8 +180,13 @@ inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
     cr.supportNodes = {FL, FR, RL, RR};
     cr.supportLabel = "four sills fully clamped (rigid buck)";
 
-    const NodeId TFL = detail_scn::roofNodeNear(base, xF, -1, tol);
-    const NodeId TFR = detail_scn::roofNodeNear(base, xF, +1, tol);
+    const NodeId TFL = casePoint(
+        doc, "roof_left", [&] { return detail_scn::roofNodeNear(base, xF, -1, tol); });
+    const NodeId TFR = casePoint(
+        doc, "roof_right", [&] { return detail_scn::roofNodeNear(base, xF, +1, tol); });
+
+    requireDistinct(doc, {{"front_left", FL}, {"front_right", FR}, {"rear_left", RL},
+                          {"rear_right", RR}, {"roof_left", TFL}, {"roof_right", TFR}});
 
     const double swr = (sp.swr > 0.0) ? sp.swr : 3.0;
     const double W = mass.total() * g0;   // vehicle weight from its OWN mass [N]
@@ -190,6 +204,7 @@ inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
     cr.loadNodes = {TFL, TFR};
 
     cr.result = solve(m);
+    if (refuse) requireTrustworthy(doc, m, cr.result);
     cr.model = m;
 
     cr.swr = swr;
@@ -262,6 +277,7 @@ inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
   cr.loadNodes = loaded;
 
   cr.result = solve(m);
+  if (refuse) requireTrustworthy(doc, m, cr.result);
   cr.model = m;
 
   cr.gMagnitude = gMag;

@@ -67,6 +67,7 @@ set(LOADPATH_TESTS
   test_report
   test_frame_gen
   test_loadcases
+  test_case_checks
   test_mass_model
   test_scenario_cases
   test_svg_view
@@ -114,6 +115,14 @@ target_include_directories(test_joint_library PRIVATE ${CMAKE_CURRENT_SOURCE_DIR
 target_compile_definitions(test_joint_library PRIVATE
   LOADPATH_JOINTS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/data/joints.yaml")
 add_test(NAME test_joint_library COMMAND test_joint_library)
+
+# The tube-frame demo deck: needs its on-disk path.
+add_executable(test_tube_frame tests/test_tube_frame.cpp)
+target_link_libraries(test_tube_frame PRIVATE loadpath)
+target_include_directories(test_tube_frame PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+target_compile_definitions(test_tube_frame PRIVATE
+  LOADPATH_TUBE_FRAME_PATH="${CMAKE_CURRENT_SOURCE_DIR}/models/tube_frame.yaml")
+add_test(NAME test_tube_frame COMMAND test_tube_frame)
 
 # Payoff/sensitivity smoke test: needs the joint library path.
 add_executable(test_joint_payoff tests/test_joint_payoff.cpp)

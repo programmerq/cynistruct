@@ -3,7 +3,7 @@
 
 // loadcases.hpp — the three standard spaceframe stiffness load cases, applied by
 // GEOMETRY so they work on any model (they pick support/load nodes from
-// coordinate extremes, not from frame_gen metadata). Decision logic lives here
+// coordinate extremes, unless the deck names them under `case_points:`). Decision logic lives here
 // in a unit-tested header; main() is thin wiring (AGENTS.md host-main rule).
 //
 // @design 2026-07-20 — cases, with the classic chassis-engineering definitions:
@@ -12,7 +12,7 @@
 //              Stiffness = applied load / mid deflection  [N/mm].
 //   Torsion  — rear axle floor nodes clamped, an equal-and-opposite vertical
 //              couple across the front axle floor nodes. Torsional stiffness =
-//              (F * track) / twist  [N.m/deg].
+//              (F * distance between the loaded nodes) / twist  [N.m/deg].
 //   Point    — a jacking / anchor point load (downward Fz) at one side floor
 //              node near mid-wheelbase, axles simply supported. Stiffness =
 //              load / local deflection  [N/mm].
@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+#include "loadpath/case_checks.hpp"
 #include "loadpath/model_io.hpp"
 #include "loadpath/report.hpp"
 #include "loadpath/solver.hpp"
@@ -177,14 +178,17 @@ inline void fixDofs(Model& m, NodeId node, std::array<bool, 6> f) {
 }  // namespace detail_lc
 
 // Build + solve one load case. `load` is the total applied load magnitude (N).
-inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
+// `refuse` = false skips the result checks (never the point checks), for a
+// caller such as --diagnose that wants to describe a bad model.
+inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load,
+                          bool refuse = true) {
   using namespace detail_lc;
+  requireBareDeck(doc);
   const Model& base = doc.model;
   const double span = std::max(maxCoord(base, 0) - minCoord(base, 0), 1.0);
   const double tol = 1e-3 * span + 1e-6;
   const double xF = minCoord(base, 0), xR = maxCoord(base, 0);
   const double xMid = 0.5 * (xF + xR);
-  const double track = std::max(maxCoord(base, 1) - minCoord(base, 1), 1.0);
 
   CaseResult cr;
   cr.kind = which;
@@ -192,10 +196,10 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
 
   if (which == LoadCase::Bending || which == LoadCase::Point) {
     // Simply-supported at the four axle-line floor corners.
-    NodeId FL = floorNodeNear(base, xF, -1, tol);
-    NodeId FR = floorNodeNear(base, xF, +1, tol);
-    NodeId RL = floorNodeNear(base, xR, -1, tol);
-    NodeId RR = floorNodeNear(base, xR, +1, tol);
+    const NodeId FL = casePoint(doc, "front_left", [&] { return floorNodeNear(base, xF, -1, tol); });
+    const NodeId FR = casePoint(doc, "front_right", [&] { return floorNodeNear(base, xF, +1, tol); });
+    const NodeId RL = casePoint(doc, "rear_left", [&] { return floorNodeNear(base, xR, -1, tol); });
+    const NodeId RR = casePoint(doc, "rear_right", [&] { return floorNodeNear(base, xR, +1, tol); });
     // Statically-stable 3-2-1 support set. The in-plane (XY) constraints MUST
     // sit at nodes with different X — a uy at FL and FR (same X) is redundant
     // and leaves yaw (rotation about Z) free, i.e. a mechanism. So the second
@@ -208,8 +212,10 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
     cr.supportNodes = {FL, FR, RL, RR};
 
     if (which == LoadCase::Bending) {
-      NodeId ML = floorNodeNear(base, xMid, -1, tol);
-      NodeId MR = floorNodeNear(base, xMid, +1, tol);
+      const NodeId ML = casePoint(doc, "mid_left", [&] { return floorNodeNear(base, xMid, -1, tol); });
+      const NodeId MR = casePoint(doc, "mid_right", [&] { return floorNodeNear(base, xMid, +1, tol); });
+      requireDistinct(doc, {{"front_left", FL}, {"front_right", FR}, {"rear_left", RL},
+                            {"rear_right", RR}, {"mid_left", ML}, {"mid_right", MR}});
       NodalLoad a; a.node = ML; a.Fz = -0.5 * load;
       NodalLoad b; b.node = MR; b.Fz = -0.5 * load;
       m.loads.push_back(a); m.loads.push_back(b);
@@ -219,7 +225,9 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
       cr.description = "Global bending: vertical " + num(load) +
                        " N at mid-wheelbase, simply supported at axles";
     } else {  // Point (jacking / anchor) — one side floor node near mid.
-      NodeId J = floorNodeNear(base, xMid, -1, tol);
+      const NodeId J = casePoint(doc, "jack", [&] { return floorNodeNear(base, xMid, -1, tol); });
+      requireDistinct(doc, {{"front_left", FL}, {"front_right", FR}, {"rear_left", RL},
+                            {"rear_right", RR}, {"jack", J}});
       NodalLoad a; a.node = J; a.Fz = -load;
       m.loads.push_back(a);
       cr.loadNodes = {J};
@@ -230,6 +238,7 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
     }
 
     cr.result = solve(m);
+    if (refuse) requireTrustworthy(doc, m, cr.result);
     cr.model = m;
     // Representative deflection = mean uz of loaded nodes (downward negative).
     DofMap dm(m);
@@ -237,18 +246,21 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
     for (NodeId ln : cr.loadNodes) sum += cr.result.displacements[dm.dof(ln, 2)];
     cr.deflection = sum / static_cast<double>(cr.loadNodes.size());
     cr.twistDeg = 0.0;
+    if (refuse) requireMoved(cr.deflection, "deflection at the loaded nodes");
     cr.stiffness = load / std::fabs(cr.deflection);
   } else {  // Torsion
     // Rear axle clamped (both rear floor corners encastre) — removes all
     // rigid-body modes; front axle free to twist.
-    NodeId RL = floorNodeNear(base, xR, -1, tol);
-    NodeId RR = floorNodeNear(base, xR, +1, tol);
+    const NodeId RL = casePoint(doc, "rear_left", [&] { return floorNodeNear(base, xR, -1, tol); });
+    const NodeId RR = casePoint(doc, "rear_right", [&] { return floorNodeNear(base, xR, +1, tol); });
     fixDofs(m, RL, {true, true, true, true, true, true});
     fixDofs(m, RR, {true, true, true, true, true, true});
     cr.supportNodes = {RL, RR};
 
-    NodeId FL = floorNodeNear(base, xF, -1, tol);
-    NodeId FR = floorNodeNear(base, xF, +1, tol);
+    const NodeId FL = casePoint(doc, "front_left", [&] { return floorNodeNear(base, xF, -1, tol); });
+    const NodeId FR = casePoint(doc, "front_right", [&] { return floorNodeNear(base, xF, +1, tol); });
+    requireDistinct(doc, {{"front_left", FL}, {"front_right", FR}, {"rear_left", RL},
+                          {"rear_right", RR}});
     NodalLoad a; a.node = FL; a.Fz = +load;   // up on the left
     NodalLoad b; b.node = FR; b.Fz = -load;   // down on the right
     m.loads.push_back(a); m.loads.push_back(b);
@@ -256,6 +268,7 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
     cr.appliedLoad = load;
 
     cr.result = solve(m);
+    if (refuse) requireTrustworthy(doc, m, cr.result);
     cr.model = m;
     DofMap dm(m);
     const double uzL = cr.result.displacements[dm.dof(FL, 2)];
@@ -264,7 +277,10 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
     const double twistRad = (uzL - uzR) / dY;           // small-angle twist
     cr.twistDeg = twistRad * 180.0 / units::pi;
     cr.deflection = 0.5 * (uzL - uzR);                  // half the tip separation
-    const double torqueNmm = load * track;              // applied couple
+    if (refuse) requireMoved(cr.twistDeg, "twist");
+    // The couple's arm is the distance between the two loaded nodes, not the
+    // model's full width: bodywork outboard of the axle nodes carries no load.
+    const double torqueNmm = load * dY;                 // applied couple
     const double torqueNm = torqueNmm / 1000.0;
     cr.stiffness = torqueNm / std::fabs(cr.twistDeg);   // N.m per degree
     cr.stiffnessUnit = "N.m/deg";

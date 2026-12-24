@@ -48,6 +48,11 @@ struct Result {
   Vector displacements;             // size 6*nNodes, global coords per DOF
   Vector reactions;                 // size 6*nNodes, nonzero at constrained DOF
   std::vector<MemberForce> memberForces;
+  // Conditioning record: the worst |K_ii| / D_i of the factorisation (Nastran's
+  // MAXRATIO) and the global DOF it belongs to (support-frame axes on a skew
+  // support). solve() only records it; case_checks.hpp decides what to refuse.
+  double maxPivotRatio = 0.0;
+  std::size_t worstPivotDof = 0;
 };
 
 // Solve the model. Throws std::runtime_error on an unconstrained/singular
@@ -247,6 +252,9 @@ inline Result solve(const Model& m) {
   res.displacements = std::move(u);
   res.reactions = std::move(reactions);
   res.memberForces = std::move(mf);
+  res.maxPivotRatio = Kff.maxPivotRatio();
+  for (std::size_t g = 0; g < ndof; ++g)
+    if (eq[g] == Kff.maxPivotRatioRow()) res.worstPivotDof = g;
   return res;
 }
 

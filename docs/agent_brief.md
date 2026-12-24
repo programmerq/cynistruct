@@ -12,7 +12,7 @@ Read it once, then work from `README.md`, `CONTRIBUTING.md` and
 A **matrix structural analysis (direct-stiffness) solver for 3D space frames**,
 C++17, header-only under `include/loadpath/`, standard library only. No
 third-party dependency, no network, no build step beyond CMake. `make test`
-builds it and runs 39 tests in under a second; the four cross-solver ones
+builds it and runs 41 tests in under a second; the four cross-solver ones
 skip unless PyNite or a Frame3DD binary is installed.
 
 You give it a frame — nodes, beam-column members, sections, materials, supports,

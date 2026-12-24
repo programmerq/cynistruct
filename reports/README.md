@@ -43,7 +43,6 @@ real solve, not hand drawing. Regenerate (must stay byte-stable unless the model
 or the generator changed):
 
 ```bash
-cd loadpath
 make build
 ./build/loadpath models/2door_generic.yaml --case bending --svg --out /tmp/2door_bending
 ./build/loadpath models/2door_generic.yaml --case torsion --svg --out /tmp/2door_torsion
@@ -51,6 +50,9 @@ cp /tmp/2door_bending.html          reports/2door_bending.html
 cp /tmp/2door_bending_geometry.svg  reports/2door_geometry.svg   # geometry is case-independent
 cp /tmp/2door_bending_loadpath.svg  reports/2door_bending_loadpath.svg
 cp /tmp/2door_torsion_loadpath.svg  reports/2door_torsion_loadpath.svg
+./build/loadpath models/tube_frame.yaml --case torsion --svg --out /tmp/tube_frame_torsion
+cp /tmp/tube_frame_torsion_geometry.svg  reports/tube_frame_geometry.svg
+cp /tmp/tube_frame_torsion_loadpath.svg  reports/tube_frame_torsion_loadpath.svg
 ```
 
 Rasterise an SVG to PNG for a slide/email with any SVG renderer, e.g. headless

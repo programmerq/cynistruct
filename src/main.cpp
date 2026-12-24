@@ -197,6 +197,7 @@ int main(int argc, char** argv) {
       if (!combinationId.empty())
         doc.model = applyCombination(doc.model, findCombination(doc.model, combinationId));
       Result res = solve(doc.model);
+      requireTrustworthy(doc, doc.model, res);
       std::printf("%s\n", jsonReport(doc, res).c_str());
       return 0;
     } catch (const std::exception& e) {
@@ -228,9 +229,9 @@ int main(int argc, char** argv) {
           ScenarioParams sp;
           if (haveG) sp.gMag = gMag;
           if (haveSwr) sp.swr = swr;
-          cr = runScenario(doc, which, sp);
+          cr = runScenario(doc, which, sp, false);  // describe it, do not refuse it
         } else {
-          cr = runCase(doc, which, load);
+          cr = runCase(doc, which, load, false);
         }
         rep = lp::diag::diagnose(cr.model, &doc, &cr.result, expectedRbm);
       } else {

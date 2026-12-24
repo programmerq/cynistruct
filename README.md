@@ -73,7 +73,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (39 tests, under a second)
+make test                  # build + run the whole suite (41 tests, under a second)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -102,6 +102,30 @@ Mass-driven cases (see
 load-path probes, not crash simulations** — there is no plasticity, no failure,
 no contact, no time domain anywhere in this solver. The doc states, per case,
 which are faithful quasi-static and which are elastic analogs only.
+
+### Naming where a case acts
+
+A named case needs to know which nodes are the axles, the mid-span and so on.
+Left alone, it guesses them from the model's extents, which only works on a
+frame that ends at its axles and has a flat floor. Name them in the deck
+instead:
+
+```yaml
+case_points:
+  front_left: axleF_BL      # also front_right, rear_left, rear_right
+  mid_left: seat_BL         # and mid_right (bending); jack (point)
+  roof_left: hoop_HL        # and roof_right (roofcrush)
+```
+
+A deck that names any point must name every point the case needs.
+
+A case refuses to answer, with the reason, when its points collapse onto one
+node, the structure is a mechanism or close to one (pivot ratio above Nastran's
+MAXRATIO, 1e7), the reactions do not balance the load, or nothing moved. It also
+refuses a deck that carries its own supports or loads: run those with `--solve`,
+which applies the same result checks. `--diagnose` still describes a structure a
+case would refuse, unless the factorisation itself fails
+(`include/loadpath/case_checks.hpp`).
 
 Outputs: a human `.txt` report, a machine-readable `.json`, and a self-contained
 `.html` with SVG views coloured by load path (`reports/` holds committed
@@ -303,7 +327,9 @@ the most useful thing you can send.
 | `src/main.cpp` | thin CLI |
 | `data/alloys.yaml` | cited alloy properties |
 | `data/joints.yaml` | joint-class library, provenance-tagged per DOF |
+| `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
+| `models/tube_frame.yaml` | a welded steel tube chassis, original design |
 | `docs/agent_brief.md` | cold-start brief: what this is, what is checked, what is open |
 | `docs/formulation.md` | the locked beam formulation, term by term |
 | `docs/joint_springs.md` | joint-spring contract, rate formulas, what they are worth |
