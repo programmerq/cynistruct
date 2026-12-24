@@ -60,14 +60,27 @@ rate of exactly `0` is a full release (a hinge) and needs no special case. The
 same DOF released at both ends makes `k[P,P]` singular and throws from the
 `LDL^T` pivot guard rather than returning a number.
 
-### §1.4 What a joint cannot express
+### §1.4 Coupled joint compliance
 
-The rates are diagonal in the **element local frame**: the spring principal axes
-are assumed to coincide with the beam principal axes, so a joint never couples
-one local DOF to another. Off-axis joint compliance — the coupled 6×6 block a
-condensed detailed joint model would produce — cannot be written here by
-construction. That is a real limitation, not an oversight; see
-[`TODO.md`](TODO.md).
+The six scalar rates are diagonal in the **element local frame**: the spring
+principal axes coincide with the beam principal axes, so they never couple one
+local DOF to another. A joint whose compliance does — the dense 6×6 block a
+condensed detailed joint model produces — is written per end as `block`, six
+rows of six over `[ux uy uz rx ry rz]` in the same local frame and units:
+
+```yaml
+joint: {end1: {block: [[...], [...], [...], [...], [...], [...]]}}
+```
+
+A block springs all six DOFs of its end, so it cannot sit beside the scalar
+rates, and it must be symmetric and positive semi-definite (judged on the block
+scaled to a unit diagonal, since its entries mix N/mm and N·mm/rad); anything
+else is refused. The condensation of §1.2 needs no change for it: the energy
+argument holds for any symmetric spring matrix, and `tests/test_joint_block.cpp`
+checks the result against the other choice of unknown (the beam's own end DOFs
+in an augmented system) to 1e-9. Where the block's numbers come from is the
+caller's problem: no shipped joint class carries one, and the `weld_bond` rates
+of §2 stay diagonal.
 
 ### §1.7 (historical) The two refusals that are gone
 

@@ -17,6 +17,7 @@
 // compliance that dominates a real riveted/bonded aluminium frame are out of
 // scope for v0 (see loadpath/README.md honesty statements).
 
+#include <algorithm>
 #include <cmath>
 #include <sstream>
 #include <string>
@@ -72,7 +73,10 @@ inline std::vector<MemberLoadPath> memberLoadPaths(const ModelDoc& doc,
     lp.MyJ = mf.fLocal[10];
     lp.MzI = mf.fLocal[5];
     lp.MzJ = mf.fLocal[11];
-    lp.area = sec.A;
+    // A tapered member reports its smaller end area, where the axial stress
+    // from its end force peaks.
+    lp.area = mem.sectionEnd.has_value() ? std::min(sec.A, findSection(m, *mem.sectionEnd).A)
+                                         : sec.A;
     lp.axialStress = (sec.A > 0.0) ? lp.axialTension / sec.A : 0.0;
     lp.yield = (mem.material < static_cast<int>(doc.materialYield.size()))
                    ? doc.materialYield[mem.material]

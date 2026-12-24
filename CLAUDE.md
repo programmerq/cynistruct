@@ -39,7 +39,7 @@ Three skills in `.claude/skills/` cover the recurring tasks:
 ## Build
 
 ```bash
-make test        # 27 tests, under half a second. No dependencies, no network.
+make test        # 39 tests, under a second. No dependencies, no network.
 ```
 
 ## Conventions

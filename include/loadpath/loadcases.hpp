@@ -29,6 +29,7 @@
 #include "loadpath/model_io.hpp"
 #include "loadpath/report.hpp"
 #include "loadpath/solver.hpp"
+#include "loadpath/units.hpp"
 
 namespace loadpath {
 
@@ -56,6 +57,19 @@ inline const char* loadCaseName(LoadCase c) {
     case LoadCase::RoofCrush: return "roofcrush";
   }
   return "case";
+}
+
+// Inverse of loadCaseName. Returns false on an unknown token.
+inline bool parseLoadCaseName(const std::string& name, LoadCase& out) {
+  for (LoadCase c : {LoadCase::Bending, LoadCase::Torsion, LoadCase::Point,
+                     LoadCase::Accel, LoadCase::Brake, LoadCase::Corner,
+                     LoadCase::Bump, LoadCase::Frontal, LoadCase::RoofCrush}) {
+    if (name == loadCaseName(c)) {
+      out = c;
+      return true;
+    }
+  }
+  return false;
 }
 
 struct CaseResult {
@@ -248,7 +262,7 @@ inline CaseResult runCase(const ModelDoc& doc, LoadCase which, double load) {
     const double uzR = cr.result.displacements[dm.dof(FR, 2)];
     const double dY = std::fabs(node(base, FR).y - node(base, FL).y);
     const double twistRad = (uzL - uzR) / dY;           // small-angle twist
-    cr.twistDeg = twistRad * 180.0 / M_PI;
+    cr.twistDeg = twistRad * 180.0 / units::pi;
     cr.deflection = 0.5 * (uzL - uzR);                  // half the tip separation
     const double torqueNmm = load * track;              // applied couple
     const double torqueNm = torqueNmm / 1000.0;

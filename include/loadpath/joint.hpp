@@ -29,6 +29,7 @@
 //
 // @design 2026-07-21 — joint springs, per the adversarially-locked joint spec.
 
+#include <array>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
@@ -41,11 +42,14 @@ namespace loadpath {
 // identical rule); a present value is a finite rate; a present value of exactly
 // 0 is a FULL RELEASE of that DOF (a hinge — §3 sign contract).
 //
-// GUARD (§1.4): these rates are expressed in the ELEMENT LOCAL frame — the
-// spring principal axes coincide with the beam local principal axes, so a joint
-// never couples one local DOF to another. An off-axis joint compliance cannot be
-// expressed here by construction, which is what lets the condensation stay a
-// per-DOF operation.
+// The six rates are diagonal in the ELEMENT LOCAL frame (§1.4). A joint whose
+// compliance couples one local DOF to another — the dense 6x6 block a condensed
+// detailed joint model produces — is written as `block` instead: a symmetric
+// positive semi-definite stiffness over this end's six local DOFs, in the order
+// [ux uy uz rx ry rz] and the units above (N/mm, N, N.mm/rad). A block springs
+// all six DOFs, so it cannot sit beside the scalar rates, and none of its DOFs
+// is rigid; joint_condensation.hpp refuses a block that is not symmetric and
+// positive semi-definite.
 struct EndSprings {
   std::optional<double> ka;   // axial            [N/mm]
   std::optional<double> ksy;  // shear-y          [N/mm]
@@ -53,9 +57,10 @@ struct EndSprings {
   std::optional<double> krx;  // torsion          [N.mm/rad]
   std::optional<double> kry;  // bending about y  [N.mm/rad]
   std::optional<double> krz;  // bending about z  [N.mm/rad]
+  std::optional<std::array<std::array<double, 6>, 6>> block;  // coupled, see above
 
   bool allRigid() const {
-    return !ka && !ksy && !ksz && !krx && !kry && !krz;
+    return !ka && !ksy && !ksz && !krx && !kry && !krz && !block;
   }
 };
 

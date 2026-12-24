@@ -28,6 +28,20 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-24 — brought up to date with the working copy
+
+After the separation, development carried on in the copy inside the originating
+project. That work is now here, and **this repository is the main copy**:
+partial-span and trapezoidal loads, initial strains and temperature, skew
+supports, self-weight with its end moments, load combinations, tapered members,
+a coupled 6x6 joint block, mechanism detection on supported frames, a skyline
+solver, `--solve`, scripted PyNite and Frame3DD comparisons, three more
+Code_Aster reference cases, and sanitiser and MSVC lanes in CI. The suite went
+from 27 tests to 39.
+
+One change was made on the way in: a datum-reference test used point names and
+coordinates from the originating project; they are now invented.
+
 ## 2026-07-30 — separated out
 
 **Removed, being coupling rather than substance:**

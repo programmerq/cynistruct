@@ -12,11 +12,12 @@ Read it once, then work from `README.md`, `CONTRIBUTING.md` and
 A **matrix structural analysis (direct-stiffness) solver for 3D space frames**,
 C++17, header-only under `include/loadpath/`, standard library only. No
 third-party dependency, no network, no build step beyond CMake. `make test`
-builds it and runs 27 tests in under half a second.
+builds it and runs 39 tests in under a second; the four cross-solver ones
+skip unless PyNite or a Frame3DD binary is installed.
 
 You give it a frame — nodes, beam-column members, sections, materials, supports,
 loads — as a YAML deck. It assembles the global stiffness matrix, solves the
-partitioned system by `LDLᵀ`, and recovers per-member internal forces: the
+partitioned system by a skyline `LDLᵀ`, and recovers per-member internal forces: the
 **load path**. Outputs are a text report, a JSON report, and a self-contained
 HTML page with SVG views coloured by load path.
 
@@ -123,10 +124,8 @@ this solver can honestly claim. The short version:
 | | Item | Why it ranks there |
 |---|---|---|
 | **0** | A structure with **both** a published node table and a measured stiffness | The only thing that would move this project from verified to validated. Any structure — a frame, a gantry, a bike, a bookshelf |
-| **1** | Widen the publicly reproducible set | 3 of 7 rows are reader-checkable. Code_Aster **SSLL10** and **SSLL12** are the specific next cases, already surveyed |
-| **2** | Capability gaps | Partial-span and trapezoidal loads; thermal/prestrain; grounded-mechanism detection in B2; self-weight lumped without its `±qL²/12` end moments |
-| **3** | CI depth | One compiler (GCC), no sanitiser job, no `-Werror` |
-| **4** | Cross-solver comparison | The PyNite cross-check is a *transcript*, not a test — nothing re-runs it. A Frame3DD `.3dd` reader is the obvious second opinion |
+| **1** | Widen the publicly reproducible set | 6 of 10 reference cases are reader-checkable, all Code_Aster; about 90 `SSLL` cases exist |
+| **2** | Capability gaps | Curved elements and warping (7th DOF), both new element formulations |
 
 Two findings recorded so nobody re-derives them: **NASTRAN-95** looked like it
 would double the open set and does not (no clean linear-static pure-beam

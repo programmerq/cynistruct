@@ -130,7 +130,7 @@ int main() {
                "roofcrush: positive elastic SWR/mm slope");
 
     // platen unit normal has the FMVSS 216a components.
-    const double pitch = 5.0 * M_PI / 180.0, roll = 25.0 * M_PI / 180.0;
+    const double pitch = 5.0 * units::pi / 180.0, roll = 25.0 * units::pi / 180.0;
     check_rel(cr.platenNormal[0], -std::sin(pitch) * std::cos(roll), 1e-9, "platen nx = -sin5 cos25");
     check_rel(cr.platenNormal[1], std::sin(roll), 1e-9, "platen ny = sin25 (25deg roll)");
     check_rel(cr.platenNormal[2], -std::cos(pitch) * std::cos(roll), 1e-9, "platen nz = -cos5 cos25");

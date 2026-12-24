@@ -9,7 +9,7 @@ would change what this solver can honestly claim.
 ## Build and test
 
 ```bash
-make test        # 27 tests, under half a second
+make test        # 39 tests, under a second
 ```
 
 C++17, standard library only. No dependencies to install. If a change needs a

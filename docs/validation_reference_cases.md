@@ -387,15 +387,10 @@ special case for the release anywhere in the code.
 
 ### What is still missing
 
-- **Partial-span and trapezoidal loads.** Only the uniform full-span case
-  exists; anything else must be posed by splitting the member at the load's ends.
-- **Self weight is still lumped, not distributed.** `mass_model.hpp` splits
-  `ρAL` half to each end node. For a bar that is the exact consistent vector;
-  for a beam it omits the `ρAL²/12` end moments. Converting it to a `MemberLoad`
-  would change existing scenario-case numbers and is a separate change.
-- **Thermal and prestrain loads**, and prescribed displacement as a load-case
-  convenience (`BoundaryCondition::prescribed` is the seam, but there is no
-  load-case-level API for it).
+- **Prescribed displacement as a load-case convenience.**
+  `BoundaryCondition::prescribed` is the seam, but there is no load-case-level
+  API for it. (Partial-span and trapezoidal loads, thermal and prestrain loads,
+  and distributed self-weight are implemented; see `TODO.md` §2.)
 - **Off-axis joint compliance.** Joint rates are per local DOF, so a joint that
   couples one local DOF to another cannot be expressed. Nothing in the secured
   reference set needs one.

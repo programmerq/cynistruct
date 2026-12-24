@@ -73,7 +73,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (27 tests, under a second)
+make test                  # build + run the whole suite (39 tests, under a second)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -150,23 +150,33 @@ members:
   - {id: railL, from: FL, to: ML, section: rail, material: 6063-t6}
     # roll_deg optional (orientation about the member axis)
     # joint optional (per-member override of the default)
+    # section_end optional -> tapered from `section` at `from` to section_end
+    #   at `to`; taper_iy / taper_iz: linear | parabolic | cubic
 supports:
   - {node: FL, fix: [true, true, true, false, false, false]}   # [ux,uy,uz,rx,ry,rz]
   - {node: RL, prescribed: {uz: -1.5}}       # support settlement (optional form)
 loads:
-  - {node: ML, Fx: 0, Fy: 0, Fz: -3000, Mx: 0, My: 0, Mz: 0}    # N, N·mm
-member_loads:                                  # uniform load along a span
+  - {node: ML, Fx: 0, Fy: 0, Fz: -3000, Mx: 0, My: 0, Mz: 0, case: dead}  # N, N·mm
+member_loads:                                  # distributed span loads
   - {member: rocker_L, wz: -0.42}              # N/mm, global direction
   - {member: rail_R, wy: -0.31, frame: local}  # along the member's own local y
+  - {member: rail_R, a: 100, b: 600, wz: -0.2, wz2: -0.5, case: live}
+                                               # partial span, trapezoidal
+member_strains:                                # initial strain / temperature
+  - {member: rail_R, dT: 40, kappa_z: 1.0e-6}  # K (x alpha_per_K), 1/mm
+combinations:                                  # solve with --combination ULS
+  - {id: ULS, factors: {dead: 1.35, live: 1.5}}
 ```
 
 `member_loads` intensity is **per unit member length**, so an inclined member
 under a global-direction load picks up `w × its own length`, not `w × its
 projection`. `frame: local` reads `wx/wy/wz` along the member's local axes;
-`global` (the default) reads them along global X/Y/Z. Only the uniform full-span
-case exists — a partial-span or trapezoidal load is posed by splitting the member
-at the load's ends (`include/loadpath/span_load.hpp`), and closing that gap is on
-[the TODO list](docs/TODO.md).
+`global` (the default) reads them along global X/Y/Z. `a`/`b` (mm from the
+`from` node) bound a partial span; any of `wx2/wy2/wz2` makes the load
+trapezoidal, from `wx/wy/wz` at `a` to `wx2/wy2/wz2` at `b`
+(`include/loadpath/span_load.hpp`). Every load, span load and strain takes an
+optional `case:`; a combination multiplies each case it names by its factor and
+leaves the rest out (`include/loadpath/combinations.hpp`).
 
 Ids may be strings or ints; cross-references resolve by label. `Iy`↔`Iz`
 association: deflection in local y bends the section about z → uses **Iz**;
@@ -189,7 +199,9 @@ members:
 
 Rates by DOF (local frame): `ka` axial, `ksy`/`ksz` shear [N/mm]; `krx` torsion,
 `kry`/`krz` bending [N·mm/rad]. An omitted DOF is **rigid**; a rate of `0` is a
-full **release** (hinge). All six are sprung, a finite spring may sit on a
+full **release** (hinge). An end may instead carry a coupled 6×6 spring
+`block: [[...] x6]` (symmetric, positive semi-definite, local frame), the form a
+condensed detailed joint model produces (`docs/joint_springs.md` §1.4). All six are sprung, a finite spring may sit on a
 shear-flexible (Timoshenko) member, and a span load on a sprung member gets the
 modified fixed-end forces that combination implies.
 
@@ -214,13 +226,14 @@ built-in rates in `joint.hpp` are the fallback, and a test asserts the two agree
   value, sign and Nastran-MAXRATIO diagonal ratio, mapped to the real DOF. A
   *soft* mechanism surfaces as a huge ratio even when nothing is exactly zero.
 - **B2 — rigid-body vs mechanism.** A dependency-free cyclic Jacobi eigensolver
-  extracts the null space of the unconstrained `K`; projecting onto the six
-  analytic rigid-body generators splits it into rigid-body modes and
-  **mechanisms** (a missing member, an unintended hinge). Runs for support-free
-  decks only; a grounded deck keeps its B1 verdict and its mode counts stay at a
-  `-1` sentinel meaning *deliberately skipped* (`"modes_computed": false` in the
-  JSON). Grounded-mechanism detection is a known gap — see
-  [`docs/TODO.md`](docs/TODO.md).
+  extracts the null space of the free block the solve factors, on supports or
+  not; projecting onto the analytic rigid-body generators of each connected body
+  splits it into rigid motions the supports leave free and **mechanisms** (a
+  missing member, an unintended hinge). A frame standing on its supports with a
+  hinge reads `mechanism`; one on too few supports reads `under_constrained`. A
+  second body counts as six more rigid-body modes and is named in a
+  `disconnected_bodies` finding. Mode counts stay at a `-1` sentinel only when
+  B2 is not entered (`"modes_computed": false` in the JSON).
 - **B3 — zero-stiffness DOF scan.** A DOF no member stiffens is reported by node
   and direction.
 - **B4 — load on a floppy DOF.** A load applied to a zero-stiffness or
@@ -262,10 +275,15 @@ the most useful thing you can send.
 | Path | What |
 |---|---|
 | `include/loadpath/units.hpp` | units contract |
-| `include/loadpath/linalg.hpp` | dense Matrix/Vector + LDLᵀ solve |
+| `include/loadpath/linalg.hpp` | dense Matrix/Vector + LDLᵀ (diagnostics) |
+| `include/loadpath/skyline.hpp` | skyline LDLᵀ + reverse Cuthill-McKee order (the solve) |
 | `include/loadpath/model.hpp` | Node/Section/Material/Member/BC/Load/Model structs |
 | `include/loadpath/beam_element.hpp` | 12×12 element, transform, end-force recovery |
 | `include/loadpath/span_load.hpp` | distributed span loads → consistent nodal loads |
+| `include/loadpath/member_strain.hpp` | initial strain, temperature, curvature loads |
+| `include/loadpath/tapered.hpp` | tapered-member stiffness and load vectors |
+| `include/loadpath/combinations.hpp` | load cases and factored combinations |
+| `include/loadpath/support_frame.hpp` | skew and inclined supports |
 | `include/loadpath/joint.hpp` | 6-DOF end-joint spring data + weld-bond rate formulas |
 | `include/loadpath/joint_condensation.hpp` | end-spring static condensation (rigid-limit exact) |
 | `include/loadpath/joint_library.hpp` | joint-class library loader (`data/joints.yaml`) |
@@ -289,7 +307,7 @@ the most useful thing you can send.
 | `docs/agent_brief.md` | cold-start brief: what this is, what is checked, what is open |
 | `docs/formulation.md` | the locked beam formulation, term by term |
 | `docs/joint_springs.md` | joint-spring contract, rate formulas, what they are worth |
-| `docs/validation.md` | closed-form ledger + PyNite oracle cross-check |
+| `docs/validation.md` | closed-form ledger + PyNite and Frame3DD cross-checks |
 | `docs/validation_reference_cases.md` | the seven published references, and who can check them |
 | `docs/scenario_load_cases.md` | mass-driven cases and their honest fidelity |
 | `docs/joint_modeling_literature.md` | joint-modelling literature survey |

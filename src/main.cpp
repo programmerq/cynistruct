@@ -7,6 +7,9 @@
 // Usage:
 //   loadpath <model.yaml> --case bending|torsion|point [--load N] --out <prefix>
 //       -> writes <prefix>.txt, <prefix>.json, <prefix>.html; prints a summary.
+//   loadpath --solve <model.yaml> [--combination <id>]
+//       -> solves the deck's OWN supports and loads (no load case applied) and
+//          prints the JSON report to stdout. tools/pynite_compare.py drives it.
 //   loadpath --gen-2door <out.yaml>
 //       -> regenerates the generic 2-door model file (reproducible generator).
 
@@ -14,6 +17,7 @@
 #include <fstream>
 #include <string>
 
+#include "loadpath/combinations.hpp"
 #include "loadpath/diagnostics.hpp"
 #include "loadpath/frame_gen.hpp"
 #include "loadpath/joint_library.hpp"
@@ -43,8 +47,10 @@ int usage() {
       "         --joints <class>  override member joints: rigid | weld_bond\n"
       "                           (default: whatever the model specifies, else rigid)\n"
       "         --joints-lib <f>  joint-class library YAML (default: built-in rates)\n"
-      "       loadpath --payoff <model.yaml> [--joints-lib f] [--out-dir dir]\n"
+      "       loadpath --payoff <model.yaml> [--cases a,b,..] [--joints-lib f] [--out-dir dir]\n"
       "                           rigid-vs-weld_bond payoff table + sensitivity sweep;\n"
+      "                           --cases picks the load cases (default bending,torsion,\n"
+      "                           accel,frontal,roofcrush);\n"
       "                           writes <dir>/joint_payoff.json + joint_sensitivity.json\n"
       "       loadpath --diagnose <model.yaml> [--case <case>] [--joints-lib f]\n"
       "                           [--expected-rbm <n>]\n"
@@ -52,10 +58,15 @@ int usage() {
       "                           under-constrained / mechanism / indefinite); text + JSON.\n"
       "                           With --case, applies that case's supports+loads first\n"
       "                           (so a well-posed deck reports epsilon).\n"
-      "                           --expected-rbm <n>: intended free (rigid-body) mode\n"
-      "                           count for a support-free deck (default 6). A declared\n"
-      "                           multi-body / body-on-frame deck (e.g. n=12 for two\n"
-      "                           free bodies) is then not false-flagged as a mechanism.\n"
+      "                           --expected-rbm <n>: intended zero-energy mode count\n"
+      "                           for a support-free deck (default 6). Separate bodies\n"
+      "                           are counted as rigid-body modes already; raise it\n"
+      "                           for an intended free hinge (e.g. 7 for one).\n"
+      "       loadpath --solve <model.yaml> [--joints-lib f] [--combination <id>]\n"
+      "                           solve the deck's own supports + loads as written\n"
+      "                           (no load case); print the JSON report to stdout.\n"
+      "                           --combination <id>: solve the deck's named load\n"
+      "                           combination (its factored load cases) instead.\n"
       "       loadpath --gen-2door <out.yaml>\n");
   return 2;
 }
@@ -69,17 +80,7 @@ std::string peakLabel(const ModelDoc& doc, NodeId id) {
 
 // Map a --case token to the LoadCase enum. Returns false on an unknown token.
 bool parseLoadCase(const std::string& name, LoadCase& out) {
-  if (name == "bending") out = LoadCase::Bending;
-  else if (name == "torsion") out = LoadCase::Torsion;
-  else if (name == "point") out = LoadCase::Point;
-  else if (name == "accel") out = LoadCase::Accel;
-  else if (name == "brake") out = LoadCase::Brake;
-  else if (name == "corner") out = LoadCase::Corner;
-  else if (name == "bump") out = LoadCase::Bump;
-  else if (name == "frontal") out = LoadCase::Frontal;
-  else if (name == "roofcrush") out = LoadCase::RoofCrush;
-  else return false;
-  return true;
+  return parseLoadCaseName(name, out);
 }
 
 bool isScenario(LoadCase c) {
@@ -113,11 +114,11 @@ double defaultLoad(LoadCase c) {
 
 int main(int argc, char** argv) {
   std::string modelPath, caseName, outPrefix, genPath, jointsOverride;
-  std::string jointsLib, outDir = "reports";
+  std::string jointsLib, outDir = "reports", payoffCaseList, combinationId;
   bool haveLoad = false, haveG = false, haveSwr = false;
-  bool wantSvg = false, wantPayoff = false, wantDiagnose = false;
+  bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false;
   double load = 0.0, gMag = 0.0, swr = 0.0;
-  int expectedRbm = 6;  // --diagnose: intended free-mode count for a support-free deck
+  int expectedRbm = 6;  // --diagnose: intended zero-energy mode count, support-free deck
 
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
@@ -134,7 +135,10 @@ int main(int argc, char** argv) {
     else if (a == "--joints") jointsOverride = next("--joints");
     else if (a == "--joints-lib") jointsLib = next("--joints-lib");
     else if (a == "--payoff") wantPayoff = true;
+    else if (a == "--cases") payoffCaseList = next("--cases");
     else if (a == "--diagnose" || a == "--check") wantDiagnose = true;
+    else if (a == "--solve") wantSolve = true;
+    else if (a == "--combination") combinationId = next("--combination");
     else if (a == "--expected-rbm") expectedRbm = std::stoi(next("--expected-rbm"));
     else if (a == "--out-dir") outDir = next("--out-dir");
     else if (a == "--gen-2door") genPath = next("--gen-2door");
@@ -159,7 +163,9 @@ int main(int argc, char** argv) {
       bool haveLib = false;
       if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
       ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
-      PayoffReport payoff = runPayoff(doc, haveLib ? &lib : nullptr);
+      PayoffReport payoff = runPayoff(doc, haveLib ? &lib : nullptr,
+                                      payoffCaseList.empty() ? payoffCases()
+                                                             : parsePayoffCases(payoffCaseList));
       SweepReport sweep = runSweep(doc, haveLib ? &lib : nullptr);
       if (!writeFile(outDir + "/joint_payoff.json", payoffJson(payoff))) return 1;
       if (!writeFile(outDir + "/joint_sensitivity.json", sweepJson(sweep))) return 1;
@@ -171,6 +177,27 @@ int main(int argc, char** argv) {
                   sweep.rigidBending, sweep.rigidTorsion);
       std::printf("  wrote:   %s/joint_payoff.json  %s/joint_sensitivity.json\n",
                   outDir.c_str(), outDir.c_str());
+      return 0;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "error: %s\n", e.what());
+      return 1;
+    }
+  }
+
+  // Solve mode: the deck exactly as written, JSON on stdout. Thin wiring.
+  if (wantSolve) {
+    if (modelPath.empty()) { std::fprintf(stderr, "error: --solve needs a model.yaml\n"); return usage(); }
+    try {
+      JointLibrary lib;
+      bool haveLib = false;
+      if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
+      ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
+      // The report reads its applied totals from doc.model, so a combination
+      // replaces it with the factored model before the solve.
+      if (!combinationId.empty())
+        doc.model = applyCombination(doc.model, findCombination(doc.model, combinationId));
+      Result res = solve(doc.model);
+      std::printf("%s\n", jsonReport(doc, res).c_str());
       return 0;
     } catch (const std::exception& e) {
       std::fprintf(stderr, "error: %s\n", e.what());

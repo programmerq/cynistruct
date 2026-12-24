@@ -18,12 +18,23 @@
 // Schema (documented in loadpath/README.md):
 //   units:     {force: N, length: mm, stress: MPa}   # asserted; error if wrong
 //   materials: [ {id, E_MPa, poisson, G_MPa?, yield_MPa?, density_kg_m3?,
-//                 density_tonne_mm3?, ...} ]
+//                 density_tonne_mm3?, alpha_per_K?, ...} ]
 //   sections:  [ {id, A_mm2, Iy_mm4, Iz_mm4, J_mm4, Asy_mm2?, Asz_mm2?} ]
-//   nodes:     [ {id, x, y, z} ]   # mm, global frame; {id, ref: ...} is a TODO
+//   nodes:     [ {id, x, y, z} | {id, ref, mirror_y?, dx?, dy?, dz?} ]
+//              # mm, global frame. `ref` names a datum: its point (y negated
+//              # under mirror_y), plus the offsets. Serialization writes the
+//              # resolved x/y/z.
+//   datums:    [ {id, x, y, z} ]   # OPTIONAL named points for `ref`
+//   datums_file: path              # OPTIONAL file with its own `datums:` list,
+//              # relative to the model file
 //   joints:    weld_bond | rigid           # OPTIONAL default joint class for all
 //                                          # members (else rigid). See joint.hpp.
-//   members:   [ {id, from, to, section, material, roll_deg?, joint?} ]
+//   members:   [ {id, from, to, section, material, roll_deg?, joint?,
+//                 section_end?, taper_iy?, taper_iz?} ]
+//              # section_end makes the member tapered from `section` at
+//              # `from` to section_end at `to`; taper_iy / taper_iz (linear |
+//              # parabolic | cubic, default linear) say how Iy / Iz vary
+//              # (tapered.hpp).
 //              # per-member `joint:` overrides the default. Forms:
 //              #   joint: weld_bond                       (named class)
 //              #   joint: {ka: 8.2e5, krz: 3.3e8}         (symmetric explicit rates;
@@ -32,17 +43,36 @@
 //              # Rates: ka/ksy/ksz [N/mm], krx/kry/krz [N.mm/rad]. A rate of 0 is a
 //              # full release (hinge); an omitted DOF is rigid.
 //   supports:  [ {node, fix: [ux,uy,uz,rx,ry,rz]} | {node, prescribed:{dof:val}} ]
+//              # optional `frame: [[..],[..],[..]]` on either form: three
+//              # orthonormal rows (global coords) that fix/prescribed then refer
+//              # to — a skew or inclined support. See support_frame.hpp.
 //   loads:     [ {node, Fx,Fy,Fz,Mx,My,Mz} ]
-//   member_loads: [ {member, wx,wy,wz, frame?} ]   # OPTIONAL uniform span loads
+//   member_loads: [ {member, wx,wy,wz, frame?, a?, b?, wx2?,wy2?,wz2?} ]
+//              # OPTIONAL distributed span loads.
 //              # Intensity in N/mm, per unit MEMBER length (an inclined member
 //              # under a global-direction load picks up w x its own length, not
 //              # w x its projection). `frame: local` reads wx/wy/wz along the
 //              # member's own local axes; the default `global` reads them along
-//              # global X/Y/Z. See span_load.hpp.
+//              # global X/Y/Z. `a`/`b` [mm from the member's `from` node] bound
+//              # a partial span (default: the whole member). Any of wx2/wy2/wz2
+//              # makes the load trapezoidal: wx/wy/wz then act at `a`, wx2/wy2/
+//              # wz2 at `b` (an unset component is 0), linear between. See
+//              # span_load.hpp.
+//   member_strains: [ {member, eps?, dT?, kappa_y?, kappa_z?} ]
+//              # OPTIONAL initial strain: axial strain, temperature change [K]
+//              # (times the material's alpha_per_K), initial curvature [1/mm].
+//              # See member_strain.hpp.
+//   combinations: [ {id, factors: {<case>: <factor>, ...}} ]
+//              # OPTIONAL factored sets of primary load cases. Every entry
+//              # under loads, member_loads and member_strains takes an optional
+//              # `case: <name>`; a combination multiplies each case it names by
+//              # its factor and leaves the rest out (`--solve --combination
+//              # <id>`). See combinations.hpp.
 //   masses:    [ {node, mass_kg, label?} ]   # lumped point masses; kg -> tonne
 //              # internally (units.hpp mass contract). Feed the inertial /
 //              # crash-analog load cases only, never the linear stiffness solve.
 
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <optional>
@@ -154,6 +184,24 @@ inline EndSprings parse_end_springs(const yaml::Node& e, const std::string& ctx)
   EndSprings s;
   for (const auto& kv : e.map()) {
     const std::string& key = kv.first;
+    if (key == "block") {  // coupled 6x6, rows of [ux uy uz rx ry rz]
+      const yaml::Node& rows = kv.second;
+      if (!rows.isSeq() || rows.seq().size() != 6)
+        throw std::runtime_error("model_io: " + ctx + " block must be 6 rows of 6 numbers");
+      std::array<std::array<double, 6>, 6> B{};
+      for (std::size_t r = 0; r < 6; ++r) {
+        const yaml::Node& row = rows.seq()[r];
+        if (!row.isSeq() || row.seq().size() != 6)
+          throw std::runtime_error("model_io: " + ctx + " block must be 6 rows of 6 numbers");
+        for (std::size_t c = 0; c < 6; ++c) {
+          if (!row.seq()[c].isNumber())
+            throw std::runtime_error("model_io: " + ctx + " block entries must be numeric");
+          B[r][c] = row.seq()[c].asDouble();
+        }
+      }
+      s.block = B;
+      continue;
+    }
     if (!kv.second.isNumber())
       throw std::runtime_error("model_io: " + ctx + " spring '" + key +
                                "' must be numeric");
@@ -169,8 +217,11 @@ inline EndSprings parse_end_springs(const yaml::Node& e, const std::string& ctx)
     else if (key == "krz") s.krz = v;
     else
       throw std::runtime_error("model_io: " + ctx + " unknown spring DOF '" + key +
-                               "' (use ka/ksy/ksz/krx/kry/krz)");
+                               "' (use ka/ksy/ksz/krx/kry/krz, or block)");
   }
+  if (s.block.has_value() && (s.ka || s.ksy || s.ksz || s.krx || s.kry || s.krz))
+    throw std::runtime_error("model_io: " + ctx +
+                             " block cannot sit beside scalar rates (it springs all six DOFs)");
   return s;
 }
 
@@ -184,8 +235,12 @@ inline EndSprings parse_end_springs(const yaml::Node& e, const std::string& ctx)
 // resolves DATA-DRIVEN from the library; when null, named classes fall back to
 // joint.hpp's built-in resolver (so the base tests need no data file). A class
 // name the library does not carry still resolves through the built-in path.
+//
+// `baseDir` is where a `datums_file:` path is resolved from (loadModelFile
+// passes the model file's directory); empty means the working directory.
 inline ModelDoc parseModel(const std::string& text,
-                           const JointLibrary* lib = nullptr) {
+                           const JointLibrary* lib = nullptr,
+                           const std::string& baseDir = "") {
   using detail_io::label_of;
   using detail_io::req_num;
   yaml::Node root = yaml::parse(text);
@@ -193,6 +248,38 @@ inline ModelDoc parseModel(const std::string& text,
     throw std::runtime_error("model_io: top level must be a mapping");
 
   ModelDoc doc;
+
+  // ---- datums (optional): named points a node can take its coordinates
+  // from, inline (`datums:`) and/or from a separate file (`datums_file:`,
+  // itself a YAML mapping with a `datums:` list). An id defined twice is an
+  // error, so a point can never silently come from two places.
+  std::unordered_map<std::string, std::array<double, 3>> datums;
+  auto addDatums = [&](const yaml::Node& list, const std::string& where) {
+    if (!list.isSeq())
+      throw std::runtime_error("model_io: " + where + " datums must be a list");
+    for (const yaml::Node& e : list.seq()) {
+      const std::string id = label_of(e.at("id"));
+      if (!(e.has("x") && e.has("y") && e.has("z")))
+        throw std::runtime_error("model_io: datum '" + id + "' needs x, y and z");
+      if (!datums.emplace(id, std::array<double, 3>{e.at("x").asDouble(), e.at("y").asDouble(),
+                                                    e.at("z").asDouble()})
+               .second)
+        throw std::runtime_error("model_io: datum '" + id + "' is defined twice");
+    }
+  };
+  if (root.has("datums")) addDatums(root.at("datums"), "inline");
+  if (root.has("datums_file")) {
+    std::string path = root.at("datums_file").asString();
+    if (!baseDir.empty() && !path.empty() && path[0] != '/') path = baseDir + "/" + path;
+    std::ifstream din(path);
+    if (!din) throw std::runtime_error("model_io: cannot open datums_file '" + path + "'");
+    std::ostringstream ds;
+    ds << din.rdbuf();
+    const yaml::Node droot = yaml::parse(ds.str());
+    if (!droot.isMap() || !droot.has("datums"))
+      throw std::runtime_error("model_io: datums_file '" + path + "' has no datums: list");
+    addDatums(droot.at("datums"), "datums_file");
+  }
 
   // ---- archetype tag (optional, top-level; SOLVER-IGNORED analyzer seam) ---
   // Declares which archetype manifest the companion analyzer applies. The
@@ -264,6 +351,8 @@ inline ModelDoc parseModel(const std::string& text,
         mat.density = e.at("density_tonne_mm3").asDouble();
       else if (e.has("density_kg_m3") && e.at("density_kg_m3").isNumber())
         mat.density = e.at("density_kg_m3").asDouble() * 1.0e-12;
+      if (e.has("alpha_per_K") && e.at("alpha_per_K").isNumber())
+        mat.alpha = e.at("alpha_per_K").asDouble();
       double yld = -1.0;
       if (e.has("yield_MPa") && e.at("yield_MPa").isNumber())
         yld = e.at("yield_MPa").asDouble();
@@ -298,18 +387,28 @@ inline ModelDoc parseModel(const std::string& text,
       const std::string lab = label_of(e.at("id"));
       Node nd;
       nd.id = static_cast<NodeId>(doc.nodeLabel.size());
-      if (!(e.has("x") && e.has("y") && e.has("z"))) {
-        if (e.has("ref"))
-          throw std::runtime_error(
-              "model_io: node '" + lab +
-              "' uses ref:" + label_of(e.at("ref")) +
-              " — datum-ref resolution is a TODO; provide inline x/y/z coords "
-              "(the path today).");
-        throw std::runtime_error("model_io: node '" + lab + "' missing x/y/z");
+      if (e.has("ref")) {
+        // A datum reference: the datum's point, optionally mirrored across
+        // the y = 0 plane (`mirror_y: true`, for the far side of a symmetric
+        // structure), plus optional offsets dx/dy/dz applied after mirroring.
+        const std::string ref = label_of(e.at("ref"));
+        if (e.has("x") || e.has("y") || e.has("z"))
+          throw std::runtime_error("model_io: node '" + lab + "' has both ref: and x/y/z");
+        auto it = datums.find(ref);
+        if (it == datums.end())
+          throw std::runtime_error("model_io: node '" + lab + "' references unknown datum '" +
+                                   ref + "' (define it under datums: or in datums_file:)");
+        const bool mirror = e.has("mirror_y") && e.at("mirror_y").asBool();
+        nd.x = it->second[0] + (e.has("dx") ? e.at("dx").asDouble() : 0.0);
+        nd.y = (mirror ? -it->second[1] : it->second[1]) + (e.has("dy") ? e.at("dy").asDouble() : 0.0);
+        nd.z = it->second[2] + (e.has("dz") ? e.at("dz").asDouble() : 0.0);
+      } else {
+        if (!(e.has("x") && e.has("y") && e.has("z")))
+          throw std::runtime_error("model_io: node '" + lab + "' missing x/y/z");
+        nd.x = e.at("x").asDouble();
+        nd.y = e.at("y").asDouble();
+        nd.z = e.at("z").asDouble();
       }
-      nd.x = e.at("x").asDouble();
-      nd.y = e.at("y").asDouble();
-      nd.z = e.at("z").asDouble();
       nodeIx[lab] = nd.id;
       doc.model.nodes.push_back(nd);
       doc.nodeLabel.push_back(lab);
@@ -348,7 +447,29 @@ inline ModelDoc parseModel(const std::string& text,
       mem.section = si->second;
       mem.material = mi->second;
       if (e.has("roll_deg") && e.at("roll_deg").isNumber())
-        mem.roll = e.at("roll_deg").asDouble() * M_PI / 180.0;
+        mem.roll = e.at("roll_deg").asDouble() * units::pi / 180.0;
+
+      // ---- taper (optional): section_end + how Iy / Iz vary ---------------
+      if (e.has("section_end")) {
+        const std::string se = label_of(e.at("section_end"));
+        auto sj = secIx.find(se);
+        if (sj == secIx.end())
+          throw std::runtime_error("model_io: member '" + lab +
+                                   "' references unknown section_end '" + se + "'");
+        mem.sectionEnd = sj->second;
+      }
+      for (const char* key : {"taper_iy", "taper_iz"}) {
+        if (!e.has(key)) continue;
+        if (!mem.sectionEnd.has_value())
+          throw std::runtime_error("model_io: member '" + lab + "' has " + key +
+                                   " but no section_end");
+        const std::string v = e.at(key).asString();
+        const int n = v == "linear" ? 1 : v == "parabolic" ? 2 : v == "cubic" ? 3 : 0;
+        if (n == 0)
+          throw std::runtime_error("model_io: member '" + lab + "' " + key + ": '" + v +
+                                   "' (use linear, parabolic or cubic)");
+        (std::string(key) == "taper_iy" ? mem.iyVariation : mem.izVariation) = n;
+      }
 
       // ---- joint (per-member override, else the top-level default) --------
       std::string jointLabel = "rigid";
@@ -406,6 +527,19 @@ inline ModelDoc parseModel(const std::string& text,
           bc.prescribed[d] = kv.second.asDouble();
         }
       }
+      if (e.has("frame")) {
+        const auto& rows = e.at("frame").seq();
+        if (rows.size() != 3)
+          throw std::runtime_error("model_io: support frame must be 3 rows of 3");
+        std::array<std::array<double, 3>, 3> F{};
+        for (std::size_t r = 0; r < 3; ++r) {
+          const auto& row = rows[r].seq();
+          if (row.size() != 3)
+            throw std::runtime_error("model_io: support frame must be 3 rows of 3");
+          for (std::size_t c = 0; c < 3; ++c) F[r][c] = row[c].asDouble();
+        }
+        bc.frame = F;
+      }
       doc.model.bcs.push_back(bc);
     }
   }
@@ -421,6 +555,7 @@ inline ModelDoc parseModel(const std::string& text,
       ld.Mx = e.num("Mx", 0.0);
       ld.My = e.num("My", 0.0);
       ld.Mz = e.num("Mz", 0.0);
+      if (e.has("case")) ld.loadCase = label_of(e.at("case"));
       doc.model.loads.push_back(ld);
     }
   }
@@ -441,6 +576,11 @@ inline ModelDoc parseModel(const std::string& text,
       ml.wx = e.num("wx", 0.0);
       ml.wy = e.num("wy", 0.0);
       ml.wz = e.num("wz", 0.0);
+      ml.a = e.num("a", 0.0);
+      if (e.has("b")) ml.b = e.num("b", 0.0);
+      if (e.has("wx2") || e.has("wy2") || e.has("wz2"))
+        ml.w2 = std::array<double, 3>{e.num("wx2", 0.0), e.num("wy2", 0.0),
+                                      e.num("wz2", 0.0)};
       if (e.has("frame")) {
         const std::string fr = e.at("frame").asString();
         if (fr == "local") {
@@ -451,7 +591,57 @@ inline ModelDoc parseModel(const std::string& text,
               "' (use 'global' or 'local')");
         }
       }
+      if (e.has("case")) ml.loadCase = label_of(e.at("case"));
       doc.model.memberLoads.push_back(ml);
+    }
+  }
+
+  // ---- member initial strains (thermal / prestrain) -----------------------
+  if (root.has("member_strains") && root.at("member_strains").isSeq()) {
+    std::unordered_map<std::string, MemberId> memIx;
+    for (std::size_t i = 0; i < doc.memberLabel.size(); ++i)
+      memIx[doc.memberLabel[i]] = static_cast<MemberId>(i);
+    for (const yaml::Node& e : root.at("member_strains").seq()) {
+      MemberStrain ms;
+      const std::string lab = label_of(e.at("member"));
+      auto it = memIx.find(lab);
+      if (it == memIx.end())
+        throw std::runtime_error(
+            "model_io: member_strain references unknown member '" + lab + "'");
+      ms.member = it->second;
+      ms.eps = e.num("eps", 0.0);
+      ms.dT = e.num("dT", 0.0);
+      ms.kappaY = e.num("kappa_y", 0.0);
+      ms.kappaZ = e.num("kappa_z", 0.0);
+      if (e.has("case")) ms.loadCase = label_of(e.at("case"));
+      doc.model.memberStrains.push_back(ms);
+    }
+  }
+
+  // ---- load combinations (factored sets of the cases above) --------------
+  // Only the shape is checked here; whether each named case exists is checked
+  // when a combination is applied (combinations.hpp).
+  if (root.has("combinations")) {
+    if (!root.at("combinations").isSeq())
+      throw std::runtime_error("model_io: combinations must be a list");
+    for (const yaml::Node& e : root.at("combinations").seq()) {
+      LoadCombination c;
+      if (!e.has("id"))
+        throw std::runtime_error("model_io: a combination has no id");
+      c.id = label_of(e.at("id"));
+      for (const LoadCombination& prev : doc.model.combinations)
+        if (prev.id == c.id)
+          throw std::runtime_error("model_io: combination '" + c.id + "' defined twice");
+      if (!e.has("factors") || !e.at("factors").isMap() || e.at("factors").map().empty())
+        throw std::runtime_error("model_io: combination '" + c.id +
+                                 "' needs factors: {case: factor, ...}");
+      for (const auto& kv : e.at("factors").map()) {
+        if (!kv.second.isNumber())
+          throw std::runtime_error("model_io: combination '" + c.id + "' factor on '" +
+                                   kv.first + "' is not a number");
+        c.factors.emplace_back(kv.first, kv.second.asDouble());
+      }
+      doc.model.combinations.push_back(c);
     }
   }
 
@@ -482,7 +672,8 @@ inline ModelDoc loadModelFile(const std::string& path,
     throw std::runtime_error("model_io: cannot open '" + path + "'");
   std::ostringstream ss;
   ss << in.rdbuf();
-  return parseModel(ss.str(), lib);
+  const std::size_t slash = path.find_last_of('/');
+  return parseModel(ss.str(), lib, slash == std::string::npos ? "" : path.substr(0, slash));
 }
 
 // ---------------------------------------------------------------------------
@@ -493,6 +684,14 @@ namespace detail_io {
 inline std::string fnum(double v) {
   std::ostringstream os;
   os.precision(10);
+  os << v;
+  return os.str();
+}
+// Round-trip precision, for values that are re-checked to 1e-12 on the way
+// back in (support frames, span-load bounds), which ten figures would not survive.
+inline std::string fnum17(double v) {
+  std::ostringstream os;
+  os.precision(17);
   os << v;
   return os.str();
 }
@@ -532,6 +731,15 @@ inline std::string end_springs_flow(const EndSprings& s) {
   };
   emit("ka", s.ka);   emit("ksy", s.ksy); emit("ksz", s.ksz);
   emit("krx", s.krx); emit("kry", s.kry); emit("krz", s.krz);
+  if (s.block.has_value()) {
+    o << (first ? "" : ", ") << "block: [";
+    for (std::size_t r = 0; r < 6; ++r) {
+      o << (r ? ", " : "") << "[";
+      for (std::size_t c = 0; c < 6; ++c) o << (c ? ", " : "") << fnum17((*s.block)[r][c]);
+      o << "]";
+    }
+    o << "]";
+  }
   o << "}";
   return o.str();
 }
@@ -570,6 +778,7 @@ inline std::string serializeModel(const ModelDoc& doc) {
     if (mat.G.has_value()) o << "    G_MPa: " << fnum(*mat.G) << "\n";
     if (mat.density.has_value())
       o << "    density_tonne_mm3: " << fnum(*mat.density) << "\n";
+    if (mat.alpha != 0.0) o << "    alpha_per_K: " << fnum(mat.alpha) << "\n";
     if (mat.id < static_cast<int>(doc.materialYield.size()) &&
         doc.materialYield[mat.id] > 0.0)
       o << "    yield_MPa: " << fnum(doc.materialYield[mat.id]) << "\n";
@@ -598,7 +807,18 @@ inline std::string serializeModel(const ModelDoc& doc) {
       << ", section: " << doc.sectionLabel[mem.section]
       << ", material: " << doc.materialLabel[mem.material];
     if (mem.roll.has_value())
-      o << ", roll_deg: " << fnum(*mem.roll * 180.0 / M_PI);
+      o << ", roll_deg: " << fnum(*mem.roll * 180.0 / units::pi);
+    if (mem.sectionEnd.has_value()) {
+      auto var = [&](int n) -> const char* {
+        if (n == 1) return "linear";
+        if (n == 2) return "parabolic";
+        if (n == 3) return "cubic";
+        throw std::runtime_error("model_io: member " + std::to_string(mem.id) +
+                                 ": taper variation must be 1, 2 or 3");
+      };
+      o << ", section_end: " << doc.sectionLabel[*mem.sectionEnd]
+        << ", taper_iy: " << var(mem.iyVariation) << ", taper_iz: " << var(mem.izVariation);
+    }
     // Joint: emit only a non-rigid one. A named class round-trips as its name; an
     // unlabeled / custom joint round-trips as explicit per-end rates.
     if (mem.joint.has_value() && !mem.joint->allRigid()) {
@@ -621,7 +841,33 @@ inline std::string serializeModel(const ModelDoc& doc) {
       o << "  - {node: " << doc.nodeLabel[bc.node] << ", fix: [";
       for (int d = 0; d < 6; ++d)
         o << (bc.fixed[d] ? "true" : "false") << (d < 5 ? ", " : "");
-      o << "]}\n";
+      o << "]";
+      static const char* const kDof[6] = {"ux", "uy", "uz", "rx", "ry", "rz"};
+      bool anyPrescribed = false;
+      for (int d = 0; d < 6; ++d)
+        if (bc.fixed[d] && bc.prescribed[d] != 0.0) anyPrescribed = true;
+      if (anyPrescribed) {
+        o << ", prescribed: {";
+        bool first = true;
+        for (int d = 0; d < 6; ++d) {
+          if (!bc.fixed[d] || bc.prescribed[d] == 0.0) continue;
+          o << (first ? "" : ", ") << kDof[d] << ": " << fnum(bc.prescribed[d]);
+          first = false;
+        }
+        o << "}";
+      }
+      if (bc.frame.has_value()) {
+        o << ", frame: [";
+        for (int r = 0; r < 3; ++r) {
+          o << (r ? ", " : "") << "[";
+          // Full precision: the frame is re-checked orthonormal to 1e-12.
+          for (int c = 0; c < 3; ++c)
+            o << (c ? ", " : "") << detail_io::fnum17((*bc.frame)[r][c]);
+          o << "]";
+        }
+        o << "]";
+      }
+      o << "}\n";
     }
   }
   if (!m.loads.empty()) {
@@ -630,7 +876,9 @@ inline std::string serializeModel(const ModelDoc& doc) {
       o << "  - {node: " << doc.nodeLabel[ld.node]
         << ", Fx: " << fnum(ld.Fx) << ", Fy: " << fnum(ld.Fy)
         << ", Fz: " << fnum(ld.Fz) << ", Mx: " << fnum(ld.Mx)
-        << ", My: " << fnum(ld.My) << ", Mz: " << fnum(ld.Mz) << "}\n";
+        << ", My: " << fnum(ld.My) << ", Mz: " << fnum(ld.Mz);
+      if (!ld.loadCase.empty()) o << ", case: " << ld.loadCase;
+      o << "}\n";
     }
   }
   if (!m.memberLoads.empty()) {
@@ -639,7 +887,53 @@ inline std::string serializeModel(const ModelDoc& doc) {
       o << "  - {member: " << doc.memberLabel[ml.member]
         << ", wx: " << fnum(ml.wx) << ", wy: " << fnum(ml.wy)
         << ", wz: " << fnum(ml.wz)
-        << ", frame: " << (ml.localFrame ? "local" : "global") << "}\n";
+        << ", frame: " << (ml.localFrame ? "local" : "global");
+      // Bounds at full precision, since they are checked against the member
+      // length to 1e-12. A `b` at the member's far end is written as no `b`
+      // at all, so rounding the node coordinates cannot push it past L.
+      if (ml.a != 0.0) o << ", a: " << detail_io::fnum17(ml.a);
+      if (ml.b.has_value()) {
+        double L = -1.0;
+        for (const Member& mem : m.members) {
+          if (mem.id != ml.member) continue;
+          const Node* ni = nullptr;
+          const Node* nj = nullptr;
+          for (const Node& n : m.nodes) {
+            if (n.id == mem.fromNode) ni = &n;
+            if (n.id == mem.toNode) nj = &n;
+          }
+          if (ni != nullptr && nj != nullptr)
+            L = std::sqrt((nj->x - ni->x) * (nj->x - ni->x) + (nj->y - ni->y) * (nj->y - ni->y) +
+                          (nj->z - ni->z) * (nj->z - ni->z));
+        }
+        if (!(L > 0.0 && std::fabs(*ml.b - L) <= 1e-12 * L))
+          o << ", b: " << detail_io::fnum17(*ml.b);
+      }
+      if (ml.w2.has_value())
+        o << ", wx2: " << fnum((*ml.w2)[0]) << ", wy2: " << fnum((*ml.w2)[1])
+          << ", wz2: " << fnum((*ml.w2)[2]);
+      if (!ml.loadCase.empty()) o << ", case: " << ml.loadCase;
+      o << "}\n";
+    }
+  }
+  if (!m.memberStrains.empty()) {
+    o << "\nmember_strains:\n";
+    for (const MemberStrain& ms : m.memberStrains) {
+      o << "  - {member: " << doc.memberLabel[ms.member]
+        << ", eps: " << fnum(ms.eps) << ", dT: " << fnum(ms.dT)
+        << ", kappa_y: " << fnum(ms.kappaY) << ", kappa_z: " << fnum(ms.kappaZ);
+      if (!ms.loadCase.empty()) o << ", case: " << ms.loadCase;
+      o << "}\n";
+    }
+  }
+  if (!m.combinations.empty()) {
+    o << "\ncombinations:\n";
+    for (const LoadCombination& c : m.combinations) {
+      o << "  - {id: " << c.id << ", factors: {";
+      for (std::size_t i = 0; i < c.factors.size(); ++i)
+        o << (i ? ", " : "") << c.factors[i].first << ": "
+          << detail_io::fnum17(c.factors[i].second);
+      o << "}}\n";
     }
   }
   if (!m.masses.empty()) {
