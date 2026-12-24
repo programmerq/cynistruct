@@ -1,0 +1,603 @@
+# NASA space-crane "Reference Truss": eight 1-metre bays of 1-inch aluminium tube
+# in bolted erectable joints, cantilevered from a backstop. Built and load tested.
+#
+# Source: Sutter, Wu, Riutort, Laufer, Phelps, "Structural Characterization of a
+# First-Generation Articulated-Truss Joint for Space Crane Application", NASA
+# TM-4371, May 1992, https://ntrs.nasa.gov/citations/19920015962.
+#
+# From the source (p. 8): 39.37 in node spacing; 1 in x 0.058 in tube; joint
+# hardware 5.56 in long at each strut end, EA 1.9e6 lbf, EI 1.55e5 and 1.26e5
+# lbf-in^2. Layout, load and sensor stations read from Figs. 10, 13 and 15. Each
+# strut is a joint, a tube and a joint, as in the report.
+#
+# Not in the source, supplied here: the tube's E (10.0e6 psi, nu 0.33; the test
+# also runs 10.6e6), the joints' torsional stiffness (1e5 lbf-in^2), the direction
+# of each joint's stronger axis, and an equal split of the load between its nodes.
+#
+# Z runs along the boom. `side` is 269.32 lbf in -Y at station 6.
+#
+# Written by tools/gen_published_decks.py; edit that, not this.
+
+archetype: truss_boom
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: tube, E_MPa: 68947.57293, poisson: 0.33}
+  - {id: joint, E_MPa: 68947.57293, poisson: 0.33}
+
+sections:
+  - {id: tube, A_mm2: 110.7378793, Iy_mm4: 7954.607459, Iz_mm4: 7954.607459, J_mm4: 15909.21492}
+  - {id: joint, A_mm2: 122.5804, Iy_mm4: 5244.515963, Iz_mm4: 6451.587097, J_mm4: 11071.75592}
+
+nodes:
+  - {id: ft0, x: 999.998, y: 999.998, z: 0}
+  - {id: bt0, x: 999.998, y: 0, z: 0}
+  - {id: fb0, x: 0, y: 999.998, z: 0}
+  - {id: bb0, x: 0, y: 0, z: 0}
+  - {id: ft1, x: 999.998, y: 999.998, z: 999.998}
+  - {id: bt1, x: 999.998, y: 0, z: 999.998}
+  - {id: fb1, x: 0, y: 999.998, z: 999.998}
+  - {id: bb1, x: 0, y: 0, z: 999.998}
+  - {id: ft2, x: 999.998, y: 999.998, z: 1999.996}
+  - {id: bt2, x: 999.998, y: 0, z: 1999.996}
+  - {id: fb2, x: 0, y: 999.998, z: 1999.996}
+  - {id: bb2, x: 0, y: 0, z: 1999.996}
+  - {id: ft3, x: 999.998, y: 999.998, z: 2999.994}
+  - {id: bt3, x: 999.998, y: 0, z: 2999.994}
+  - {id: fb3, x: 0, y: 999.998, z: 2999.994}
+  - {id: bb3, x: 0, y: 0, z: 2999.994}
+  - {id: ft4, x: 999.998, y: 999.998, z: 3999.992}
+  - {id: bt4, x: 999.998, y: 0, z: 3999.992}
+  - {id: fb4, x: 0, y: 999.998, z: 3999.992}
+  - {id: bb4, x: 0, y: 0, z: 3999.992}
+  - {id: ft5, x: 999.998, y: 999.998, z: 4999.99}
+  - {id: bt5, x: 999.998, y: 0, z: 4999.99}
+  - {id: fb5, x: 0, y: 999.998, z: 4999.99}
+  - {id: bb5, x: 0, y: 0, z: 4999.99}
+  - {id: ft6, x: 999.998, y: 999.998, z: 5999.988}
+  - {id: bt6, x: 999.998, y: 0, z: 5999.988}
+  - {id: fb6, x: 0, y: 999.998, z: 5999.988}
+  - {id: bb6, x: 0, y: 0, z: 5999.988}
+  - {id: ft7, x: 999.998, y: 999.998, z: 6999.986}
+  - {id: bt7, x: 999.998, y: 0, z: 6999.986}
+  - {id: fb7, x: 0, y: 999.998, z: 6999.986}
+  - {id: bb7, x: 0, y: 0, z: 6999.986}
+  - {id: ft8, x: 999.998, y: 999.998, z: 7999.984}
+  - {id: bt8, x: 999.998, y: 0, z: 7999.984}
+  - {id: fb8, x: 0, y: 999.998, z: 7999.984}
+  - {id: bb8, x: 0, y: 0, z: 7999.984}
+  - {id: j5a, x: 999.998, y: 999.998, z: 141.224}
+  - {id: j5b, x: 999.998, y: 999.998, z: 858.774}
+  - {id: j6a, x: 999.998, y: 0, z: 141.224}
+  - {id: j6b, x: 999.998, y: 0, z: 858.774}
+  - {id: j7a, x: 0, y: 999.998, z: 141.224}
+  - {id: j7b, x: 0, y: 999.998, z: 858.774}
+  - {id: j8a, x: 0, y: 0, z: 141.224}
+  - {id: j8b, x: 0, y: 0, z: 858.774}
+  - {id: j9a, x: 999.998, y: 900.1375519, z: 900.1375519}
+  - {id: j9b, x: 999.998, y: 99.86044807, z: 99.86044807}
+  - {id: j10a, x: 900.1375519, y: 999.998, z: 900.1375519}
+  - {id: j10b, x: 99.86044807, y: 999.998, z: 99.86044807}
+  - {id: j11a, x: 99.86044807, y: 0, z: 900.1375519}
+  - {id: j11b, x: 900.1375519, y: 0, z: 99.86044807}
+  - {id: j12a, x: 0, y: 99.86044807, z: 900.1375519}
+  - {id: j12b, x: 0, y: 900.1375519, z: 99.86044807}
+  - {id: j13a, x: 999.998, y: 858.774, z: 999.998}
+  - {id: j13b, x: 999.998, y: 141.224, z: 999.998}
+  - {id: j14a, x: 858.774, y: 0, z: 999.998}
+  - {id: j14b, x: 141.224, y: 0, z: 999.998}
+  - {id: j15a, x: 0, y: 141.224, z: 999.998}
+  - {id: j15b, x: 0, y: 858.774, z: 999.998}
+  - {id: j16a, x: 141.224, y: 999.998, z: 999.998}
+  - {id: j16b, x: 858.774, y: 999.998, z: 999.998}
+  - {id: j17a, x: 900.1375519, y: 900.1375519, z: 999.998}
+  - {id: j17b, x: 99.86044807, y: 99.86044807, z: 999.998}
+  - {id: j18a, x: 999.998, y: 999.998, z: 1141.222}
+  - {id: j18b, x: 999.998, y: 999.998, z: 1858.772}
+  - {id: j19a, x: 999.998, y: 0, z: 1141.222}
+  - {id: j19b, x: 999.998, y: 0, z: 1858.772}
+  - {id: j20a, x: 0, y: 999.998, z: 1141.222}
+  - {id: j20b, x: 0, y: 999.998, z: 1858.772}
+  - {id: j21a, x: 0, y: 0, z: 1141.222}
+  - {id: j21b, x: 0, y: 0, z: 1858.772}
+  - {id: j22a, x: 999.998, y: 900.1375519, z: 1099.858448}
+  - {id: j22b, x: 999.998, y: 99.86044807, z: 1900.135552}
+  - {id: j23a, x: 900.1375519, y: 999.998, z: 1099.858448}
+  - {id: j23b, x: 99.86044807, y: 999.998, z: 1900.135552}
+  - {id: j24a, x: 99.86044807, y: 0, z: 1099.858448}
+  - {id: j24b, x: 900.1375519, y: 0, z: 1900.135552}
+  - {id: j25a, x: 0, y: 99.86044807, z: 1099.858448}
+  - {id: j25b, x: 0, y: 900.1375519, z: 1900.135552}
+  - {id: j26a, x: 999.998, y: 858.774, z: 1999.996}
+  - {id: j26b, x: 999.998, y: 141.224, z: 1999.996}
+  - {id: j27a, x: 858.774, y: 0, z: 1999.996}
+  - {id: j27b, x: 141.224, y: 0, z: 1999.996}
+  - {id: j28a, x: 0, y: 141.224, z: 1999.996}
+  - {id: j28b, x: 0, y: 858.774, z: 1999.996}
+  - {id: j29a, x: 141.224, y: 999.998, z: 1999.996}
+  - {id: j29b, x: 858.774, y: 999.998, z: 1999.996}
+  - {id: j30a, x: 900.1375519, y: 900.1375519, z: 1999.996}
+  - {id: j30b, x: 99.86044807, y: 99.86044807, z: 1999.996}
+  - {id: j31a, x: 999.998, y: 999.998, z: 2141.22}
+  - {id: j31b, x: 999.998, y: 999.998, z: 2858.77}
+  - {id: j32a, x: 999.998, y: 0, z: 2141.22}
+  - {id: j32b, x: 999.998, y: 0, z: 2858.77}
+  - {id: j33a, x: 0, y: 999.998, z: 2141.22}
+  - {id: j33b, x: 0, y: 999.998, z: 2858.77}
+  - {id: j34a, x: 0, y: 0, z: 2141.22}
+  - {id: j34b, x: 0, y: 0, z: 2858.77}
+  - {id: j35a, x: 999.998, y: 900.1375519, z: 2900.133552}
+  - {id: j35b, x: 999.998, y: 99.86044807, z: 2099.856448}
+  - {id: j36a, x: 900.1375519, y: 999.998, z: 2900.133552}
+  - {id: j36b, x: 99.86044807, y: 999.998, z: 2099.856448}
+  - {id: j37a, x: 99.86044807, y: 0, z: 2900.133552}
+  - {id: j37b, x: 900.1375519, y: 0, z: 2099.856448}
+  - {id: j38a, x: 0, y: 99.86044807, z: 2900.133552}
+  - {id: j38b, x: 0, y: 900.1375519, z: 2099.856448}
+  - {id: j39a, x: 999.998, y: 858.774, z: 2999.994}
+  - {id: j39b, x: 999.998, y: 141.224, z: 2999.994}
+  - {id: j40a, x: 858.774, y: 0, z: 2999.994}
+  - {id: j40b, x: 141.224, y: 0, z: 2999.994}
+  - {id: j41a, x: 0, y: 141.224, z: 2999.994}
+  - {id: j41b, x: 0, y: 858.774, z: 2999.994}
+  - {id: j42a, x: 141.224, y: 999.998, z: 2999.994}
+  - {id: j42b, x: 858.774, y: 999.998, z: 2999.994}
+  - {id: j43a, x: 900.1375519, y: 900.1375519, z: 2999.994}
+  - {id: j43b, x: 99.86044807, y: 99.86044807, z: 2999.994}
+  - {id: j44a, x: 999.998, y: 999.998, z: 3141.218}
+  - {id: j44b, x: 999.998, y: 999.998, z: 3858.768}
+  - {id: j45a, x: 999.998, y: 0, z: 3141.218}
+  - {id: j45b, x: 999.998, y: 0, z: 3858.768}
+  - {id: j46a, x: 0, y: 999.998, z: 3141.218}
+  - {id: j46b, x: 0, y: 999.998, z: 3858.768}
+  - {id: j47a, x: 0, y: 0, z: 3141.218}
+  - {id: j47b, x: 0, y: 0, z: 3858.768}
+  - {id: j48a, x: 999.998, y: 900.1375519, z: 3099.854448}
+  - {id: j48b, x: 999.998, y: 99.86044807, z: 3900.131552}
+  - {id: j49a, x: 900.1375519, y: 999.998, z: 3099.854448}
+  - {id: j49b, x: 99.86044807, y: 999.998, z: 3900.131552}
+  - {id: j50a, x: 99.86044807, y: 0, z: 3099.854448}
+  - {id: j50b, x: 900.1375519, y: 0, z: 3900.131552}
+  - {id: j51a, x: 0, y: 99.86044807, z: 3099.854448}
+  - {id: j51b, x: 0, y: 900.1375519, z: 3900.131552}
+  - {id: j52a, x: 999.998, y: 858.774, z: 3999.992}
+  - {id: j52b, x: 999.998, y: 141.224, z: 3999.992}
+  - {id: j53a, x: 858.774, y: 0, z: 3999.992}
+  - {id: j53b, x: 141.224, y: 0, z: 3999.992}
+  - {id: j54a, x: 0, y: 141.224, z: 3999.992}
+  - {id: j54b, x: 0, y: 858.774, z: 3999.992}
+  - {id: j55a, x: 141.224, y: 999.998, z: 3999.992}
+  - {id: j55b, x: 858.774, y: 999.998, z: 3999.992}
+  - {id: j56a, x: 900.1375519, y: 900.1375519, z: 3999.992}
+  - {id: j56b, x: 99.86044807, y: 99.86044807, z: 3999.992}
+  - {id: j57a, x: 999.998, y: 999.998, z: 4141.216}
+  - {id: j57b, x: 999.998, y: 999.998, z: 4858.766}
+  - {id: j58a, x: 999.998, y: 0, z: 4141.216}
+  - {id: j58b, x: 999.998, y: 0, z: 4858.766}
+  - {id: j59a, x: 0, y: 999.998, z: 4141.216}
+  - {id: j59b, x: 0, y: 999.998, z: 4858.766}
+  - {id: j60a, x: 0, y: 0, z: 4141.216}
+  - {id: j60b, x: 0, y: 0, z: 4858.766}
+  - {id: j61a, x: 999.998, y: 900.1375519, z: 4900.129552}
+  - {id: j61b, x: 999.998, y: 99.86044807, z: 4099.852448}
+  - {id: j62a, x: 900.1375519, y: 999.998, z: 4900.129552}
+  - {id: j62b, x: 99.86044807, y: 999.998, z: 4099.852448}
+  - {id: j63a, x: 99.86044807, y: 0, z: 4900.129552}
+  - {id: j63b, x: 900.1375519, y: 0, z: 4099.852448}
+  - {id: j64a, x: 0, y: 99.86044807, z: 4900.129552}
+  - {id: j64b, x: 0, y: 900.1375519, z: 4099.852448}
+  - {id: j65a, x: 999.998, y: 858.774, z: 4999.99}
+  - {id: j65b, x: 999.998, y: 141.224, z: 4999.99}
+  - {id: j66a, x: 858.774, y: 0, z: 4999.99}
+  - {id: j66b, x: 141.224, y: 0, z: 4999.99}
+  - {id: j67a, x: 0, y: 141.224, z: 4999.99}
+  - {id: j67b, x: 0, y: 858.774, z: 4999.99}
+  - {id: j68a, x: 141.224, y: 999.998, z: 4999.99}
+  - {id: j68b, x: 858.774, y: 999.998, z: 4999.99}
+  - {id: j69a, x: 900.1375519, y: 900.1375519, z: 4999.99}
+  - {id: j69b, x: 99.86044807, y: 99.86044807, z: 4999.99}
+  - {id: j70a, x: 999.998, y: 999.998, z: 5141.214}
+  - {id: j70b, x: 999.998, y: 999.998, z: 5858.764}
+  - {id: j71a, x: 999.998, y: 0, z: 5141.214}
+  - {id: j71b, x: 999.998, y: 0, z: 5858.764}
+  - {id: j72a, x: 0, y: 999.998, z: 5141.214}
+  - {id: j72b, x: 0, y: 999.998, z: 5858.764}
+  - {id: j73a, x: 0, y: 0, z: 5141.214}
+  - {id: j73b, x: 0, y: 0, z: 5858.764}
+  - {id: j74a, x: 999.998, y: 900.1375519, z: 5099.850448}
+  - {id: j74b, x: 999.998, y: 99.86044807, z: 5900.127552}
+  - {id: j75a, x: 900.1375519, y: 999.998, z: 5099.850448}
+  - {id: j75b, x: 99.86044807, y: 999.998, z: 5900.127552}
+  - {id: j76a, x: 99.86044807, y: 0, z: 5099.850448}
+  - {id: j76b, x: 900.1375519, y: 0, z: 5900.127552}
+  - {id: j77a, x: 0, y: 99.86044807, z: 5099.850448}
+  - {id: j77b, x: 0, y: 900.1375519, z: 5900.127552}
+  - {id: j78a, x: 999.998, y: 858.774, z: 5999.988}
+  - {id: j78b, x: 999.998, y: 141.224, z: 5999.988}
+  - {id: j79a, x: 858.774, y: 0, z: 5999.988}
+  - {id: j79b, x: 141.224, y: 0, z: 5999.988}
+  - {id: j80a, x: 0, y: 141.224, z: 5999.988}
+  - {id: j80b, x: 0, y: 858.774, z: 5999.988}
+  - {id: j81a, x: 141.224, y: 999.998, z: 5999.988}
+  - {id: j81b, x: 858.774, y: 999.998, z: 5999.988}
+  - {id: j82a, x: 900.1375519, y: 900.1375519, z: 5999.988}
+  - {id: j82b, x: 99.86044807, y: 99.86044807, z: 5999.988}
+  - {id: j83a, x: 999.998, y: 999.998, z: 6141.212}
+  - {id: j83b, x: 999.998, y: 999.998, z: 6858.762}
+  - {id: j84a, x: 999.998, y: 0, z: 6141.212}
+  - {id: j84b, x: 999.998, y: 0, z: 6858.762}
+  - {id: j85a, x: 0, y: 999.998, z: 6141.212}
+  - {id: j85b, x: 0, y: 999.998, z: 6858.762}
+  - {id: j86a, x: 0, y: 0, z: 6141.212}
+  - {id: j86b, x: 0, y: 0, z: 6858.762}
+  - {id: j87a, x: 999.998, y: 900.1375519, z: 6900.125552}
+  - {id: j87b, x: 999.998, y: 99.86044807, z: 6099.848448}
+  - {id: j88a, x: 900.1375519, y: 999.998, z: 6900.125552}
+  - {id: j88b, x: 99.86044807, y: 999.998, z: 6099.848448}
+  - {id: j89a, x: 99.86044807, y: 0, z: 6900.125552}
+  - {id: j89b, x: 900.1375519, y: 0, z: 6099.848448}
+  - {id: j90a, x: 0, y: 99.86044807, z: 6900.125552}
+  - {id: j90b, x: 0, y: 900.1375519, z: 6099.848448}
+  - {id: j91a, x: 999.998, y: 858.774, z: 6999.986}
+  - {id: j91b, x: 999.998, y: 141.224, z: 6999.986}
+  - {id: j92a, x: 858.774, y: 0, z: 6999.986}
+  - {id: j92b, x: 141.224, y: 0, z: 6999.986}
+  - {id: j93a, x: 0, y: 141.224, z: 6999.986}
+  - {id: j93b, x: 0, y: 858.774, z: 6999.986}
+  - {id: j94a, x: 141.224, y: 999.998, z: 6999.986}
+  - {id: j94b, x: 858.774, y: 999.998, z: 6999.986}
+  - {id: j95a, x: 900.1375519, y: 900.1375519, z: 6999.986}
+  - {id: j95b, x: 99.86044807, y: 99.86044807, z: 6999.986}
+  - {id: j96a, x: 999.998, y: 999.998, z: 7141.21}
+  - {id: j96b, x: 999.998, y: 999.998, z: 7858.76}
+  - {id: j97a, x: 999.998, y: 0, z: 7141.21}
+  - {id: j97b, x: 999.998, y: 0, z: 7858.76}
+  - {id: j98a, x: 0, y: 999.998, z: 7141.21}
+  - {id: j98b, x: 0, y: 999.998, z: 7858.76}
+  - {id: j99a, x: 0, y: 0, z: 7141.21}
+  - {id: j99b, x: 0, y: 0, z: 7858.76}
+  - {id: j100a, x: 999.998, y: 900.1375519, z: 7099.846448}
+  - {id: j100b, x: 999.998, y: 99.86044807, z: 7900.123552}
+  - {id: j101a, x: 900.1375519, y: 999.998, z: 7099.846448}
+  - {id: j101b, x: 99.86044807, y: 999.998, z: 7900.123552}
+  - {id: j102a, x: 99.86044807, y: 0, z: 7099.846448}
+  - {id: j102b, x: 900.1375519, y: 0, z: 7900.123552}
+  - {id: j103a, x: 0, y: 99.86044807, z: 7099.846448}
+  - {id: j103b, x: 0, y: 900.1375519, z: 7900.123552}
+  - {id: j104a, x: 999.998, y: 858.774, z: 7999.984}
+  - {id: j104b, x: 999.998, y: 141.224, z: 7999.984}
+  - {id: j105a, x: 858.774, y: 0, z: 7999.984}
+  - {id: j105b, x: 141.224, y: 0, z: 7999.984}
+  - {id: j106a, x: 0, y: 141.224, z: 7999.984}
+  - {id: j106b, x: 0, y: 858.774, z: 7999.984}
+  - {id: j107a, x: 141.224, y: 999.998, z: 7999.984}
+  - {id: j107b, x: 858.774, y: 999.998, z: 7999.984}
+  - {id: j108a, x: 900.1375519, y: 900.1375519, z: 7999.984}
+  - {id: j108b, x: 99.86044807, y: 99.86044807, z: 7999.984}
+
+members:
+  - {id: s5a, from: ft0, to: j5a, section: joint, material: joint}
+  - {id: s5, from: j5a, to: j5b, section: tube, material: tube}
+  - {id: s5b, from: j5b, to: ft1, section: joint, material: joint}
+  - {id: s6a, from: bt0, to: j6a, section: joint, material: joint}
+  - {id: s6, from: j6a, to: j6b, section: tube, material: tube}
+  - {id: s6b, from: j6b, to: bt1, section: joint, material: joint}
+  - {id: s7a, from: fb0, to: j7a, section: joint, material: joint}
+  - {id: s7, from: j7a, to: j7b, section: tube, material: tube}
+  - {id: s7b, from: j7b, to: fb1, section: joint, material: joint}
+  - {id: s8a, from: bb0, to: j8a, section: joint, material: joint}
+  - {id: s8, from: j8a, to: j8b, section: tube, material: tube}
+  - {id: s8b, from: j8b, to: bb1, section: joint, material: joint}
+  - {id: s9a, from: ft1, to: j9a, section: joint, material: joint}
+  - {id: s9, from: j9a, to: j9b, section: tube, material: tube}
+  - {id: s9b, from: j9b, to: bt0, section: joint, material: joint}
+  - {id: s10a, from: ft1, to: j10a, section: joint, material: joint}
+  - {id: s10, from: j10a, to: j10b, section: tube, material: tube}
+  - {id: s10b, from: j10b, to: fb0, section: joint, material: joint}
+  - {id: s11a, from: bb1, to: j11a, section: joint, material: joint}
+  - {id: s11, from: j11a, to: j11b, section: tube, material: tube}
+  - {id: s11b, from: j11b, to: bt0, section: joint, material: joint}
+  - {id: s12a, from: bb1, to: j12a, section: joint, material: joint}
+  - {id: s12, from: j12a, to: j12b, section: tube, material: tube}
+  - {id: s12b, from: j12b, to: fb0, section: joint, material: joint}
+  - {id: s13a, from: ft1, to: j13a, section: joint, material: joint}
+  - {id: s13, from: j13a, to: j13b, section: tube, material: tube}
+  - {id: s13b, from: j13b, to: bt1, section: joint, material: joint}
+  - {id: s14a, from: bt1, to: j14a, section: joint, material: joint}
+  - {id: s14, from: j14a, to: j14b, section: tube, material: tube}
+  - {id: s14b, from: j14b, to: bb1, section: joint, material: joint}
+  - {id: s15a, from: bb1, to: j15a, section: joint, material: joint}
+  - {id: s15, from: j15a, to: j15b, section: tube, material: tube}
+  - {id: s15b, from: j15b, to: fb1, section: joint, material: joint}
+  - {id: s16a, from: fb1, to: j16a, section: joint, material: joint}
+  - {id: s16, from: j16a, to: j16b, section: tube, material: tube}
+  - {id: s16b, from: j16b, to: ft1, section: joint, material: joint}
+  - {id: s17a, from: ft1, to: j17a, section: joint, material: joint}
+  - {id: s17, from: j17a, to: j17b, section: tube, material: tube}
+  - {id: s17b, from: j17b, to: bb1, section: joint, material: joint}
+  - {id: s18a, from: ft1, to: j18a, section: joint, material: joint}
+  - {id: s18, from: j18a, to: j18b, section: tube, material: tube}
+  - {id: s18b, from: j18b, to: ft2, section: joint, material: joint}
+  - {id: s19a, from: bt1, to: j19a, section: joint, material: joint}
+  - {id: s19, from: j19a, to: j19b, section: tube, material: tube}
+  - {id: s19b, from: j19b, to: bt2, section: joint, material: joint}
+  - {id: s20a, from: fb1, to: j20a, section: joint, material: joint}
+  - {id: s20, from: j20a, to: j20b, section: tube, material: tube}
+  - {id: s20b, from: j20b, to: fb2, section: joint, material: joint}
+  - {id: s21a, from: bb1, to: j21a, section: joint, material: joint}
+  - {id: s21, from: j21a, to: j21b, section: tube, material: tube}
+  - {id: s21b, from: j21b, to: bb2, section: joint, material: joint}
+  - {id: s22a, from: ft1, to: j22a, section: joint, material: joint}
+  - {id: s22, from: j22a, to: j22b, section: tube, material: tube}
+  - {id: s22b, from: j22b, to: bt2, section: joint, material: joint}
+  - {id: s23a, from: ft1, to: j23a, section: joint, material: joint}
+  - {id: s23, from: j23a, to: j23b, section: tube, material: tube}
+  - {id: s23b, from: j23b, to: fb2, section: joint, material: joint}
+  - {id: s24a, from: bb1, to: j24a, section: joint, material: joint}
+  - {id: s24, from: j24a, to: j24b, section: tube, material: tube}
+  - {id: s24b, from: j24b, to: bt2, section: joint, material: joint}
+  - {id: s25a, from: bb1, to: j25a, section: joint, material: joint}
+  - {id: s25, from: j25a, to: j25b, section: tube, material: tube}
+  - {id: s25b, from: j25b, to: fb2, section: joint, material: joint}
+  - {id: s26a, from: ft2, to: j26a, section: joint, material: joint}
+  - {id: s26, from: j26a, to: j26b, section: tube, material: tube}
+  - {id: s26b, from: j26b, to: bt2, section: joint, material: joint}
+  - {id: s27a, from: bt2, to: j27a, section: joint, material: joint}
+  - {id: s27, from: j27a, to: j27b, section: tube, material: tube}
+  - {id: s27b, from: j27b, to: bb2, section: joint, material: joint}
+  - {id: s28a, from: bb2, to: j28a, section: joint, material: joint}
+  - {id: s28, from: j28a, to: j28b, section: tube, material: tube}
+  - {id: s28b, from: j28b, to: fb2, section: joint, material: joint}
+  - {id: s29a, from: fb2, to: j29a, section: joint, material: joint}
+  - {id: s29, from: j29a, to: j29b, section: tube, material: tube}
+  - {id: s29b, from: j29b, to: ft2, section: joint, material: joint}
+  - {id: s30a, from: ft2, to: j30a, section: joint, material: joint}
+  - {id: s30, from: j30a, to: j30b, section: tube, material: tube}
+  - {id: s30b, from: j30b, to: bb2, section: joint, material: joint}
+  - {id: s31a, from: ft2, to: j31a, section: joint, material: joint}
+  - {id: s31, from: j31a, to: j31b, section: tube, material: tube}
+  - {id: s31b, from: j31b, to: ft3, section: joint, material: joint}
+  - {id: s32a, from: bt2, to: j32a, section: joint, material: joint}
+  - {id: s32, from: j32a, to: j32b, section: tube, material: tube}
+  - {id: s32b, from: j32b, to: bt3, section: joint, material: joint}
+  - {id: s33a, from: fb2, to: j33a, section: joint, material: joint}
+  - {id: s33, from: j33a, to: j33b, section: tube, material: tube}
+  - {id: s33b, from: j33b, to: fb3, section: joint, material: joint}
+  - {id: s34a, from: bb2, to: j34a, section: joint, material: joint}
+  - {id: s34, from: j34a, to: j34b, section: tube, material: tube}
+  - {id: s34b, from: j34b, to: bb3, section: joint, material: joint}
+  - {id: s35a, from: ft3, to: j35a, section: joint, material: joint}
+  - {id: s35, from: j35a, to: j35b, section: tube, material: tube}
+  - {id: s35b, from: j35b, to: bt2, section: joint, material: joint}
+  - {id: s36a, from: ft3, to: j36a, section: joint, material: joint}
+  - {id: s36, from: j36a, to: j36b, section: tube, material: tube}
+  - {id: s36b, from: j36b, to: fb2, section: joint, material: joint}
+  - {id: s37a, from: bb3, to: j37a, section: joint, material: joint}
+  - {id: s37, from: j37a, to: j37b, section: tube, material: tube}
+  - {id: s37b, from: j37b, to: bt2, section: joint, material: joint}
+  - {id: s38a, from: bb3, to: j38a, section: joint, material: joint}
+  - {id: s38, from: j38a, to: j38b, section: tube, material: tube}
+  - {id: s38b, from: j38b, to: fb2, section: joint, material: joint}
+  - {id: s39a, from: ft3, to: j39a, section: joint, material: joint}
+  - {id: s39, from: j39a, to: j39b, section: tube, material: tube}
+  - {id: s39b, from: j39b, to: bt3, section: joint, material: joint}
+  - {id: s40a, from: bt3, to: j40a, section: joint, material: joint}
+  - {id: s40, from: j40a, to: j40b, section: tube, material: tube}
+  - {id: s40b, from: j40b, to: bb3, section: joint, material: joint}
+  - {id: s41a, from: bb3, to: j41a, section: joint, material: joint}
+  - {id: s41, from: j41a, to: j41b, section: tube, material: tube}
+  - {id: s41b, from: j41b, to: fb3, section: joint, material: joint}
+  - {id: s42a, from: fb3, to: j42a, section: joint, material: joint}
+  - {id: s42, from: j42a, to: j42b, section: tube, material: tube}
+  - {id: s42b, from: j42b, to: ft3, section: joint, material: joint}
+  - {id: s43a, from: ft3, to: j43a, section: joint, material: joint}
+  - {id: s43, from: j43a, to: j43b, section: tube, material: tube}
+  - {id: s43b, from: j43b, to: bb3, section: joint, material: joint}
+  - {id: s44a, from: ft3, to: j44a, section: joint, material: joint}
+  - {id: s44, from: j44a, to: j44b, section: tube, material: tube}
+  - {id: s44b, from: j44b, to: ft4, section: joint, material: joint}
+  - {id: s45a, from: bt3, to: j45a, section: joint, material: joint}
+  - {id: s45, from: j45a, to: j45b, section: tube, material: tube}
+  - {id: s45b, from: j45b, to: bt4, section: joint, material: joint}
+  - {id: s46a, from: fb3, to: j46a, section: joint, material: joint}
+  - {id: s46, from: j46a, to: j46b, section: tube, material: tube}
+  - {id: s46b, from: j46b, to: fb4, section: joint, material: joint}
+  - {id: s47a, from: bb3, to: j47a, section: joint, material: joint}
+  - {id: s47, from: j47a, to: j47b, section: tube, material: tube}
+  - {id: s47b, from: j47b, to: bb4, section: joint, material: joint}
+  - {id: s48a, from: ft3, to: j48a, section: joint, material: joint}
+  - {id: s48, from: j48a, to: j48b, section: tube, material: tube}
+  - {id: s48b, from: j48b, to: bt4, section: joint, material: joint}
+  - {id: s49a, from: ft3, to: j49a, section: joint, material: joint}
+  - {id: s49, from: j49a, to: j49b, section: tube, material: tube}
+  - {id: s49b, from: j49b, to: fb4, section: joint, material: joint}
+  - {id: s50a, from: bb3, to: j50a, section: joint, material: joint}
+  - {id: s50, from: j50a, to: j50b, section: tube, material: tube}
+  - {id: s50b, from: j50b, to: bt4, section: joint, material: joint}
+  - {id: s51a, from: bb3, to: j51a, section: joint, material: joint}
+  - {id: s51, from: j51a, to: j51b, section: tube, material: tube}
+  - {id: s51b, from: j51b, to: fb4, section: joint, material: joint}
+  - {id: s52a, from: ft4, to: j52a, section: joint, material: joint}
+  - {id: s52, from: j52a, to: j52b, section: tube, material: tube}
+  - {id: s52b, from: j52b, to: bt4, section: joint, material: joint}
+  - {id: s53a, from: bt4, to: j53a, section: joint, material: joint}
+  - {id: s53, from: j53a, to: j53b, section: tube, material: tube}
+  - {id: s53b, from: j53b, to: bb4, section: joint, material: joint}
+  - {id: s54a, from: bb4, to: j54a, section: joint, material: joint}
+  - {id: s54, from: j54a, to: j54b, section: tube, material: tube}
+  - {id: s54b, from: j54b, to: fb4, section: joint, material: joint}
+  - {id: s55a, from: fb4, to: j55a, section: joint, material: joint}
+  - {id: s55, from: j55a, to: j55b, section: tube, material: tube}
+  - {id: s55b, from: j55b, to: ft4, section: joint, material: joint}
+  - {id: s56a, from: ft4, to: j56a, section: joint, material: joint}
+  - {id: s56, from: j56a, to: j56b, section: tube, material: tube}
+  - {id: s56b, from: j56b, to: bb4, section: joint, material: joint}
+  - {id: s57a, from: ft4, to: j57a, section: joint, material: joint}
+  - {id: s57, from: j57a, to: j57b, section: tube, material: tube}
+  - {id: s57b, from: j57b, to: ft5, section: joint, material: joint}
+  - {id: s58a, from: bt4, to: j58a, section: joint, material: joint}
+  - {id: s58, from: j58a, to: j58b, section: tube, material: tube}
+  - {id: s58b, from: j58b, to: bt5, section: joint, material: joint}
+  - {id: s59a, from: fb4, to: j59a, section: joint, material: joint}
+  - {id: s59, from: j59a, to: j59b, section: tube, material: tube}
+  - {id: s59b, from: j59b, to: fb5, section: joint, material: joint}
+  - {id: s60a, from: bb4, to: j60a, section: joint, material: joint}
+  - {id: s60, from: j60a, to: j60b, section: tube, material: tube}
+  - {id: s60b, from: j60b, to: bb5, section: joint, material: joint}
+  - {id: s61a, from: ft5, to: j61a, section: joint, material: joint}
+  - {id: s61, from: j61a, to: j61b, section: tube, material: tube}
+  - {id: s61b, from: j61b, to: bt4, section: joint, material: joint}
+  - {id: s62a, from: ft5, to: j62a, section: joint, material: joint}
+  - {id: s62, from: j62a, to: j62b, section: tube, material: tube}
+  - {id: s62b, from: j62b, to: fb4, section: joint, material: joint}
+  - {id: s63a, from: bb5, to: j63a, section: joint, material: joint}
+  - {id: s63, from: j63a, to: j63b, section: tube, material: tube}
+  - {id: s63b, from: j63b, to: bt4, section: joint, material: joint}
+  - {id: s64a, from: bb5, to: j64a, section: joint, material: joint}
+  - {id: s64, from: j64a, to: j64b, section: tube, material: tube}
+  - {id: s64b, from: j64b, to: fb4, section: joint, material: joint}
+  - {id: s65a, from: ft5, to: j65a, section: joint, material: joint}
+  - {id: s65, from: j65a, to: j65b, section: tube, material: tube}
+  - {id: s65b, from: j65b, to: bt5, section: joint, material: joint}
+  - {id: s66a, from: bt5, to: j66a, section: joint, material: joint}
+  - {id: s66, from: j66a, to: j66b, section: tube, material: tube}
+  - {id: s66b, from: j66b, to: bb5, section: joint, material: joint}
+  - {id: s67a, from: bb5, to: j67a, section: joint, material: joint}
+  - {id: s67, from: j67a, to: j67b, section: tube, material: tube}
+  - {id: s67b, from: j67b, to: fb5, section: joint, material: joint}
+  - {id: s68a, from: fb5, to: j68a, section: joint, material: joint}
+  - {id: s68, from: j68a, to: j68b, section: tube, material: tube}
+  - {id: s68b, from: j68b, to: ft5, section: joint, material: joint}
+  - {id: s69a, from: ft5, to: j69a, section: joint, material: joint}
+  - {id: s69, from: j69a, to: j69b, section: tube, material: tube}
+  - {id: s69b, from: j69b, to: bb5, section: joint, material: joint}
+  - {id: s70a, from: ft5, to: j70a, section: joint, material: joint}
+  - {id: s70, from: j70a, to: j70b, section: tube, material: tube}
+  - {id: s70b, from: j70b, to: ft6, section: joint, material: joint}
+  - {id: s71a, from: bt5, to: j71a, section: joint, material: joint}
+  - {id: s71, from: j71a, to: j71b, section: tube, material: tube}
+  - {id: s71b, from: j71b, to: bt6, section: joint, material: joint}
+  - {id: s72a, from: fb5, to: j72a, section: joint, material: joint}
+  - {id: s72, from: j72a, to: j72b, section: tube, material: tube}
+  - {id: s72b, from: j72b, to: fb6, section: joint, material: joint}
+  - {id: s73a, from: bb5, to: j73a, section: joint, material: joint}
+  - {id: s73, from: j73a, to: j73b, section: tube, material: tube}
+  - {id: s73b, from: j73b, to: bb6, section: joint, material: joint}
+  - {id: s74a, from: ft5, to: j74a, section: joint, material: joint}
+  - {id: s74, from: j74a, to: j74b, section: tube, material: tube}
+  - {id: s74b, from: j74b, to: bt6, section: joint, material: joint}
+  - {id: s75a, from: ft5, to: j75a, section: joint, material: joint}
+  - {id: s75, from: j75a, to: j75b, section: tube, material: tube}
+  - {id: s75b, from: j75b, to: fb6, section: joint, material: joint}
+  - {id: s76a, from: bb5, to: j76a, section: joint, material: joint}
+  - {id: s76, from: j76a, to: j76b, section: tube, material: tube}
+  - {id: s76b, from: j76b, to: bt6, section: joint, material: joint}
+  - {id: s77a, from: bb5, to: j77a, section: joint, material: joint}
+  - {id: s77, from: j77a, to: j77b, section: tube, material: tube}
+  - {id: s77b, from: j77b, to: fb6, section: joint, material: joint}
+  - {id: s78a, from: ft6, to: j78a, section: joint, material: joint}
+  - {id: s78, from: j78a, to: j78b, section: tube, material: tube}
+  - {id: s78b, from: j78b, to: bt6, section: joint, material: joint}
+  - {id: s79a, from: bt6, to: j79a, section: joint, material: joint}
+  - {id: s79, from: j79a, to: j79b, section: tube, material: tube}
+  - {id: s79b, from: j79b, to: bb6, section: joint, material: joint}
+  - {id: s80a, from: bb6, to: j80a, section: joint, material: joint}
+  - {id: s80, from: j80a, to: j80b, section: tube, material: tube}
+  - {id: s80b, from: j80b, to: fb6, section: joint, material: joint}
+  - {id: s81a, from: fb6, to: j81a, section: joint, material: joint}
+  - {id: s81, from: j81a, to: j81b, section: tube, material: tube}
+  - {id: s81b, from: j81b, to: ft6, section: joint, material: joint}
+  - {id: s82a, from: ft6, to: j82a, section: joint, material: joint}
+  - {id: s82, from: j82a, to: j82b, section: tube, material: tube}
+  - {id: s82b, from: j82b, to: bb6, section: joint, material: joint}
+  - {id: s83a, from: ft6, to: j83a, section: joint, material: joint}
+  - {id: s83, from: j83a, to: j83b, section: tube, material: tube}
+  - {id: s83b, from: j83b, to: ft7, section: joint, material: joint}
+  - {id: s84a, from: bt6, to: j84a, section: joint, material: joint}
+  - {id: s84, from: j84a, to: j84b, section: tube, material: tube}
+  - {id: s84b, from: j84b, to: bt7, section: joint, material: joint}
+  - {id: s85a, from: fb6, to: j85a, section: joint, material: joint}
+  - {id: s85, from: j85a, to: j85b, section: tube, material: tube}
+  - {id: s85b, from: j85b, to: fb7, section: joint, material: joint}
+  - {id: s86a, from: bb6, to: j86a, section: joint, material: joint}
+  - {id: s86, from: j86a, to: j86b, section: tube, material: tube}
+  - {id: s86b, from: j86b, to: bb7, section: joint, material: joint}
+  - {id: s87a, from: ft7, to: j87a, section: joint, material: joint}
+  - {id: s87, from: j87a, to: j87b, section: tube, material: tube}
+  - {id: s87b, from: j87b, to: bt6, section: joint, material: joint}
+  - {id: s88a, from: ft7, to: j88a, section: joint, material: joint}
+  - {id: s88, from: j88a, to: j88b, section: tube, material: tube}
+  - {id: s88b, from: j88b, to: fb6, section: joint, material: joint}
+  - {id: s89a, from: bb7, to: j89a, section: joint, material: joint}
+  - {id: s89, from: j89a, to: j89b, section: tube, material: tube}
+  - {id: s89b, from: j89b, to: bt6, section: joint, material: joint}
+  - {id: s90a, from: bb7, to: j90a, section: joint, material: joint}
+  - {id: s90, from: j90a, to: j90b, section: tube, material: tube}
+  - {id: s90b, from: j90b, to: fb6, section: joint, material: joint}
+  - {id: s91a, from: ft7, to: j91a, section: joint, material: joint}
+  - {id: s91, from: j91a, to: j91b, section: tube, material: tube}
+  - {id: s91b, from: j91b, to: bt7, section: joint, material: joint}
+  - {id: s92a, from: bt7, to: j92a, section: joint, material: joint}
+  - {id: s92, from: j92a, to: j92b, section: tube, material: tube}
+  - {id: s92b, from: j92b, to: bb7, section: joint, material: joint}
+  - {id: s93a, from: bb7, to: j93a, section: joint, material: joint}
+  - {id: s93, from: j93a, to: j93b, section: tube, material: tube}
+  - {id: s93b, from: j93b, to: fb7, section: joint, material: joint}
+  - {id: s94a, from: fb7, to: j94a, section: joint, material: joint}
+  - {id: s94, from: j94a, to: j94b, section: tube, material: tube}
+  - {id: s94b, from: j94b, to: ft7, section: joint, material: joint}
+  - {id: s95a, from: ft7, to: j95a, section: joint, material: joint}
+  - {id: s95, from: j95a, to: j95b, section: tube, material: tube}
+  - {id: s95b, from: j95b, to: bb7, section: joint, material: joint}
+  - {id: s96a, from: ft7, to: j96a, section: joint, material: joint}
+  - {id: s96, from: j96a, to: j96b, section: tube, material: tube}
+  - {id: s96b, from: j96b, to: ft8, section: joint, material: joint}
+  - {id: s97a, from: bt7, to: j97a, section: joint, material: joint}
+  - {id: s97, from: j97a, to: j97b, section: tube, material: tube}
+  - {id: s97b, from: j97b, to: bt8, section: joint, material: joint}
+  - {id: s98a, from: fb7, to: j98a, section: joint, material: joint}
+  - {id: s98, from: j98a, to: j98b, section: tube, material: tube}
+  - {id: s98b, from: j98b, to: fb8, section: joint, material: joint}
+  - {id: s99a, from: bb7, to: j99a, section: joint, material: joint}
+  - {id: s99, from: j99a, to: j99b, section: tube, material: tube}
+  - {id: s99b, from: j99b, to: bb8, section: joint, material: joint}
+  - {id: s100a, from: ft7, to: j100a, section: joint, material: joint}
+  - {id: s100, from: j100a, to: j100b, section: tube, material: tube}
+  - {id: s100b, from: j100b, to: bt8, section: joint, material: joint}
+  - {id: s101a, from: ft7, to: j101a, section: joint, material: joint}
+  - {id: s101, from: j101a, to: j101b, section: tube, material: tube}
+  - {id: s101b, from: j101b, to: fb8, section: joint, material: joint}
+  - {id: s102a, from: bb7, to: j102a, section: joint, material: joint}
+  - {id: s102, from: j102a, to: j102b, section: tube, material: tube}
+  - {id: s102b, from: j102b, to: bt8, section: joint, material: joint}
+  - {id: s103a, from: bb7, to: j103a, section: joint, material: joint}
+  - {id: s103, from: j103a, to: j103b, section: tube, material: tube}
+  - {id: s103b, from: j103b, to: fb8, section: joint, material: joint}
+  - {id: s104a, from: ft8, to: j104a, section: joint, material: joint}
+  - {id: s104, from: j104a, to: j104b, section: tube, material: tube}
+  - {id: s104b, from: j104b, to: bt8, section: joint, material: joint}
+  - {id: s105a, from: bt8, to: j105a, section: joint, material: joint}
+  - {id: s105, from: j105a, to: j105b, section: tube, material: tube}
+  - {id: s105b, from: j105b, to: bb8, section: joint, material: joint}
+  - {id: s106a, from: bb8, to: j106a, section: joint, material: joint}
+  - {id: s106, from: j106a, to: j106b, section: tube, material: tube}
+  - {id: s106b, from: j106b, to: fb8, section: joint, material: joint}
+  - {id: s107a, from: fb8, to: j107a, section: joint, material: joint}
+  - {id: s107, from: j107a, to: j107b, section: tube, material: tube}
+  - {id: s107b, from: j107b, to: ft8, section: joint, material: joint}
+  - {id: s108a, from: ft8, to: j108a, section: joint, material: joint}
+  - {id: s108, from: j108a, to: j108b, section: tube, material: tube}
+  - {id: s108b, from: j108b, to: bb8, section: joint, material: joint}
+
+supports:
+  - {node: ft0, fix: [true, true, true, true, true, true]}
+  - {node: bt0, fix: [true, true, true, true, true, true]}
+  - {node: fb0, fix: [true, true, true, true, true, true]}
+  - {node: bb0, fix: [true, true, true, true, true, true]}
+
+loads:
+  - {node: ft6, Fy: -598.9975227, case: side}
+  - {node: fb6, Fy: -598.9975227, case: side}
+
+combinations:
+  - {id: side, factors: {side: 1}}

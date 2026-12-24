@@ -124,6 +124,13 @@ target_compile_definitions(test_tube_frame PRIVATE
   LOADPATH_TUBE_FRAME_PATH="${CMAKE_CURRENT_SOURCE_DIR}/models/tube_frame.yaml")
 add_test(NAME test_tube_frame COMMAND test_tube_frame)
 
+add_executable(test_published_structures tests/test_published_structures.cpp)
+target_link_libraries(test_published_structures PRIVATE loadpath)
+target_include_directories(test_published_structures PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+target_compile_definitions(test_published_structures PRIVATE
+  LOADPATH_PUBLISHED_DIR="${CMAKE_CURRENT_SOURCE_DIR}/models/published")
+add_test(NAME test_published_structures COMMAND test_published_structures)
+
 # Payoff/sensitivity smoke test: needs the joint library path.
 add_executable(test_joint_payoff tests/test_joint_payoff.cpp)
 target_link_libraries(test_joint_payoff PRIVATE loadpath)
@@ -138,6 +145,9 @@ add_test(NAME test_joint_payoff COMMAND test_joint_payoff)
 # case in CI; run them locally after `pip install PyNiteFEA==3.0.0`.
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
+  # models/published/*.yaml must be what their generator writes.
+  add_test(NAME published_decks_current
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_published_decks.py --check)
   add_test(NAME pynite_compare
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/pynite_compare.py
             --loadpath $<TARGET_FILE:loadpath_cli> --frames 25)

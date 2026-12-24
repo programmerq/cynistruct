@@ -404,17 +404,21 @@ special case for the release anywhere in the code.
   of the model the load case actually solved, so `applied_total` printed as zero
   on every run beside real reactions). `test_loadcases` now pins the pairing, but
   nothing exercises `src/main.cpp` itself.
-- **A real structure that was built, loaded and measured.** See below — this is
-  the one that matters.
+- **A real welded structure that was built, loaded and measured.** See below —
+  this is the one that matters.
 
 ## What none of this shows
 
-**No case anywhere in the secured set is a real structure that was built, loaded
+**No case on this page is a real structure that was built, loaded
 and measured.** Every exact case here is an idealised textbook frame — which is
 exactly what makes its answer exact. This validates the mathematics. It does not
 validate the modelling of a car.
 
-The nearest thing to a measured case in the survey, a Formula Student torsion
+Measured structures are on their own page,
+[`published_structures.md`](published_structures.md): bolted trusses and an
+aircraft box, none of them welded.
+
+The nearest thing to a measured welded frame in the survey, a Formula Student torsion
 rig with published stiffness (Padova, Nardin 2015), turned out to publish the
 measured stiffness and withhold the frame geometry, so it is not reproducible.
 

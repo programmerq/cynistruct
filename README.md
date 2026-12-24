@@ -44,20 +44,35 @@ load case (caught by the note's own internal additivity), and the seven
 deliberate mutations injected to prove the test can actually fail:
 [`docs/validation_reference_cases.md`](docs/validation_reference_cases.md).
 
+### Against structures that were built and tested
+
+`models/published/` rebuilds eight published structures. Six were load tested,
+and `tests/test_published_structures.cpp` compares each with the printed result:
+
+| Structure | Against the authors' model | Against their measurement |
+|---|---|---|
+| NASA CR-4461, four ten-bay trusses | within 0.5%, one at 1.7% | bending 2 to 12% too stiff; twist 7.5% mean error |
+| NASA TM-4371, eight-bay truss | 1 to 6% stiffer | 1 to 6% too stiff |
+| NACA TN 872 / 953, riveted monocoque box in torsion | within 1.1% | 10% too stiff |
+
+The box is the nearest thing found to a unibody test article. It is an aircraft
+part; no car body with published geometry and a measured stiffness turned up.
+Sources, assumptions and blind spots:
+[`docs/published_structures.md`](docs/published_structures.md).
+
 ## The limitation that matters most
 
 **This solver is verified, not validated.**
 
-Every reference case above is an idealised textbook frame. That is exactly what
-makes its answer exact — and exactly what makes it silent about reality. **No
-case here, and none found in a three-sweep survey of the published literature,
-is a real structure that was built, loaded and measured.** The mathematics is
-checked. The modelling of any physical object is not.
+The seven textbook cases check the mathematics. The measured ones are bolted
+struts in almost pure axial load, and an aircraft box. **No welded frame and no
+vehicle has been compared with a measurement**, so nothing here says how well a
+model of one will match the real thing.
 
 The nearest candidate found was a Formula Student torsion rig with published
 measured stiffness (Padova, Nardin 2015); it publishes the measurement and
-withholds the frame geometry, so it cannot be reproduced. If you have a
-structure with **both** a published node table and a measured stiffness, that is
+withholds the frame geometry, so it cannot be reproduced. If you have a welded
+frame with **both** published geometry and a measured stiffness, that is
 the single most valuable thing you could contribute — see
 [`docs/TODO.md`](docs/TODO.md).
 
@@ -73,7 +88,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (41 tests, under a second)
+make test                  # build + run the whole suite (43 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -330,6 +345,9 @@ the most useful thing you can send.
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |
+| `models/published/` | eight published structures, six of them load tested |
+| `docs/published_structures.md` | those decks: sources, results, assumptions, blind spots |
+| `tools/gen_published_decks.py` | writes them |
 | `docs/agent_brief.md` | cold-start brief: what this is, what is checked, what is open |
 | `docs/formulation.md` | the locked beam formulation, term by term |
 | `docs/joint_springs.md` | joint-spring contract, rate formulas, what they are worth |

@@ -48,7 +48,8 @@ Two independent axes. Both go in the tables.
   own earlier run. Agreeing with one of these proves nothing about correctness.
   Code_Aster's SSLL116 and every NASTRAN-95 demonstration problem are in this
   class. They are scaling exercises. Do not present one as validation.
-- `MEAS` — physically measured on a rig. **This repository has none.**
+- `MEAS` — physically measured on a rig. Six decks, all in
+  `docs/published_structures.md`. Report the difference; never tune to it.
 
 **Reproducibility** (the `Reproducible?` column):
 

@@ -5,30 +5,32 @@ how hard it is. Everything here is an open invitation.
 
 ---
 
-## 0. The one that matters: nothing here has been checked against a real structure
+## 0. The one that matters: no welded frame or vehicle has been compared with a measurement
 
 **This solver is verified, not validated.**
 
-Ten published reference answers are reproduced, several to floating-point
-precision. Every one of them is an **idealised textbook frame** — a portal, a
-gable bent, a pin-jointed truss. That idealisation is exactly what makes the
-reference answer exact, and exactly what makes it silent about reality.
+Ten published reference answers for idealised textbook frames are reproduced,
+several to floating-point precision. Since 2026-12-24 six decks are also compared
+with structures that were built, loaded and measured
+([`published_structures.md`](published_structures.md)): five NASA trusses and a
+riveted NACA box. The solver lands within about 12%, about as close as the authors'
+own models.
 
-**No case here is a structure that was built, loaded and measured.** Not one.
+That narrows the gap; it does not close it. The trusses are bolted struts loaded
+almost purely axially, and the box is an aircraft part. **Nothing measured here
+has a welded joint**, which is where a real frame's compliance mostly sits.
 
-A three-sweep survey of the published literature failed to find a usable one.
-The closest candidate was a Formula Student steel-tube chassis with a
+The closest welded candidate was a Formula Student steel-tube chassis with a
 fully-documented torsion rig and a measured stiffness (A. Nardin, Università di
 Padova, 2014/15 — 1847 and 1995 N·m/° clockwise and counter-clockwise with the
 engine fitted). Its 203 pages contain the rig, the instrumentation, the torque-arm
 formulation and the material — and **no node coordinates anywhere**. The geometry
-exists only inside an unpublished CAD model. The pattern held across every
-candidate: publications give the result and withhold the model.
+exists only inside an unpublished CAD model. No car body turned up with both.
 
 **What would close this, in order of value:**
 
-1. **A structure with both a published node table and a measured stiffness.**
-   Any structure. A frame, a gantry, a bike, a bookshelf. If you know of one, or
+1. **A welded frame with both published geometry and a measured stiffness.**
+   A chassis, a gantry, a bike. If you know of one, or
    you have one, that single contribution is worth more than everything else on
    this page.
 2. **Measure something and publish the geometry with it.** A torsion rig on a
@@ -38,7 +40,7 @@ candidate: publications give the result and withhold the model.
 3. Failing both: keep saying "verified, not validated," everywhere, out loud.
 
 Until (1) or (2) exists, the honest claim is that the mathematics is checked, and
-nothing more.
+that bolted trusses and one stressed-skin box come out close to their tests.
 
 ---
 
@@ -99,6 +101,7 @@ members, not tens of thousands. What remains:
 | Gap | Detail | Why it is not done |
 |---|---|---|
 | **Curved elements** | No `POU_C_T` equivalent; a bend must be discretised as straight segments | A new element formulation, with its own reference cases to verify against. A faceted bend converges to the curved answer as the segments shorten, so the gap costs mesh size, not correctness |
+| **Shear panels** | Sheet-metal skin has no element of its own. Crossed diagonals of equal shear stiffness stand in for it and reproduce the NACA box's twist, but give no skin stress and no buckling | A new element and its own reference cases; the box is ready to test one against |
 | **Warping (7th DOF)** | Open thin-walled sections transmit warping through a corner; a 12-DOF element cannot see it, so pure torsion through a corner is over-stiff. Interim mitigation is a torsional knockdown at the junction | A 14-DOF element, plus a rule for how much warping each joint detail transmits. That rule depends on the joint geometry and has no published reference answer here to check it against |
 
 ---

@@ -35,6 +35,12 @@ are asserted beside the comparisons:
 | SSLL12 | The reference bar forces leave node D out of equilibrium by 198.6 N (1.9e-3 of the largest force); loadpath matches all 68 `VALE_CALC` bar forces to 1e-8 and the reference within the note's 5e-3 |
 | SSLL100 | The self-weight `v_C` reference stays 3.2 % from the computed value at 2x20 and at 2x80 elements, so discretisation does not explain it; the note also labels `w_C` as `w_D` |
 
+## Published structures (separate ledger)
+
+Eight decks rebuilt from published reports, six of them load tested, are in
+[`published_structures.md`](published_structures.md), driven by
+`tests/test_published_structures.cpp`.
+
 ## The tube-frame deck
 
 `models/tube_frame.yaml` is an original design, so it has no published answer.

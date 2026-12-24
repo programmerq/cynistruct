@@ -28,6 +28,17 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-24 — structures that were built and tested
+
+- `models/published/`: eight decks from published reports, compared with the
+  printed results by `test_published_structures`. Five NASA trusses and a
+  riveted NACA monocoque box were load tested; two frames come from another code.
+- These are the first comparisons with measurement here. The solver
+  lands within about 12% of them, usually too stiff in bending and either way in
+  twist, close to the authors' own models. None is welded and none is
+  a vehicle, so it is still verified, not validated.
+- Details, assumptions and one known blind spot: `docs/published_structures.md`.
+
 ## 2026-12-24 — named case points, refused results, a tube frame
 
 - `case_points:` names the nodes a load case acts on. Without it a case still

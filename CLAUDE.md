@@ -11,9 +11,10 @@ Three skills in `.claude/skills/` cover the recurring tasks:
 
 ## The five things that get this project wrong
 
-1. **Verified is not validated.** Every reference case is an idealised textbook
-   frame; **no case anywhere here is a structure that was built, loaded and
-   measured**. Never write "validated" about this solver. `docs/TODO.md` item 0.
+1. **Verified is not validated.** Six decks in `models/published/` are compared
+   with measurements: five bolted trusses and an aircraft box. **None is a welded
+   frame or a vehicle.** Say "compared with measurement" and name the case; never
+   write "validated" about this solver. `docs/TODO.md` item 0.
 
 2. **Cite at thesis precision.** Edition and page or equation number, never bare
    author-year. Every citation must resolve — prefer a DOI, verified against the
@@ -39,7 +40,7 @@ Three skills in `.claude/skills/` cover the recurring tasks:
 ## Build
 
 ```bash
-make test        # 41 tests, under a second. No dependencies, no network.
+make test        # 43 tests, under a second. No dependencies, no network.
 ```
 
 ## Conventions

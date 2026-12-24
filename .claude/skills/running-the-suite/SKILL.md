@@ -8,7 +8,7 @@ description: Build cynistruct and run its tests, and interpret what passing does
 ## The commands
 
 ```bash
-make test                  # configure, build, run all 41 tests. Under a second.
+make test                  # configure, build, run all 43 tests. Under a second.
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 make build                 # build without running
 make clean                 # remove build/
@@ -45,10 +45,10 @@ deliberate mutations were injected to establish that the suite can actually fail
 
 ## What passing does NOT mean
 
-**It is not validation.** Every reference case is an idealised textbook frame.
-That is what makes its answer exact, and what makes it silent about reality. **No
-case anywhere in this repository is a structure that was built, loaded and
-measured.**
+**It is not validation.** Most reference cases are idealised textbook frames.
+Six decks are compared with measurements (`docs/published_structures.md`), and
+they are bolted trusses and an aircraft box. **None is a welded frame or a
+vehicle.**
 
 Never write that this solver is "validated", and do not let a document drift into
 implying it. The distinction is in `CONTRIBUTING.md` under rule 4, and closing it

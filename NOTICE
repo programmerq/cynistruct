@@ -14,7 +14,8 @@ This product includes no third-party code.
 It does include numeric results transcribed from published verification
 problems. Those problem statements belong to their publishers and are NOT
 redistributed here; each is cited to its primary source in
-docs/validation_reference_cases.md and docs/references.md. The distinction
+docs/validation_reference_cases.md, docs/published_structures.md
+and docs/references.md. The distinction
 this project works to:
 
     our results are ours to publish; other people's problem statements are not.
@@ -26,6 +27,8 @@ Reference sets consulted, with the licence found by opening the document:
   CSI SAP2000 Analysis Verification       licence could not be determined
   Ansys Mechanical APDL Verification      "proprietary and confidential"
   SOFiSTiK VERiFiCATiON Benchmarks        reproduction forbidden without permission
+  NASA CR-4461, TM-4371; NACA TN 872, 953 public use permitted (per NTRS)
+  Vieira & Silva, Acta Sci. Technol. 45   CC BY 4.0
   Cast3M                                  free for teaching and public research only
 
 No text, PDF or input deck from any of the above is reproduced in this
