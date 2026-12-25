@@ -88,7 +88,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (43 tests, a second or so)
+make test                  # build + run the whole suite (45 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -180,6 +180,7 @@ materials:
   - {id: 6063-t6, E_MPa: 68000, poisson: 0.33, G_MPa: 25600, yield_MPa: 214}
 sections:
   - {id: rail, A_mm2: 684, Iy_mm4: 2.0e5, Iz_mm4: 3.2e5, J_mm4: 3.8e5}
+  - {id: tube, shape: round_tube, D_mm: 38, t_mm: 2}   # or give a shape
     # Asy_mm2 / Asz_mm2 optional -> Timoshenko shear; omitted = Euler-Bernoulli
 nodes:
   - {id: FL, x: 700, y: -700, z: 0}          # mm
@@ -220,6 +221,32 @@ leaves the rest out (`include/loadpath/combinations.hpp`).
 Ids may be strings or ints; cross-references resolve by label. `Iy`↔`Iz`
 association: deflection in local y bends the section about z → uses **Iz**;
 deflection in z bends about y → uses **Iy** (`docs/formulation.md` §1.4).
+
+### Section shapes and stress
+
+Give a section as a shape and its `A`, `Iy`, `Iz` and `J` are worked out:
+
+| `shape:` | Dimensions (mm) |
+|---|---|
+| `round_tube`, `round_bar` | `D_mm`, and `t_mm` for the tube |
+| `rect_tube` | `h_mm`, `b_mm`, `t_mm`; optional corner radii `r_mm` (outer), `r_in_mm` (inner) |
+| `rect_bar` | `h_mm`, `b_mm` |
+| `thin_wall` | `points_mm: [[y, z], ...]` along the wall centreline, `t_mm`, `closed: true` for one closed cell |
+
+`h` runs along local y, which is the up side of any member that is not vertical.
+To try one without a deck:
+
+```bash
+./build/loadpath --section "{shape: rect_tube, h_mm: 60, b_mm: 40, t_mm: 3}"
+```
+
+With a shape, every report also gives the member's peak stress from axial force,
+bending both ways and torsion together, as a von Mises value and a share of
+yield. Members whose section is bare numbers report `null`, as do tapered ones.
+
+**It screens for yielding only.** Buckling, welds, holes, shear from bending and
+warping of open sections are not checked, so a low share of yield does not mean
+a member is strong enough (`include/loadpath/member_stress.hpp`).
 
 ### Member-end joint springs (`joint:`)
 
@@ -342,6 +369,8 @@ the most useful thing you can send.
 | `src/main.cpp` | thin CLI |
 | `data/alloys.yaml` | cited alloy properties |
 | `data/joints.yaml` | joint-class library, provenance-tagged per DOF |
+| `include/loadpath/section_shape.hpp` | section dimensions → stiffness properties and stress factors |
+| `include/loadpath/member_stress.hpp` | peak axial + bending + torsion stress in a member |
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |

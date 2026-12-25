@@ -12,10 +12,11 @@
 //                   also re-readable by yaml_lite's flow parser, which the
 //                   round-trip test exercises).
 //
-// The utilization is an AXIAL-STRESS-ONLY estimate (sigma = N/A vs yield). It is
-// a screening number, not a certification: bending/combined stress and the joint
-// compliance that dominates a real riveted/bonded aluminium frame are out of
-// scope for v0 (see loadpath/README.md honesty statements).
+// Two utilizations, and they are not the same thing. `utilization` is axial
+// stress alone, N/A over yield, and is always there. `stress` is the peak of
+// axial, bending and torsion together over yield (member_stress.hpp), and needs
+// the section's shape; a member without one reports null, not a guess. Both
+// screen for yielding only. Neither checks buckling, welds or holes.
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +25,7 @@
 #include <vector>
 
 #include "loadpath/assembly.hpp"
+#include "loadpath/member_stress.hpp"
 #include "loadpath/model_io.hpp"
 #include "loadpath/solver.hpp"
 
@@ -43,6 +45,11 @@ struct MemberLoadPath {
   double axialStress;    // MPa (N/mm^2), = axialTension / area
   double yield;          // MPa, <=0 if unknown
   double utilization;    // |axialStress|/yield, <0 if yield unknown
+  PeakStress stress;     // axial + bending + torsion; .known false without a shape
+  // von Mises / yield, <0 if either is unknown.
+  double combinedUtilization() const {
+    return stress.known && yield > 0.0 ? stress.vonMises / yield : -1.0;
+  }
 };
 
 // Assemble the per-member load-path summary from a solved Result + ModelDoc.
@@ -77,14 +84,41 @@ inline std::vector<MemberLoadPath> memberLoadPaths(const ModelDoc& doc,
     // from its end force peaks.
     lp.area = mem.sectionEnd.has_value() ? std::min(sec.A, findSection(m, *mem.sectionEnd).A)
                                          : sec.A;
-    lp.axialStress = (sec.A > 0.0) ? lp.axialTension / sec.A : 0.0;
+    lp.axialStress = (lp.area > 0.0) ? lp.axialTension / lp.area : 0.0;
     lp.yield = (mem.material < static_cast<int>(doc.materialYield.size()))
                    ? doc.materialYield[mem.material]
                    : -1.0;
     lp.utilization = (lp.yield > 0.0) ? std::fabs(lp.axialStress) / lp.yield : -1.0;
+    if (const SectionShape* shape = shapeOf(doc, sec))
+      lp.stress = peakStress(m, mem, mf.fLocal, *shape);
     out.push_back(lp);
   }
   return out;
+}
+
+// One line on the most highly stressed member, saying how many it covers.
+inline std::string peakStressLine(const std::vector<MemberLoadPath>& lps) {
+  const MemberLoadPath* worst = nullptr;
+  std::size_t known = 0;
+  // Rank by share of yield where every covered member has one, else by stress.
+  bool allYield = true;
+  for (const MemberLoadPath& lp : lps)
+    if (lp.stress.known && !(lp.yield > 0.0)) allYield = false;
+  for (const MemberLoadPath& lp : lps) {
+    if (!lp.stress.known) continue;
+    ++known;
+    auto rank = [&](const MemberLoadPath& p) {
+      return allYield ? p.combinedUtilization() : p.stress.vonMises;
+    };
+    if (!worst || rank(lp) > rank(*worst)) worst = &lp;
+  }
+  if (!worst) return "not computed (no section gives a shape)";
+  std::ostringstream o;
+  o.precision(4);
+  o << worst->stress.vonMises << " MPa in " << worst->label;
+  if (worst->yield > 0.0) o << ", " << worst->combinedUtilization() * 100.0 << "% of yield";
+  if (known < lps.size()) o << " (only " << known << " of " << lps.size() << " members covered)";
+  return o.str();
 }
 
 // Sum of a 6-vector [Fx,Fy,Fz,Mx,My,Mz] over all nodes for a full DOF vector.
@@ -157,7 +191,8 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
   o << "  (axial: + tension, - compression)\n";
   double maxAxial = 0.0;
   std::string maxAxialMember;
-  for (const MemberLoadPath& lp : memberLoadPaths(doc, res)) {
+  const std::vector<MemberLoadPath> lps = memberLoadPaths(doc, res);
+  for (const MemberLoadPath& lp : lps) {
     o.precision(3);
     o << "  " << lp.label << " (L=" << lp.length << "):"
       << "  axial=" << lp.axialTension
@@ -168,7 +203,16 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
       << "  sigma_ax=" << lp.axialStress << " MPa";
     if (lp.yield > 0.0) {
       o.precision(1);
-      o << "  util=" << (lp.utilization * 100.0) << "%";
+      o << "  util_axial=" << (lp.utilization * 100.0) << "%";
+    }
+    if (lp.stress.known) {
+      o.precision(3);
+      o << "  sigma_max=" << lp.stress.normal << " tau_T=" << lp.stress.torsion
+        << " vM=" << lp.stress.vonMises << " MPa at x=" << lp.stress.x;
+      if (lp.yield > 0.0) {
+        o.precision(1);
+        o << "  util=" << (lp.combinedUtilization() * 100.0) << "%";
+      }
     }
     o << "\n";
     if (std::fabs(lp.axialTension) > maxAxial) {
@@ -178,6 +222,8 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
   }
   o.precision(3);
   o << "\n  peak |axial| = " << maxAxial << " N  (member " << maxAxialMember << ")\n";
+  o << "  peak stress (axial + bending + torsion) = " << peakStressLine(lps) << "\n";
+  o << "  yielding only: buckling, welds and holes are not checked\n";
   return o.str();
 }
 
@@ -262,7 +308,14 @@ inline std::string jsonReport(const ModelDoc& doc, const Result& res) {
       << "\"Mz_i\":" << jnum(lp.MzI) << ",\"Mz_j\":" << jnum(lp.MzJ) << ","
       << "\"axial_stress\":" << jnum(lp.axialStress) << ","
       << "\"yield\":" << jnum(lp.yield) << ","
-      << "\"utilization\":" << jnum(lp.utilization) << "}";
+      << "\"utilization\":" << jnum(lp.utilization) << ",";
+    auto orNull = [&](double v) { return lp.stress.known ? jnum(v) : std::string("null"); };
+    const double cu = lp.combinedUtilization();
+    o << "\"peak_normal_stress\":" << orNull(lp.stress.normal) << ","
+      << "\"torsion_shear\":" << orNull(lp.stress.torsion) << ","
+      << "\"von_mises\":" << orNull(lp.stress.vonMises) << ","
+      << "\"peak_x\":" << orNull(lp.stress.x) << ","
+      << "\"combined_utilization\":" << (cu >= 0.0 ? jnum(cu) : std::string("null")) << "}";
     maxAxial = std::max(maxAxial, std::fabs(lp.axialTension));
   }
   o << "],";

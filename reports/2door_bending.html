@@ -108,14 +108,15 @@ th:first-child,td:first-child{text-align:left;}
 <span>stroke width &prop; |axial force|</span>
 </div></div>
 <div class="card"><h1 style="font-size:15px;margin:0 0 10px;">Peak members (by |axial|)</h1>
-<table><thead><tr><th>member</th><th>axial (N)</th><th>sense</th><th>&sigma;<sub>ax</sub> (MPa)</th><th>util</th><th>length (mm)</th></tr></thead><tbody>
-<tr><td>railL_f</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
-<tr><td>railR_f</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
-<tr><td>railR_r</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
-<tr><td>railL_r</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>1250</td></tr>
-<tr><td>roofR</td><td>-495.29</td><td style="text-align:right;">compression</td><td>-0.7241</td><td>0.338%</td><td>2500</td></tr>
-<tr><td>roofL</td><td>-495.29</td><td style="text-align:right;">compression</td><td>-0.7241</td><td>0.338%</td><td>2500</td></tr>
+<table><thead><tr><th>member</th><th>axial (N)</th><th>sense</th><th>&sigma;<sub>ax</sub> (MPa)</th><th>axial util</th><th>peak &sigma;<sub>vM</sub> (MPa)</th><th>util</th><th>length (mm)</th></tr></thead><tbody>
+<tr><td>railL_f</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>—</td><td>—</td><td>1250</td></tr>
+<tr><td>railR_f</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>—</td><td>—</td><td>1250</td></tr>
+<tr><td>railR_r</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>—</td><td>—</td><td>1250</td></tr>
+<tr><td>railL_r</td><td>611.27</td><td style="text-align:right;">tension</td><td>0.8937</td><td>0.418%</td><td>—</td><td>—</td><td>1250</td></tr>
+<tr><td>roofL</td><td>-495.29</td><td style="text-align:right;">compression</td><td>-0.7241</td><td>0.338%</td><td>—</td><td>—</td><td>2500</td></tr>
+<tr><td>roofR</td><td>-495.29</td><td style="text-align:right;">compression</td><td>-0.7241</td><td>0.338%</td><td>—</td><td>—</td><td>2500</td></tr>
 </tbody></table>
+<p class="note">Peak stress anywhere (axial + bending + torsion): not computed (no section gives a shape). Yielding only; buckling, welds and holes are not checked.</p>
 <p class="note">This visualization <b>informs and checks</b> load-path faithfulness; it does <b>not certify</b>. Joints are modelled rigid in v0 — bonded/riveted aluminium joint compliance (the dominant real uncertainty) is out of scope. See loadpath/README.md.</p>
 </div>
 </div></body></html>
