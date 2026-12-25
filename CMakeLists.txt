@@ -131,6 +131,16 @@ target_compile_definitions(test_published_structures PRIVATE
   LOADPATH_PUBLISHED_DIR="${CMAKE_CURRENT_SOURCE_DIR}/models/published")
 add_test(NAME test_published_structures COMMAND test_published_structures)
 
+add_executable(test_section_shape tests/test_section_shape.cpp)
+target_link_libraries(test_section_shape PRIVATE loadpath)
+target_include_directories(test_section_shape PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+add_test(NAME test_section_shape COMMAND test_section_shape)
+
+add_executable(test_member_stress tests/test_member_stress.cpp)
+target_link_libraries(test_member_stress PRIVATE loadpath)
+target_include_directories(test_member_stress PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+add_test(NAME test_member_stress COMMAND test_member_stress)
+
 # Payoff/sensitivity smoke test: needs the joint library path.
 add_executable(test_joint_payoff tests/test_joint_payoff.cpp)
 target_link_libraries(test_joint_payoff PRIVATE loadpath)

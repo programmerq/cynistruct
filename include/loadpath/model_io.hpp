@@ -20,6 +20,12 @@
 //   materials: [ {id, E_MPa, poisson, G_MPa?, yield_MPa?, density_kg_m3?,
 //                 density_tonne_mm3?, alpha_per_K?, ...} ]
 //   sections:  [ {id, A_mm2, Iy_mm4, Iz_mm4, J_mm4, Asy_mm2?, Asz_mm2?} ]
+//              # or, in place of the four numbers, a shape in mm:
+//              #   {id, shape: round_tube, D_mm, t_mm}   {.. round_bar, D_mm}
+//              #   {.. rect_tube, h_mm, b_mm, t_mm, r_mm?, r_in_mm?}
+//              #   {.. rect_bar, h_mm, b_mm}
+//              #   {.. thin_wall, points_mm: [[y, z], ..], t_mm, closed?}
+//              # h along local y, b along local z; see section_shape.hpp.
 //   nodes:     [ {id, x, y, z} | {id, ref, mirror_y?, dx?, dy?, dz?} ]
 //              # mm, global frame. `ref` names a datum: its point (y negated
 //              # under mirror_y), plus the offsets. Serialization writes the
@@ -91,6 +97,7 @@
 
 #include "loadpath/joint_library.hpp"
 #include "loadpath/model.hpp"
+#include "loadpath/section_shape.hpp"
 #include "loadpath/units.hpp"
 #include "loadpath/yaml_lite.hpp"
 
@@ -107,6 +114,10 @@ struct ModelDoc {
   std::vector<std::string> materialLabel;
   std::vector<std::string> memberLabel;
   std::vector<double> materialYield;  // MPa, <=0 if unknown
+  // The shape a section was given as, per Model::sections entry; empty where
+  // the deck gave bare numbers. Read only for stress recovery and to write the
+  // deck back: the solve uses the Section's numbers.
+  std::vector<std::optional<SectionShape>> sectionShape;
   std::vector<std::string> massLabel;  // human label per Model::masses entry
   // Human joint-class label per Model::members entry: "rigid" (default / no
   // spring), a named class ("weld_bond"), or "custom" (explicit per-DOF rates).
@@ -159,6 +170,52 @@ inline double req_num(const yaml::Node& m, const std::string& key,
   if (!m.isMap() || !m.has(key) || !m.at(key).isNumber())
     throw std::runtime_error("model_io: " + ctx + " missing numeric '" + key + "'");
   return m.at(key).asDouble();
+}
+
+// A section mapping that carries `shape:` -> the resolved shape. A key that the
+// shape does not use is an error, so a typo cannot pass as a default.
+inline SectionShape parse_shape(const yaml::Node& e, const std::string& ctx) {
+  SectionShape s;
+  if (!e.at("shape").isString()) throw std::runtime_error("model_io: " + ctx + " shape must be a name");
+  s.kind = e.at("shape").asString();
+  std::vector<std::pair<std::string, double*>> need, may;
+  if (s.kind == "round_tube") need = {{"D_mm", &s.D}, {"t_mm", &s.t}};
+  else if (s.kind == "round_bar") need = {{"D_mm", &s.D}};
+  else if (s.kind == "rect_tube") {
+    need = {{"h_mm", &s.h}, {"b_mm", &s.b}, {"t_mm", &s.t}};
+    may = {{"r_mm", &s.r}, {"r_in_mm", &s.rIn}};
+  } else if (s.kind == "rect_bar") need = {{"h_mm", &s.h}, {"b_mm", &s.b}};
+  else if (s.kind == "thin_wall") need = {{"t_mm", &s.t}};
+  const bool thin = s.kind == "thin_wall";
+  for (auto& kv : need) *kv.second = req_num(e, kv.first, ctx);
+  for (auto& kv : may)
+    if (e.has(kv.first)) *kv.second = req_num(e, kv.first, ctx);
+  if (thin) {
+    if (!e.has("points_mm") || !e.at("points_mm").isSeq())
+      throw std::runtime_error("model_io: " + ctx + " missing points_mm: [[y, z], ...]");
+    for (const yaml::Node& p : e.at("points_mm").seq()) {
+      if (!p.isSeq() || p.seq().size() != 2 || !p.seq()[0].isNumber() || !p.seq()[1].isNumber())
+        throw std::runtime_error("model_io: " + ctx + " points_mm entries must be [y, z]");
+      s.points.push_back({p.seq()[0].asDouble(), p.seq()[1].asDouble()});
+    }
+    if (e.has("closed")) s.closed = e.at("closed").asBool();
+  }
+  try {
+    s = resolveShape(s);  // also rejects an unknown shape name
+  } catch (const std::exception& ex) {
+    throw std::runtime_error("model_io: " + ctx + ": " + ex.what());
+  }
+  for (const auto& kv : e.map()) {
+    const std::string& k = kv.first;
+    bool ok = k == "id" || k == "shape" || k == "Asy_mm2" || k == "Asz_mm2" ||
+              (thin && (k == "points_mm" || k == "closed"));
+    for (const auto& n : need) ok = ok || k == n.first;
+    for (const auto& n : may) ok = ok || k == n.first;
+    if (!ok)
+      throw std::runtime_error("model_io: " + ctx + ": '" + k + "' does not belong to a " + s.kind +
+                               " (give a shape or the four numbers, not both)");
+  }
+  return s;
 }
 
 // Parse an optional `tags:` sequence-of-scalars on an entity mapping into a
@@ -384,15 +441,22 @@ inline ModelDoc parseModel(const std::string& text,
       const std::string lab = label_of(e.at("id"));
       Section s;
       s.id = static_cast<SectionId>(doc.sectionLabel.size());
-      s.A = req_num(e, "A_mm2", "section '" + lab + "'");
-      s.Iy = req_num(e, "Iy_mm4", "section '" + lab + "'");
-      s.Iz = req_num(e, "Iz_mm4", "section '" + lab + "'");
-      s.J = req_num(e, "J_mm4", "section '" + lab + "'");
+      std::optional<SectionShape> shape;
+      if (e.has("shape")) {
+        shape = detail_io::parse_shape(e, "section '" + lab + "'");
+        applyShape(*shape, s);
+      } else {
+        s.A = req_num(e, "A_mm2", "section '" + lab + "'");
+        s.Iy = req_num(e, "Iy_mm4", "section '" + lab + "'");
+        s.Iz = req_num(e, "Iz_mm4", "section '" + lab + "'");
+        s.J = req_num(e, "J_mm4", "section '" + lab + "'");
+      }
       if (e.has("Asy_mm2") && e.at("Asy_mm2").isNumber()) s.Asy = e.at("Asy_mm2").asDouble();
       if (e.has("Asz_mm2") && e.at("Asz_mm2").isNumber()) s.Asz = e.at("Asz_mm2").asDouble();
       secIx[lab] = s.id;
       doc.model.sections.push_back(s);
       doc.sectionLabel.push_back(lab);
+      doc.sectionShape.push_back(shape);
     }
   }
 
@@ -788,6 +852,15 @@ inline std::string dominantJointClass(const ModelDoc& doc) {
   return cls.empty() ? "rigid" : cls;
 }
 
+// The shape recorded for section `id`, or nullptr when there is none or when
+// the solver's numbers have since been changed and no longer match it.
+inline const SectionShape* shapeOf(const ModelDoc& doc, const Section& s) {
+  const std::size_t i = static_cast<std::size_t>(s.id);
+  if (i >= doc.sectionShape.size() || !doc.sectionShape[i].has_value()) return nullptr;
+  const SectionShape& g = *doc.sectionShape[i];
+  return g.A == s.A && g.Iy == s.Iy && g.Iz == s.Iz && g.J == s.J ? &g : nullptr;
+}
+
 inline std::string serializeModel(const ModelDoc& doc) {
   using detail_io::fnum;
   const Model& m = doc.model;
@@ -814,10 +887,25 @@ inline std::string serializeModel(const ModelDoc& doc) {
   o << "\nsections:\n";
   for (const Section& s : m.sections) {
     o << "  - id: " << doc.sectionLabel[s.id] << "\n";
-    o << "    A_mm2: " << fnum(s.A) << "\n";
-    o << "    Iy_mm4: " << fnum(s.Iy) << "\n";
-    o << "    Iz_mm4: " << fnum(s.Iz) << "\n";
-    o << "    J_mm4: " << fnum(s.J) << "\n";
+    if (const SectionShape* g = shapeOf(doc, s)) {
+      o << "    shape: " << g->kind << "\n";
+      if (g->D > 0.0) o << "    D_mm: " << fnum(g->D) << "\n";
+      if (g->h > 0.0) o << "    h_mm: " << fnum(g->h) << "\n    b_mm: " << fnum(g->b) << "\n";
+      if (g->t > 0.0) o << "    t_mm: " << fnum(g->t) << "\n";
+      if (g->r > 0.0) o << "    r_mm: " << fnum(g->r) << "\n";
+      if (g->rIn > 0.0) o << "    r_in_mm: " << fnum(g->rIn) << "\n";
+      if (!g->points.empty()) {
+        o << "    points_mm: [";
+        for (std::size_t k = 0; k < g->points.size(); ++k)
+          o << (k ? ", " : "") << "[" << fnum(g->points[k][0]) << ", " << fnum(g->points[k][1]) << "]";
+        o << "]\n    closed: " << (g->closed ? "true" : "false") << "\n";
+      }
+    } else {
+      o << "    A_mm2: " << fnum(s.A) << "\n";
+      o << "    Iy_mm4: " << fnum(s.Iy) << "\n";
+      o << "    Iz_mm4: " << fnum(s.Iz) << "\n";
+      o << "    J_mm4: " << fnum(s.J) << "\n";
+    }
     if (s.Asy.has_value()) o << "    Asy_mm2: " << fnum(*s.Asy) << "\n";
     if (s.Asz.has_value()) o << "    Asz_mm2: " << fnum(*s.Asz) << "\n";
   }

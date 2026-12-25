@@ -175,7 +175,7 @@ inline std::string htmlReport(const ModelDoc& docIn, const CaseResult& cr) {
   o << "<div class=\"card\"><h1 style=\"font-size:15px;margin:0 0 10px;\">Peak members "
        "(by |axial|)</h1>\n";
   o << "<table><thead><tr><th>member</th><th>axial (N)</th><th>sense</th>"
-       "<th>&sigma;<sub>ax</sub> (MPa)</th><th>util</th><th>length (mm)</th></tr></thead><tbody>\n";
+       "<th>&sigma;<sub>ax</sub> (MPa)</th><th>axial util</th><th>peak &sigma;<sub>vM</sub> (MPa)</th><th>util</th><th>length (mm)</th></tr></thead><tbody>\n";
   for (std::size_t i = 0; i < nPeak; ++i) {
     const MemberLoadPath& lp = peak[i];
     const char* sense = (lp.axialTension > 0) ? "tension" :
@@ -184,9 +184,15 @@ inline std::string htmlReport(const ModelDoc& docIn, const CaseResult& cr) {
       << "</td><td style=\"text-align:right;\">" << sense << "</td><td>"
       << fmt(lp.axialStress, 4) << "</td><td>"
       << (lp.yield > 0.0 ? fmt(lp.utilization * 100.0, 3) + "%" : std::string("—"))
+      << "</td><td>" << (lp.stress.known ? fmt(lp.stress.vonMises, 4) : std::string("—"))
+      << "</td><td>"
+      << (lp.combinedUtilization() >= 0.0 ? fmt(lp.combinedUtilization() * 100.0, 3) + "%"
+                                          : std::string("—"))
       << "</td><td>" << fmt(lp.length, 5) << "</td></tr>\n";
   }
   o << "</tbody></table>\n";
+  o << "<p class=\"note\">Peak stress anywhere (axial + bending + torsion): "
+    << peakStressLine(lps) << ". Yielding only; buckling, welds and holes are not checked.</p>\n";
   o << "<p class=\"note\">This visualization <b>informs and checks</b> load-path "
        "faithfulness; it does <b>not certify</b>. Joints are modelled rigid in v0 — "
        "bonded/riveted aluminium joint compliance (the dominant real uncertainty) "

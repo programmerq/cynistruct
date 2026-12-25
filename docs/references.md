@@ -103,6 +103,14 @@ statements are **not** reproduced here.
 | **NASTRAN-95** demonstration problems | None — the paired `.out` is NASTRAN's own output, so agreement would be code-to-code | **open** (NASA Open Source Agreement v1.3); **not used** for exactly that reason |
 | **Cast3M** case classification | The `VALID EXAC` / `VALID REFE` / `VERIF` reference-strength taxonomy used throughout this repository is Cast3M's, from its published classification document | free for teaching and public research only; the taxonomy is credited wherever used |
 
+### Section properties
+
+| Source | Where it is used | Access |
+|---|---|---|
+| **EN 10210-2:2006** *Hot finished structural hollow sections*, Annex A (formulas) and Table B.3 (p. 27) | Closed-cell `J` and torsion modulus in `section_shape.hpp`; the tube rows in `tests/test_section_shape.cpp`. Read from third-party copies, not a purchased one. The 2019 edition keeps the formulas (§A.3) | paywalled (CEN) |
+| **Chen, G. & Howell, L. L.** (2018). *Symmetric Equations for Evaluating Maximum Torsion Stress of Rectangular Beams in Compliant Mechanisms.* Chinese Journal of Mechanical Engineering **31**, 14. Eqs. (1), (2) and (4). https://doi.org/10.1186/s10033-018-0214-9 | The solid-rectangle torsion series, which it credits to earlier texts | **open**, CC BY 4.0 |
+| Solid-rectangle torsion coefficients k1, k2 | `tests/test_section_shape.cpp`. The standard table, usually credited to Timoshenko; read from *The Civil Engineering Handbook*, CRC Press 2003, Table 46.2. The original's page could not be determined; it was not opened | library |
+
 ### Published structures
 
 Used by [`published_structures.md`](published_structures.md), with page and table

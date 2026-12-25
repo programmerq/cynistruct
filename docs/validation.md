@@ -65,6 +65,25 @@ script on 2026-12-24, returned 4338.726 N.m/deg against 4338.73 here.
 | `test_skew_support` | inclined supports (`support_frame.hpp`) | answer invariant under rigid rotation of the whole model; prescribed displacement along the support normal; identity frame bit-identical to no frame; refusals on non-orthonormal or left-handed frames | exact elimination `K′ = TᵀKT` | PASS |
 | `test_equilibrium` | 3D global + nodal equilibrium | Σ(loads)+Σ(reactions)=0 (force & moment about origin); joint force/moment balance | Cook §2.9; MGZ §5.2 | PASS |
 
+### Breaking the section and stress code on purpose (2026-12-25)
+
+Seventeen changes, one at a time, each fail at least one of the two tests:
+
+- Section shapes: corner areas misplaced; `h` and `b` swapped; the wall term
+  dropped from closed-cell `J`; the solid-bar series cut to one term, and
+  dropped; the turn advice given the wrong sign; mitred corners left out; the
+  outline radius ignored.
+- Stress: the sign of `My`; the sign of `Mz`; span sampling off; a span load's
+  moment arm wrong; torsion left out of von Mises; tapered members not excluded;
+  the tapered-area bug below put back.
+- Decks: an edited section still claiming its old shape; stray keys accepted.
+
+The `Mz` sign first got past both tests, because the channel was uneven about one
+axis only. The upright channel in `test_member_stress` was added for it.
+
+A tapered member's axial stress used to be divided by the area at its `from`
+end, so it read low when the member narrowed. It now uses the smaller end.
+
 ## I/O, reporting, frame, and load-case layer
 
 | Test | What it pins | Assertion | Status |
@@ -72,6 +91,8 @@ script on 2026-12-24, returned 4338.726 N.m/deg against 4338.73 here.
 | `test_yaml_lite` | YAML-subset parser | nested maps/seqs, flow collections, comments, typed scalars, null, quoted-colon strings | PASS |
 | `test_model_io` | model loader feeds the real solver | parsed cantilever reproduces `δ_z = PL³/3EIy` AND the programmatic displacement vector DOF-for-DOF; serialize→parse round-trip stable; datum-ref + wrong-units errors raised | PASS |
 | `test_alloys_data` | cited alloy table integrity | `data/alloys.yaml` parses via yaml_lite; cited numbers verbatim; every record carries a substantive `source_note` + a `confidence` flag, and any `proxy_for` record is low-confidence and numerically matches what it proxies | PASS |
+| `test_section_shape` | section shapes (`section_shape.hpp`) | four rectangular tubes to every digit of EN 10210-2:2006 Table B.3; solid-bar torsion coefficients; a channel by hand; a 720-sided ring against the round tube; advice for a turned section puts it back in place; bad dimensions refused | PASS |
+| `test_member_stress` | peak stress (`member_stress.hpp`) | axial + biaxial bending + torsion on a cantilever; uneven channel both ways up; peak inside a span; resultants at the far end equal the solver's end forces; `null` where the section has no shape | PASS |
 | `test_report` | text + JSON reporting | bar-in-tension axial = P, σ = P/A, util = (P/A)/yield; JSON round-trips through yaml_lite; reaction_total+applied_total = 0 (force); reacted Fx = −P | PASS |
 | `test_frame_gen` | generic 2-door generator | non-mechanism solve; `globalWrench(reactions)+globalWrench(applied)=0` in all 6; serialize→parse→solve stiffness stable | PASS |
 | `test_loadcases` | bending / torsion / point | finite, sign-sensible stiffness in the right units; 2× load → 2× deflection; stiffness load-independent (linearity) | PASS |

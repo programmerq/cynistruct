@@ -28,6 +28,20 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-25 — section shapes and combined stress
+
+- Sections can be given as a shape (`round_tube`, `round_bar`, `rect_tube`,
+  `rect_bar`, `thin_wall`) and their stiffness is worked out. `--section` does
+  the same from the command line.
+- Reports give each member's peak stress from axial force, bending and torsion
+  together, where its section has a shape. Yielding only: no buckling, welds or
+  holes. The JSON gains `peak_normal_stress`, `torsion_shear`, `von_mises`,
+  `peak_x` and `combined_utilization`; `utilization` is still axial alone. The
+  text report's old `util=` is now `util_axial=`.
+- Fixed: a tapered member's axial stress used the area at its `from` end, not
+  the smaller end, so it read low when the member narrowed.
+- `models/tube_frame.yaml` gives its tubes as shapes. Its results are unchanged.
+
 ## 2026-12-24 — structures that were built and tested
 
 - `models/published/`: eight decks from published reports, compared with the
