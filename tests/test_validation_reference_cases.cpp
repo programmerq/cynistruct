@@ -44,6 +44,7 @@
 
 #include "loadpath/mass_model.hpp"
 #include "loadpath/solver.hpp"
+#include "loadpath/units.hpp"
 #include "test_util.hpp"
 
 using namespace loadpath;
@@ -182,13 +183,13 @@ void ssll11() {
     if (!truss) {
       // Aster modelisation A: solid circle for AC/BC, tube (R,EP) for CD/BD,
       // exactly as ssll11a.comm builds them.
-      const double R1 = std::sqrt(2.0e-4 / M_PI);
+      const double R1 = std::sqrt(2.0e-4 / units::pi);
       const double EP = 0.005;
-      const double Ro = (1.0e-4 + M_PI * EP * EP) / (2.0 * M_PI * EP);
+      const double Ro = (1.0e-4 + units::pi * EP * EP) / (2.0 * units::pi * EP);
       const double Ri = Ro - EP;
-      s1.Iy = s1.Iz = M_PI * std::pow(R1, 4) / 4.0;
+      s1.Iy = s1.Iz = units::pi * std::pow(R1, 4) / 4.0;
       s1.J = 2.0 * s1.Iy;
-      s2.Iy = s2.Iz = M_PI * (std::pow(Ro, 4) - std::pow(Ri, 4)) / 4.0;
+      s2.Iy = s2.Iz = units::pi * (std::pow(Ro, 4) - std::pow(Ri, 4)) / 4.0;
       s2.J = 2.0 * s2.Iy;
     }
     m.sections = {s1, s2};

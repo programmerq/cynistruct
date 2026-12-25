@@ -9,7 +9,7 @@ would change what this solver can honestly claim.
 ## Build and test
 
 ```bash
-make test        # 27 tests, under half a second
+make test        # 43 tests, under a second
 ```
 
 C++17, standard library only. No dependencies to install. If a change needs a
@@ -94,9 +94,11 @@ The vocabulary this project holds itself to:
 - **verified** — the code computes what the mathematics says it computes,
   checked against a closed form or a published answer. This solver is verified.
 - **validated** — the model has been checked against a physical structure that
-  was built, loaded and measured. **This solver is not validated**, and nothing
-  in it is, and no reference case anywhere in it is. Do not use the word
-  loosely, and do not let a doc drift into implying it.
+  was built, loaded and measured, of the kind the claim is about. **This solver
+  is not validated.** Six cases are *compared with measurement*
+  ([`docs/published_structures.md`](docs/published_structures.md)); they are
+  bolted trusses and an aircraft box, not welded frames or vehicles. Name the
+  case and give the difference; do not use the word "validated".
 - **`[COUPON-TEST-REQUIRED]`** — a value is an engineering default of the right
   order and the right degree of freedom, and nothing more. Every shipped joint
   rate is one of these.

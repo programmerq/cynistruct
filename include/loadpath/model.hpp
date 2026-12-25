@@ -18,6 +18,8 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "loadpath/joint.hpp"
@@ -59,12 +61,15 @@ struct Section {
 //     2700 kg/m^3 = 2.700e-9 tonne/mm^3). Drives structural self-weight in the
 //     inertial / crash-analog load cases (mass_model.hpp). Unset => that member
 //     contributes no self-weight (the linear stiffness solve never reads it).
+//   alpha — linear thermal expansion coefficient [1/K]. Read only by a
+//     MemberStrain carrying a temperature change.
 struct Material {
   MaterialId id = 0;
   double E = 0.0;
   double nu = 0.0;
   std::optional<double> G;        // if unset, derived from E, nu
   std::optional<double> density;  // tonne/mm^3 (units.hpp mass contract)
+  double alpha = 0.0;             // linear thermal expansion [1/K]; MemberStrain::dT
 
   double shearModulus() const {
     return G.has_value() ? *G : units::shear_modulus(E, nu);
@@ -81,7 +86,7 @@ struct PointMass {
   double mass = 0.0;  // tonne
 };
 
-// A prismatic 2-node beam-column member.
+// A 2-node beam-column member, prismatic unless it carries a taper.
 //   refVector — optional orientation ("roll") reference vector in global
 //     coordinates; its projection perpendicular to the member axis defines
 //     local +y (spec §4.2). When unset the solver uses the documented default
@@ -102,6 +107,13 @@ struct Member {
   // T^T k T transform. This subsumes the old "end releases" TODO: a full release
   // is a spring rate of exactly 0 (spec §3).
   std::optional<MemberJoint> joint;
+  // Optional TAPER (tapered.hpp): the section at node j, with `section` then
+  // the section at node i. Unset = prismatic. iyVariation / izVariation say how
+  // Iy and Iz vary along the member: I^(1/n) linear in x, n = 1 (linear),
+  // 2 (parabolic) or 3 (cubic). A, J and the shear areas vary linearly.
+  std::optional<SectionId> sectionEnd;
+  int iyVariation = 1;
+  int izVariation = 1;
 };
 
 // Boundary condition at a node. `fixed[k]` true => DOF k is constrained.
@@ -109,40 +121,95 @@ struct Member {
 //   prescribed[k] — optional nonzero prescribed displacement for a fixed DOF
 //   (support settlement). Defaults to 0 (a plain fixed/pinned support). Only
 //   meaningful where fixed[k] is true.
+//   frame — OPTIONAL skew (inclined) support frame. Its three rows are
+//   orthonormal axes in GLOBAL coordinates, right-handed; when set, `fixed` and
+//   `prescribed` refer to translations along and rotations about THESE axes
+//   instead of the global ones. An inclined roller is a frame whose second row
+//   is the rolling surface's normal, with fixed[1] alone. Unset means the
+//   global axes, and a model with no frame anywhere solves byte-identically to
+//   one written before frames existed (support_frame.hpp).
 struct BoundaryCondition {
   NodeId node = 0;
   std::array<bool, 6> fixed = {false, false, false, false, false, false};
   std::array<double, 6> prescribed = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  std::optional<std::array<std::array<double, 3>, 3>> frame = std::nullopt;
 };
 
 // A concentrated load/moment applied at a node, in GLOBAL coordinates.
 //   [Fx, Fy, Fz] in N; [Mx, My, Mz] in N.mm.
+//   loadCase — the primary load case this load belongs to (dead, live, wind,
+//   ...). Empty by default; it only matters when the model is solved through a
+//   LoadCombination (combinations.hpp). The same field sits on MemberLoad and
+//   MemberStrain.
 struct NodalLoad {
   NodeId node = 0;
   double Fx = 0.0, Fy = 0.0, Fz = 0.0;
   double Mx = 0.0, My = 0.0, Mz = 0.0;
+  std::string loadCase = std::string();
 };
 
-// A UNIFORM load distributed along one member's span. Intensity is force per
-// unit MEMBER length [N/mm] — NOT per unit projected length, which matters for
-// an inclined member under a global-direction load. Code_Aster's FORCE_POUTRE
-// uses the same convention; SSLL14 load case 1 is the check (span_load.hpp).
+// A load distributed along one member's span. Intensity is force per unit
+// MEMBER length [N/mm] — NOT per unit projected length, which matters for an
+// inclined member under a global-direction load. Code_Aster's FORCE_POUTRE uses
+// the same convention; SSLL14 load case 1 is the check (span_load.hpp).
 //
 //   localFrame = false (default) — (wx,wy,wz) are components along GLOBAL X/Y/Z
 //                                  (gravity, a road load, an inertial field).
 //   localFrame = true            — components along the member's own local
 //                                  x/y/z axes.
 //
+// EXTENT AND SHAPE. By default the load is uniform over the whole member, and
+// the first five fields are all a caller sets. Two optional refinements cover
+// every piecewise-linear load without splitting the member:
+//   a, b  — the loaded stretch, as distances from node i along the member [mm].
+//           a defaults to 0, b (unset) to the member length. 0 <= a < b <= L.
+//   w2    — the intensity at x = b, same frame as (wx,wy,wz), which is then the
+//           intensity at x = a. Unset means uniform. The intensity varies
+//           linearly between the two: a triangular load is w = 0 at one end.
+//
 // The solver turns this into the element's consistent nodal load vector
 // f = int(N^T q dx) (span_load.hpp) and, on a member carrying joint springs,
 // into the MODIFIED vector a semi-rigid member actually delivers to its nodes
-// (joint_condensation.hpp). Only the uniform full-span case is representable: a
-// partial-span or trapezoidal load must still be posed by splitting the member
-// at the load's ends.
+// (joint_condensation.hpp). Several MemberLoads on one member superpose.
 struct MemberLoad {
   MemberId member = 0;
-  double wx = 0.0, wy = 0.0, wz = 0.0;  // N/mm
+  double wx = 0.0, wy = 0.0, wz = 0.0;  // N/mm, at x = a
   bool localFrame = false;
+  double a = 0.0;                                // mm from node i
+  std::optional<double> b = std::nullopt;                  // mm from node i; unset = L
+  std::optional<std::array<double, 3>> w2 = std::nullopt;  // N/mm at x = b; unset = uniform
+  std::string loadCase = std::string();                    // see NodalLoad
+};
+
+// An initial (stress-free) strain imposed on one member: the strain the member
+// would take up if nothing restrained it. A uniform temperature change is the
+// common source (eps = alpha * dT); a fit-up error, a shrink-fit or a deliberate
+// prestrain are the others. All three components are uniform along the member
+// and in its LOCAL frame:
+//   eps     — axial strain, elongation positive [-]
+//   dT      — temperature change [K]; adds alpha * dT to eps, with alpha from
+//             the member's Material (Material::alpha; zero if unset)
+//   kappaY  — initial curvature about local y, as d(theta_y)/dx [1/mm]
+//   kappaZ  — initial curvature about local z, as d(theta_z)/dx [1/mm]
+// A through-depth temperature gradient is a curvature: kappa = alpha * dT_depth
+// / depth, with the sign of the rotation it produces. member_strain.hpp turns
+// this into the fixed-end force vector.
+struct MemberStrain {
+  MemberId member = 0;
+  double eps = 0.0;
+  double dT = 0.0;
+  double kappaY = 0.0;
+  double kappaZ = 0.0;
+  std::string loadCase = std::string();  // see NodalLoad
+};
+
+// A linear combination of primary load cases: factored loads superposed in one
+// solve, e.g. {"uls1", {{"dead", 1.35}, {"live", 1.5}}}. Factors apply to every
+// NodalLoad, MemberLoad and MemberStrain whose loadCase they name; anything in
+// a case the combination does not name is left out. combinations.hpp.
+struct LoadCombination {
+  std::string id;
+  std::vector<std::pair<std::string, double>> factors;
 };
 
 // The whole model.
@@ -153,8 +220,10 @@ struct Model {
   std::vector<Member> members;
   std::vector<BoundaryCondition> bcs;
   std::vector<NodalLoad> loads;
-  std::vector<MemberLoad> memberLoads;  // uniform span loads — span_load.hpp
+  std::vector<MemberLoad> memberLoads;  // distributed span loads — span_load.hpp
+  std::vector<MemberStrain> memberStrains;  // thermal / initial strain — member_strain.hpp
   std::vector<PointMass> masses;  // lumped nodal masses (tonne) — mass_model.hpp
+  std::vector<LoadCombination> combinations;  // factored case sets — combinations.hpp
 };
 
 }  // namespace loadpath

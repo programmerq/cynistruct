@@ -44,20 +44,35 @@ load case (caught by the note's own internal additivity), and the seven
 deliberate mutations injected to prove the test can actually fail:
 [`docs/validation_reference_cases.md`](docs/validation_reference_cases.md).
 
+### Against structures that were built and tested
+
+`models/published/` rebuilds eight published structures. Six were load tested,
+and `tests/test_published_structures.cpp` compares each with the printed result:
+
+| Structure | Against the authors' model | Against their measurement |
+|---|---|---|
+| NASA CR-4461, four ten-bay trusses | within 0.5%, one at 1.7% | bending 2 to 12% too stiff; twist 7.5% mean error |
+| NASA TM-4371, eight-bay truss | 1 to 6% stiffer | 1 to 6% too stiff |
+| NACA TN 872 / 953, riveted monocoque box in torsion | within 1.1% | 10% too stiff |
+
+The box is the nearest thing found to a unibody test article. It is an aircraft
+part; no car body with published geometry and a measured stiffness turned up.
+Sources, assumptions and blind spots:
+[`docs/published_structures.md`](docs/published_structures.md).
+
 ## The limitation that matters most
 
 **This solver is verified, not validated.**
 
-Every reference case above is an idealised textbook frame. That is exactly what
-makes its answer exact — and exactly what makes it silent about reality. **No
-case here, and none found in a three-sweep survey of the published literature,
-is a real structure that was built, loaded and measured.** The mathematics is
-checked. The modelling of any physical object is not.
+The seven textbook cases check the mathematics. The measured ones are bolted
+struts in almost pure axial load, and an aircraft box. **No welded frame and no
+vehicle has been compared with a measurement**, so nothing here says how well a
+model of one will match the real thing.
 
 The nearest candidate found was a Formula Student torsion rig with published
 measured stiffness (Padova, Nardin 2015); it publishes the measurement and
-withholds the frame geometry, so it cannot be reproduced. If you have a
-structure with **both** a published node table and a measured stiffness, that is
+withholds the frame geometry, so it cannot be reproduced. If you have a welded
+frame with **both** published geometry and a measured stiffness, that is
 the single most valuable thing you could contribute — see
 [`docs/TODO.md`](docs/TODO.md).
 
@@ -73,7 +88,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (27 tests, under a second)
+make test                  # build + run the whole suite (43 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -102,6 +117,30 @@ Mass-driven cases (see
 load-path probes, not crash simulations** — there is no plasticity, no failure,
 no contact, no time domain anywhere in this solver. The doc states, per case,
 which are faithful quasi-static and which are elastic analogs only.
+
+### Naming where a case acts
+
+A named case needs to know which nodes are the axles, the mid-span and so on.
+Left alone, it guesses them from the model's extents, which only works on a
+frame that ends at its axles and has a flat floor. Name them in the deck
+instead:
+
+```yaml
+case_points:
+  front_left: axleF_BL      # also front_right, rear_left, rear_right
+  mid_left: seat_BL         # and mid_right (bending); jack (point)
+  roof_left: hoop_HL        # and roof_right (roofcrush)
+```
+
+A deck that names any point must name every point the case needs.
+
+A case refuses to answer, with the reason, when its points collapse onto one
+node, the structure is a mechanism or close to one (pivot ratio above Nastran's
+MAXRATIO, 1e7), the reactions do not balance the load, or nothing moved. It also
+refuses a deck that carries its own supports or loads: run those with `--solve`,
+which applies the same result checks. `--diagnose` still describes a structure a
+case would refuse, unless the factorisation itself fails
+(`include/loadpath/case_checks.hpp`).
 
 Outputs: a human `.txt` report, a machine-readable `.json`, and a self-contained
 `.html` with SVG views coloured by load path (`reports/` holds committed
@@ -150,23 +189,33 @@ members:
   - {id: railL, from: FL, to: ML, section: rail, material: 6063-t6}
     # roll_deg optional (orientation about the member axis)
     # joint optional (per-member override of the default)
+    # section_end optional -> tapered from `section` at `from` to section_end
+    #   at `to`; taper_iy / taper_iz: linear | parabolic | cubic
 supports:
   - {node: FL, fix: [true, true, true, false, false, false]}   # [ux,uy,uz,rx,ry,rz]
   - {node: RL, prescribed: {uz: -1.5}}       # support settlement (optional form)
 loads:
-  - {node: ML, Fx: 0, Fy: 0, Fz: -3000, Mx: 0, My: 0, Mz: 0}    # N, N·mm
-member_loads:                                  # uniform load along a span
+  - {node: ML, Fx: 0, Fy: 0, Fz: -3000, Mx: 0, My: 0, Mz: 0, case: dead}  # N, N·mm
+member_loads:                                  # distributed span loads
   - {member: rocker_L, wz: -0.42}              # N/mm, global direction
   - {member: rail_R, wy: -0.31, frame: local}  # along the member's own local y
+  - {member: rail_R, a: 100, b: 600, wz: -0.2, wz2: -0.5, case: live}
+                                               # partial span, trapezoidal
+member_strains:                                # initial strain / temperature
+  - {member: rail_R, dT: 40, kappa_z: 1.0e-6}  # K (x alpha_per_K), 1/mm
+combinations:                                  # solve with --combination ULS
+  - {id: ULS, factors: {dead: 1.35, live: 1.5}}
 ```
 
 `member_loads` intensity is **per unit member length**, so an inclined member
 under a global-direction load picks up `w × its own length`, not `w × its
 projection`. `frame: local` reads `wx/wy/wz` along the member's local axes;
-`global` (the default) reads them along global X/Y/Z. Only the uniform full-span
-case exists — a partial-span or trapezoidal load is posed by splitting the member
-at the load's ends (`include/loadpath/span_load.hpp`), and closing that gap is on
-[the TODO list](docs/TODO.md).
+`global` (the default) reads them along global X/Y/Z. `a`/`b` (mm from the
+`from` node) bound a partial span; any of `wx2/wy2/wz2` makes the load
+trapezoidal, from `wx/wy/wz` at `a` to `wx2/wy2/wz2` at `b`
+(`include/loadpath/span_load.hpp`). Every load, span load and strain takes an
+optional `case:`; a combination multiplies each case it names by its factor and
+leaves the rest out (`include/loadpath/combinations.hpp`).
 
 Ids may be strings or ints; cross-references resolve by label. `Iy`↔`Iz`
 association: deflection in local y bends the section about z → uses **Iz**;
@@ -189,7 +238,9 @@ members:
 
 Rates by DOF (local frame): `ka` axial, `ksy`/`ksz` shear [N/mm]; `krx` torsion,
 `kry`/`krz` bending [N·mm/rad]. An omitted DOF is **rigid**; a rate of `0` is a
-full **release** (hinge). All six are sprung, a finite spring may sit on a
+full **release** (hinge). An end may instead carry a coupled 6×6 spring
+`block: [[...] x6]` (symmetric, positive semi-definite, local frame), the form a
+condensed detailed joint model produces (`docs/joint_springs.md` §1.4). All six are sprung, a finite spring may sit on a
 shear-flexible (Timoshenko) member, and a span load on a sprung member gets the
 modified fixed-end forces that combination implies.
 
@@ -214,13 +265,14 @@ built-in rates in `joint.hpp` are the fallback, and a test asserts the two agree
   value, sign and Nastran-MAXRATIO diagonal ratio, mapped to the real DOF. A
   *soft* mechanism surfaces as a huge ratio even when nothing is exactly zero.
 - **B2 — rigid-body vs mechanism.** A dependency-free cyclic Jacobi eigensolver
-  extracts the null space of the unconstrained `K`; projecting onto the six
-  analytic rigid-body generators splits it into rigid-body modes and
-  **mechanisms** (a missing member, an unintended hinge). Runs for support-free
-  decks only; a grounded deck keeps its B1 verdict and its mode counts stay at a
-  `-1` sentinel meaning *deliberately skipped* (`"modes_computed": false` in the
-  JSON). Grounded-mechanism detection is a known gap — see
-  [`docs/TODO.md`](docs/TODO.md).
+  extracts the null space of the free block the solve factors, on supports or
+  not; projecting onto the analytic rigid-body generators of each connected body
+  splits it into rigid motions the supports leave free and **mechanisms** (a
+  missing member, an unintended hinge). A frame standing on its supports with a
+  hinge reads `mechanism`; one on too few supports reads `under_constrained`. A
+  second body counts as six more rigid-body modes and is named in a
+  `disconnected_bodies` finding. Mode counts stay at a `-1` sentinel only when
+  B2 is not entered (`"modes_computed": false` in the JSON).
 - **B3 — zero-stiffness DOF scan.** A DOF no member stiffens is reported by node
   and direction.
 - **B4 — load on a floppy DOF.** A load applied to a zero-stiffness or
@@ -262,10 +314,15 @@ the most useful thing you can send.
 | Path | What |
 |---|---|
 | `include/loadpath/units.hpp` | units contract |
-| `include/loadpath/linalg.hpp` | dense Matrix/Vector + LDLᵀ solve |
+| `include/loadpath/linalg.hpp` | dense Matrix/Vector + LDLᵀ (diagnostics) |
+| `include/loadpath/skyline.hpp` | skyline LDLᵀ + reverse Cuthill-McKee order (the solve) |
 | `include/loadpath/model.hpp` | Node/Section/Material/Member/BC/Load/Model structs |
 | `include/loadpath/beam_element.hpp` | 12×12 element, transform, end-force recovery |
 | `include/loadpath/span_load.hpp` | distributed span loads → consistent nodal loads |
+| `include/loadpath/member_strain.hpp` | initial strain, temperature, curvature loads |
+| `include/loadpath/tapered.hpp` | tapered-member stiffness and load vectors |
+| `include/loadpath/combinations.hpp` | load cases and factored combinations |
+| `include/loadpath/support_frame.hpp` | skew and inclined supports |
 | `include/loadpath/joint.hpp` | 6-DOF end-joint spring data + weld-bond rate formulas |
 | `include/loadpath/joint_condensation.hpp` | end-spring static condensation (rigid-limit exact) |
 | `include/loadpath/joint_library.hpp` | joint-class library loader (`data/joints.yaml`) |
@@ -285,11 +342,16 @@ the most useful thing you can send.
 | `src/main.cpp` | thin CLI |
 | `data/alloys.yaml` | cited alloy properties |
 | `data/joints.yaml` | joint-class library, provenance-tagged per DOF |
+| `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
+| `models/tube_frame.yaml` | a welded steel tube chassis, original design |
+| `models/published/` | eight published structures, six of them load tested |
+| `docs/published_structures.md` | those decks: sources, results, assumptions, blind spots |
+| `tools/gen_published_decks.py` | writes them |
 | `docs/agent_brief.md` | cold-start brief: what this is, what is checked, what is open |
 | `docs/formulation.md` | the locked beam formulation, term by term |
 | `docs/joint_springs.md` | joint-spring contract, rate formulas, what they are worth |
-| `docs/validation.md` | closed-form ledger + PyNite oracle cross-check |
+| `docs/validation.md` | closed-form ledger + PyNite and Frame3DD cross-checks |
 | `docs/validation_reference_cases.md` | the seven published references, and who can check them |
 | `docs/scenario_load_cases.md` | mass-driven cases and their honest fidelity |
 | `docs/joint_modeling_literature.md` | joint-modelling literature survey |

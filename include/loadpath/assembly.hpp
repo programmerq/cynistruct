@@ -15,16 +15,22 @@
 // on a member with joint springs is condensed by the same operation that
 // condenses its stiffness (joint_condensation.hpp). Splitting them would let
 // the load vector and the matrix disagree about what the element is.
+// @design 2026-10-13 — initial strains (member_strain.hpp) join the same
+// per-element vector, for the same reason.
 
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "loadpath/beam_element.hpp"
 #include "loadpath/joint_condensation.hpp"
 #include "loadpath/linalg.hpp"
+#include "loadpath/member_strain.hpp"
 #include "loadpath/model.hpp"
 #include "loadpath/span_load.hpp"
+#include "loadpath/tapered.hpp"
 
 namespace loadpath {
 
@@ -110,7 +116,16 @@ inline std::vector<ElementCache> buildElements(const Model& m) {
     const double L = vnorm(vsub(pj, pi));
 
     ElementProps props = makeProps(sec, mat, L);
-    Matrix kLocal = localStiffness(props);
+    std::optional<TaperedProps> taper;
+    if (mem.sectionEnd.has_value()) {
+      if (mem.iyVariation < 1 || mem.iyVariation > 3 || mem.izVariation < 1 ||
+          mem.izVariation > 3)
+        throw std::runtime_error("member " + std::to_string(mem.id) +
+                                 ": taper variation must be 1, 2 or 3");
+      taper = TaperedProps{props, makeProps(findSection(m, *mem.sectionEnd), mat, L),
+                           mem.iyVariation, mem.izVariation};
+    }
+    Matrix kLocal = taper ? taperedLocalStiffness(*taper) : localStiffness(props);
 
     const double* refPtr =
         mem.refVector.has_value() ? mem.refVector->data() : nullptr;
@@ -118,13 +133,17 @@ inline std::vector<ElementCache> buildElements(const Model& m) {
     Mat3 R = directionCosines(pi, pj, refPtr, rollPtr);
     Matrix T = transform12(R);
 
-    // Uniform span loads -> the element's consistent nodal load vector, in the
-    // member's LOCAL frame. A global-frame intensity is rotated by R first.
+    // Span loads and initial strains -> the element's equivalent nodal load
+    // vector, in the member's LOCAL frame. A global-frame intensity is rotated
+    // by R first.
     Vector fEqLocal(12, 0.0);
-    if (hasSpanLoad(m.memberLoads, mem.id)) {
-      double qx = 0.0, qy = 0.0, qz = 0.0;
-      resolveSpanLoad(m.memberLoads, mem.id, R, qx, qy, qz);
-      fEqLocal = uniformSpanLoadLocal(L, qx, qy, qz);
+    if (hasSpanLoad(m.memberLoads, mem.id))
+      fEqLocal = taper ? taperedMemberSpanLoadLocal(m.memberLoads, mem.id, R, *taper)
+                       : memberSpanLoadLocal(m.memberLoads, mem.id, R, props);
+    if (hasMemberStrain(m.memberStrains, mem.id)) {
+      const Vector fs = taper ? taperedMemberStrainLocal(m.memberStrains, mem.id, *taper, mat)
+                              : memberStrainLocal(m.memberStrains, mem.id, props, mat);
+      for (std::size_t d = 0; d < 12; ++d) fEqLocal[d] += fs[d];
     }
 
     // Optional 6-DOF member-end joint springs (joint spec §1). Applied to the
@@ -173,8 +192,8 @@ inline Matrix assembleStiffness(const Model& m, const DofMap& dm,
   return K;
 }
 
-// Assemble the global applied load vector: NodalLoads plus the consistent nodal
-// loads of every uniform span load (MemberLoad). Pass the cache from
+// Assemble the global applied load vector: NodalLoads plus the equivalent nodal
+// loads of every span load (MemberLoad) and initial strain (MemberStrain). Pass the cache from
 // assembleStiffness to avoid rebuilding the elements; without it, the elements
 // are rebuilt here when the model carries span loads.
 inline Vector assembleLoads(const Model& m, const DofMap& dm,
@@ -188,7 +207,7 @@ inline Vector assembleLoads(const Model& m, const DofMap& dm,
     f[dm.dof(ld.node, 4)] += ld.My;
     f[dm.dof(ld.node, 5)] += ld.Mz;
   }
-  if (m.memberLoads.empty()) return f;
+  if (m.memberLoads.empty() && m.memberStrains.empty()) return f;
 
   std::vector<ElementCache> built;
   if (cache == nullptr) {

@@ -2,15 +2,23 @@
 // reimplementation) on constructed models with EXACT expected completeness
 // outcomes. Covers the non-eigen tiers B1 (factorization singularity), B3
 // (zero-stiffness DOF), B4 (load on a floppy DOF), and B5 (post-solve epsilon),
-// AND the B2 rigid-body/mechanism eigen-classification (cases E-H below), which
-// has landed for support-free decks: modes/counts are computed when B2 runs and
-// carry the -1 sentinel only when B2 is deliberately skipped (grounded/indefinite
-// decks, e.g. cases A-D). Case I asserts the near-singular non-fatal contract.
+// AND the B2 rigid-body/mechanism eigen-classification: support-free decks
+// (E-H), the near-singular non-fatal contract (I), grounded decks (J hinge on a
+// fixed base, K and M a beam on a pin, M's pin in a skew frame) and separate
+// bodies (C, L). The -1 count sentinel means B2 was not entered (A, D).
+//
+// DEMONSTRATED FAILING (2026-10-18): with B2 restricted to support-free decks
+// (the code before that date), 7 failures across C, J, K and M; with a single
+// generator set about the whole structure's centroid instead of one per body,
+// 5 across B, C and L; with the free-block null vectors left in support-frame
+// coordinates, M's 2; with the grounded verdict ignoring mechanisms, J's 1.
 //
 // @design 2026-07-21 — each case routes its assertion through the production
 // symbol diagnose() on a real Model, whose assembleStiffness() is the same seam
 // the solver factors. Thresholds are the spec's (Nastran/Femap) defaults.
 
+#include <array>
+#include <cmath>
 #include <string>
 
 #include "loadpath/diagnostics.hpp"
@@ -64,12 +72,12 @@ int main() {
     check_true(r.validation.empty(), "A: no validation findings (load on a stiff DOF)");
     check_true(!std::isnan(r.epsilon) && r.epsilon < lp::diag::kEpsilonWarn,
                "A: B5 epsilon below warn threshold for a good solve");
-    // B2 (spectral tier) is entered ONLY for a support-free deck; this GROUNDED
-    // healthy model stays at the B1 level, so the mode counts keep the -1
-    // "not-computed" sentinel and no modes are listed.
-    check_true(r.zero_energy_modes.empty(), "A: B2 not entered for a grounded deck");
+    // B2 is entered only when B1 finds a zero pivot; a well-posed deck has no
+    // null space, so the mode counts keep the -1 "not entered" sentinel.
+    check_true(r.zero_energy_modes.empty(), "A: B2 not entered for a well-posed deck");
     check_true(r.n_rigid_body_modes == -1 && r.n_mechanisms == -1,
-               "A: B2 counts are the -1 not-computed sentinel (grounded deck)");
+               "A: B2 counts are the -1 not-entered sentinel");
+    check_true(r.n_bodies == 1, "A: one body");
     // GROUNDCHECK runs on every call: rigid-body motion stores ~0 strain energy.
     check_true(r.grounding_energy < 1e-9, "A: GROUNDCHECK passes (dTKd/scale ~ 0)");
   }
@@ -134,7 +142,20 @@ int main() {
     for (const auto& d : r.zero_stiffness_dofs)
       if (d.node == "9" && d.dof == DofKind::Rz) sawRz = true;
     check_true(sawRz, "C: node 9 Rz is reported as a zero-stiffness DOF");
-    check_true(r.validation.empty(), "C: no B4 finding without a load on the dead node");
+    bool b4 = false;
+    for (const auto& v : r.validation) if (v.kind == "load_on_floppy_dof") b4 = true;
+    check_true(!b4, "C: no B4 finding without a load on the dead node");
+    // The orphan is a second body: six rigid-body modes the supports leave
+    // free, not mechanisms, and named as such.
+    check_true(r.n_bodies == 2 && r.n_rigid_body_modes == 6 && r.n_mechanisms == 0,
+               "C: orphan node = a second body with 6 free rigid-body modes");
+    check_true(r.verdict == Verdict::UnderConstrained, "C: verdict under_constrained");
+    bool named = false;
+    for (const auto& v : r.validation)
+      if (v.kind == "disconnected_bodies" && v.severity == "info" &&
+          v.detail.find("1 node from 9") != std::string::npos)
+        named = true;
+    check_true(named, "C: disconnected_bodies names the orphan's body");
   }
 
   // ---- Case D: a negative-stiffness member -> Indefinite (negative pivot) ---
@@ -303,6 +324,100 @@ int main() {
     check_true(r.n_rigid_body_modes + r.n_mechanisms == 7,
                "I: proceeds on the eigen null count (7), the authoritative modal count");
     check_true(r.verdict == Verdict::Mechanism, "I: verdict Mechanism (soft internal defect)");
+  }
+
+  // ==========================================================================
+  // B2 on GROUNDED decks and multi-body decks (@design 2026-10-18).
+  // ==========================================================================
+
+  // ---- Case J: Case G's hinge chain standing on a fully fixed base at A -----
+  // The flagship grounded mechanism: supports remove every rigid motion, and
+  // the hinge at B still lets BC swing. 1 mechanism, 0 rigid-body modes.
+  {
+    Model m;
+    m.nodes = {{0, 0, 0, 0}, {1, 1000, 0, 0}, {2, 2000, 0, 0}};
+    m.sections = {beamSection()};
+    m.materials = {alloy()};
+    Member ab; ab.id = 0; ab.fromNode = 0; ab.toNode = 1; ab.section = 0; ab.material = 0;
+    Member bc; bc.id = 1; bc.fromNode = 1; bc.toNode = 2; bc.section = 0; bc.material = 0;
+    MemberJoint j; j.end1.krz = 0.0;
+    bc.joint = j;
+    m.members = {ab, bc};
+    BoundaryCondition base; base.node = 0; base.fixed = {true, true, true, true, true, true};
+    m.bcs = {base};
+
+    lp::diag::DiagnosticsReport r = lp::diag::diagnose(m, nullptr, nullptr);
+    check_true(r.n_zero_pivots == 1, "J: grounded hinge chain has 1 zero pivot");
+    check_true(r.n_rigid_body_modes == 0, "J: no rigid motion survives the fixed base");
+    check_true(r.n_mechanisms == 1, "J: exactly 1 mechanism (the hinge)");
+    check_true(r.verdict == Verdict::Mechanism, "J: verdict mechanism on supports");
+    const lp::diag::Mode* mech = nullptr;
+    for (const auto& md : r.zero_energy_modes) if (!md.is_rigid_body) mech = &md;
+    check_true(mech != nullptr && mech->participation.front().first != "0",
+               "J: the mechanism does not localize to the fixed base");
+  }
+
+  // ---- Case K: one beam on a pin (translations fixed, rotations free) -------
+  // A support problem, not a mechanism: three rigid rotations about the pin.
+  {
+    Model m;
+    m.nodes = {{0, 0, 0, 0}, {1, 1000, 0, 0}};
+    m.sections = {beamSection()};
+    m.materials = {alloy()};
+    Member mem; mem.id = 0; mem.fromNode = 0; mem.toNode = 1; mem.section = 0; mem.material = 0;
+    m.members = {mem};
+    BoundaryCondition pin; pin.node = 0; pin.fixed = {true, true, true, false, false, false};
+    m.bcs = {pin};
+
+    lp::diag::DiagnosticsReport r = lp::diag::diagnose(m, nullptr, nullptr);
+    check_true(r.n_zero_pivots == 3, "K: pinned beam has 3 zero pivots");
+    check_true(r.n_rigid_body_modes == 3 && r.n_mechanisms == 0,
+               "K: 3 rigid rotations about the pin, no mechanism");
+    check_true(r.verdict == Verdict::UnderConstrained, "K: verdict under_constrained");
+  }
+
+  // ---- Case L: two disconnected free beams -> 12 rigid-body modes ------------
+  // Before per-body generators this read as 6 rigid + 6 "mechanisms" and the
+  // verdict was mechanism unless the caller declared expected_rbm = 12.
+  {
+    Model m;
+    m.nodes = {{0, 0, 0, 0}, {1, 1000, 0, 0}, {2, 0, 800, 300}, {3, 400, 1500, 300}};
+    m.sections = {beamSection()};
+    m.materials = {alloy()};
+    Member a; a.id = 0; a.fromNode = 0; a.toNode = 1; a.section = 0; a.material = 0;
+    Member b; b.id = 1; b.fromNode = 2; b.toNode = 3; b.section = 0; b.material = 0;
+    m.members = {a, b};
+
+    lp::diag::DiagnosticsReport r = lp::diag::diagnose(m, nullptr, nullptr);
+    check_true(r.n_bodies == 2, "L: two bodies");
+    check_true(r.n_rigid_body_modes == 12 && r.n_mechanisms == 0,
+               "L: 12 rigid-body modes, 0 mechanisms");
+    check_true(r.verdict == Verdict::FloatingOk, "L: verdict floating_ok at expected_rbm 6");
+  }
+
+  // ---- Case M: Case K's pin in a skew support frame -------------------------
+  // The free rotations are along the frame's axes, so the extended null
+  // vectors must be mapped back to global axes before they are compared with
+  // the global rigid-body generators.
+  {
+    Model m;
+    m.nodes = {{0, 0, 0, 0}, {1, 1000, 300, -200}};
+    m.sections = {beamSection()};
+    m.materials = {alloy()};
+    Member mem; mem.id = 0; mem.fromNode = 0; mem.toNode = 1; mem.section = 0; mem.material = 0;
+    m.members = {mem};
+    BoundaryCondition pin; pin.node = 0; pin.fixed = {true, true, true, false, false, false};
+    const double c = std::cos(0.6), s = std::sin(0.6), c2 = std::cos(0.4), s2 = std::sin(0.4);
+    // rows: Rz(0.6) then tilted about the new x by 0.4 — orthonormal, right-handed.
+    pin.frame = std::array<std::array<double, 3>, 3>{{{c, s, 0.0},
+                                                      {-s * c2, c * c2, s2},
+                                                      {s * s2, -c * s2, c2}}};
+    m.bcs = {pin};
+
+    lp::diag::DiagnosticsReport r = lp::diag::diagnose(m, nullptr, nullptr);
+    check_true(r.n_rigid_body_modes == 3 && r.n_mechanisms == 0,
+               "M: skew pin leaves 3 rigid rotations, no mechanism");
+    check_true(r.verdict == Verdict::UnderConstrained, "M: verdict under_constrained");
   }
 
   return finish("test_diagnostics");

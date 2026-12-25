@@ -13,7 +13,10 @@
 //   K_eff = k - k[:,P] (k[P,P] + R)^-1 k[P,:]      stiffness the nodes see
 //   f_eff = f - k[:,P] (k[P,P] + R)^-1 f[P]        span load the nodes see
 //
-// with P the sprung local DOFs and R = diag(spring rates). This is exact
+// with P the sprung local DOFs and R the spring stiffness over them: diagonal
+// for the six scalar rates, a dense 6x6 per end for a coupled block
+// (EndSprings::block; @design 2026-10-18). Nothing below depends on R being
+// diagonal; the energy argument holds for any symmetric R. This is exact
 // algebra, not an approximation: the same element with a different set of
 // unknowns. `f_eff` answers "what does a distributed load on a semi-rigid
 // member deliver to its nodes" — the modified fixed-end forces. The unmodified
@@ -66,14 +69,17 @@
 // @design 2026-07-29 — generalised to the spring-extension condensation: shear
 // springs, Timoshenko + semi-rigid together, and modified span-load vectors.
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "loadpath/beam_element.hpp"  // ElementProps, Matrix (via linalg)
+#include "loadpath/eigensolver.hpp"   // block definiteness check
 #include "loadpath/linalg.hpp"        // LDLT
 #include "loadpath/model.hpp"         // Member, MemberJoint, EndSprings
 
@@ -81,26 +87,69 @@ namespace loadpath {
 
 namespace detail_joint_cond {
 
-// Map the six per-end rates onto local DOF indices: end1 -> 0..5, end2 -> 6..11,
-// in the beam spec §1.3 order [ux uy uz tx ty tz].
+// Map each end's springs onto local DOF indices: end1 -> 0..5, end2 -> 6..11,
+// in the beam spec §1.3 order [ux uy uz tx ty tz], as a 12x12 spring matrix.
 //   absent (nullopt)  -> rigid: no unknown, the node DOF IS the beam DOF
-//   value > 0         -> finite spring of that rate
+//   value > 0         -> finite spring of that rate (a diagonal entry)
 //   value <= 0        -> full release: an unknown with zero spring rate
+//   block             -> all six DOFs sprung, the block as written
 inline void collectSprings(const MemberJoint& j, std::array<bool, 12>& sprung,
-                           std::array<double, 12>& rate) {
+                           Matrix& rate) {
   sprung.fill(false);
-  rate.fill(0.0);
-  auto put = [&](std::size_t base, const EndSprings& s) {
+  rate = Matrix(12, 12, 0.0);
+  auto put = [&](std::size_t base, const EndSprings& s, const char* which) {
     const std::optional<double>* six[6] = {&s.ka,  &s.ksy, &s.ksz,
                                            &s.krx, &s.kry, &s.krz};
+    if (s.block.has_value()) {
+      for (std::size_t d = 0; d < 6; ++d)
+        if (six[d]->has_value())
+          throw std::runtime_error(std::string("joint ") + which +
+                                   ": a coupled block cannot sit beside scalar rates");
+      const auto& B = *s.block;
+      double scale = 0.0;
+      for (const auto& row : B)
+        for (double v : row) {
+          if (!std::isfinite(v))
+            throw std::runtime_error(std::string("joint ") + which + ": block entry not finite");
+          scale = std::max(scale, std::fabs(v));
+        }
+      Matrix Bm(6, 6, 0.0);
+      for (std::size_t r = 0; r < 6; ++r)
+        for (std::size_t c = 0; c < 6; ++c) {
+          if (std::fabs(B[r][c] - B[c][r]) > 1e-12 * scale)
+            throw std::runtime_error(std::string("joint ") + which + ": block is not symmetric");
+          Bm(r, c) = B[r][c];
+        }
+      for (std::size_t r = 0; r < 6; ++r)
+        if (B[r][r] < 0.0)
+          throw std::runtime_error(std::string("joint ") + which +
+                                   ": block is not positive semi-definite");
+      // Units differ by DOF (N/mm against N.mm/rad), so definiteness is judged
+      // on the block scaled to a unit diagonal, D^-1/2 B D^-1/2.
+      Matrix Bs(6, 6, 0.0);
+      for (std::size_t r = 0; r < 6; ++r)
+        for (std::size_t c = 0; c < 6; ++c) {
+          const double d = std::sqrt(std::max(B[r][r], 0.0) * std::max(B[c][c], 0.0));
+          Bs(r, c) = d > 0.0 ? B[r][c] / d : (r == c ? 0.0 : B[r][c]);
+        }
+      for (double ev : jacobiEigenSymmetric(Bs).values)
+        if (ev < -1e-12)
+          throw std::runtime_error(std::string("joint ") + which +
+                                   ": block is not positive semi-definite");
+      for (std::size_t r = 0; r < 6; ++r) {
+        sprung[base + r] = true;
+        for (std::size_t c = 0; c < 6; ++c) rate(base + r, base + c) = Bm(r, c);
+      }
+      return;
+    }
     for (std::size_t d = 0; d < 6; ++d) {
       if (!six[d]->has_value()) continue;
       sprung[base + d] = true;
-      rate[base + d] = (**six[d] > 0.0) ? **six[d] : 0.0;
+      rate(base + d, base + d) = (**six[d] > 0.0) ? **six[d] : 0.0;
     }
   };
-  put(0, j.end1);
-  put(6, j.end2);
+  put(0, j.end1, "end1");
+  put(6, j.end2, "end2");
 }
 
 }  // namespace detail_joint_cond
@@ -129,7 +178,7 @@ inline CondensedElement condenseEndSprings(const Matrix& kbb,
   if (j.allRigid()) return CondensedElement{kbb, fEqBeam};
 
   std::array<bool, 12> sprung{};
-  std::array<double, 12> rate{};
+  Matrix rate;
   collectSprings(j, sprung, rate);
 
   std::vector<std::size_t> P;  // sprung local DOF indices
@@ -138,14 +187,13 @@ inline CondensedElement condenseEndSprings(const Matrix& kbb,
     if (sprung[d]) P.push_back(d);
   const std::size_t m = P.size();
 
-  // k[P,P] + diag(rate). A release contributes rate 0, leaving the beam's own
+  // k[P,P] + R[P,P]: diagonal for scalar rates, a dense end block for a
+  // coupled joint. A release contributes rate 0, leaving the beam's own
   // sub-block, which is singular only if the releases alone make the member a
   // mechanism — reported by the LDL^T pivot guard.
   Matrix Kpp(m, m, 0.0);
-  for (std::size_t a = 0; a < m; ++a) {
-    for (std::size_t b = 0; b < m; ++b) Kpp(a, b) = kbb(P[a], P[b]);
-    Kpp(a, a) += rate[P[a]];
-  }
+  for (std::size_t a = 0; a < m; ++a)
+    for (std::size_t b = 0; b < m; ++b) Kpp(a, b) = kbb(P[a], P[b]) + rate(P[a], P[b]);
   LDLT fac(Kpp);
 
   // X = K_PP^-1 k[P,:]  (m x 12);  y = K_PP^-1 f[P].

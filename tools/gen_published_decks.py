@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""Write models/published/*.yaml: published structures as cynistruct decks.
+
+Each builder transcribes numbers from the source named in its header and marks
+what the source does not give. No text, drawing or input deck is copied from any
+of them. The committed decks are the product; tests/test_published_structures.cpp
+compares them with the published results.
+
+This does NOT decide whether a deck agrees with its source, and nothing in it is
+fitted to a published answer.
+
+    python3 tools/gen_published_decks.py           # write the decks
+    python3 tools/gen_published_decks.py --check   # exit 1 if any would change
+
+Standard library only.
+"""
+import math
+import os
+import sys
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "published")
+IN = 25.4                      # mm per inch
+LBF = 4.4482216152605          # N per lbf
+PSI = LBF / IN**2              # MPa per psi
+FIXED = "[true, true, true, true, true, true]"
+
+
+def g(v):
+    return "%.10g" % v
+
+
+class Deck:
+    def __init__(self, header, archetype):
+        self.header, self.archetype = header, archetype
+        self.mats, self.secs, self.nodes, self.members = [], [], [], []
+        self.supports, self.loads, self.combos = [], [], []
+
+    def material(self, name, E, nu, G=None):
+        self.mats.append("{id: %s, E_MPa: %s, poisson: %s%s}"
+                         % (name, g(E), g(nu), "" if G is None else ", G_MPa: " + g(G)))
+
+    def section(self, name, A, Iy, Iz, J, As=None):
+        shear = "" if As is None else ", Asy_mm2: %s, Asz_mm2: %s" % (g(As), g(As))
+        self.secs.append("{id: %s, A_mm2: %s, Iy_mm4: %s, Iz_mm4: %s, J_mm4: %s%s}"
+                         % (name, g(A), g(Iy), g(Iz), g(J), shear))
+
+    def node(self, name, x, y, z):
+        self.nodes.append("{id: %s, x: %s, y: %s, z: %s}" % (name, g(x), g(y), g(z)))
+
+    def member(self, name, a, b, sec, mat, extra=""):
+        self.members.append("{id: %s, from: %s, to: %s, section: %s, material: %s%s}"
+                            % (name, a, b, sec, mat, extra))
+
+    def support(self, node, fix=FIXED):
+        self.supports.append("{node: %s, fix: %s}" % (node, fix))
+
+    def load(self, node, comp, value, case):
+        self.loads.append("{node: %s, %s: %s, case: %s}" % (node, comp, g(value), case))
+
+    def text(self):
+        out = ["# " + l if l else "#" for l in self.header.strip().split("\n")]
+        out += ["#", "# Written by tools/gen_published_decks.py; edit that, not this.", "",
+                "archetype: " + self.archetype,
+                "units: {force: N, length: mm, stress: MPa}"]
+        cases = []
+        for l in self.loads:
+            c = l.rsplit("case: ", 1)[1].rstrip("}")
+            if c not in cases:
+                cases.append(c)
+        self.combos = ["{id: %s, factors: {%s: 1}}" % (c, c) for c in cases]
+        for key, rows in (("materials", self.mats), ("sections", self.secs), ("nodes", self.nodes),
+                          ("members", self.members), ("supports", self.supports),
+                          ("loads", self.loads), ("combinations", self.combos)):
+            out += ["", key + ":"] + ["  - " + r for r in rows]
+        return "\n".join(out) + "\n"
+
+
+def tube_from_od_area(od, area):
+    """I and J of a round tube from its outside diameter and area."""
+    d2 = od * od - 4.0 * area / math.pi
+    I = math.pi / 64.0 * (od**4 - d2 * d2)
+    return I, 2.0 * I
+
+
+# ---------------------------------------------------------------------------
+def cr4461(sec):
+    """NASA CR-4461: 10-bay cantilevered truss section `sec` (1..4)."""
+    k_long = {1: 332549.0, 2: 99125.0, 3: 174649.0, 4: 264236.0}[sec]     # Table 3-7
+    tube_long = {1: (0.875, 0.491), 2: (0.587, 0.074), 3: (0.661, 0.147), 4: (0.787, 0.290)}[sec]
+    k_batt, tube_batt = 97359.0, (0.576, 0.064)
+    k_diag, tube_diag = 58791.0, (0.579, 0.067)
+    d = Deck("""NASA CSI Evolutionary Model erectable truss, Section %d: ten 10-inch bays, 44 nodes,
+bolted aluminium struts, cantilevered. Built and load tested.
+
+Source: Gronet, Davis, Kintis, Brillhart, Atkins, "Design, Analysis, and Testing
+of the Phase 1 CSI Evolutionary Model Erectable Truss", NASA CR-4461, August
+1992, https://ntrs.nasa.gov/citations/19920022856.
+
+From the source: 10.0 in longerons and battens, 14.142 in diagonals (p. 2-1);
+MEASURED strut stiffness, node to node (Table 3-7, p. 3-25), entered as
+EA = k L; tube diameters and areas (Fig. 2-2, p. 2-6); lacing (App. B maps,
+pp. B-2 to B-5); bending load 3.35 in beyond the tip node plane (p. 5-3).
+
+Not in the source, supplied here: strut bending stiffness, from the tube with
+E = 10.5e6 psi, and torsional stiffness GJ = 0.75 EI; a rigid tip plate; a rigid
+base. The report's own model is one uniform bar per strut (p. 4-7), as here.
+
+X runs from the fixed base to the tip, Z is the vertical (bending) direction.
+Unit loads: 1 lbf up in `bending`, 1 in-lbf in `torsion`.""" % sec, "truss_boom")
+    E = 10.5e6
+    d.material("strut", E * PSI, 0.33, 0.375 * E * PSI)   # G J = 0.75 E I with J = 2 I
+    d.material("rigid", 1000.0 * E * PSI, 0.33)
+    for name, k, (od, area), L in (("longeron", k_long, tube_long, 10.0),
+                                   ("batten", k_batt, tube_batt, 10.0),
+                                   ("diagonal", k_diag, tube_diag, 10.0 * math.sqrt(2.0))):
+        I, J = tube_from_od_area(od, area)
+        d.section(name, k * L / E * IN**2, I * IN**4, I * IN**4, J * IN**4)
+    d.section("plate", IN**2, IN**4, IN**4, IN**4)
+    a = 10.0 * IN
+    c = {"TL": (0.0, a), "TR": (a, a), "BL": (0.0, 0.0), "BR": (a, 0.0)}
+    for s in range(1, 12):
+        for q, (y, z) in c.items():
+            d.node("%s%d" % (q, s), (s - 1) * a, y, z)
+    face = {"bot": ("BL", "BR"), "top": ("TL", "TR"), "left": ("TL", "BL"), "right": ("TR", "BR")}
+    # Corner each face's diagonal meets at odd stations; the other at even ones.
+    odd = {1: ("BL", "TR", "TL", "BR"), 2: ("BR", "TL", "TL", "BR"),
+           3: ("BL", "TR", "TL", "BR"), 4: ("BR", "TL", "BL", "TR")}[sec]
+    odd = dict(zip(("bot", "top", "left", "right"), odd))
+    p1, p2 = ("TR", "BL"), ("TL", "BR")
+    cross = (p1, p2) if sec in (1, 2) else (p2, p1)       # (odd, even) stations
+    for s in range(1, 12):
+        if s > 1:
+            for p, q in (("TL", "TR"), ("TR", "BR"), ("BR", "BL"), ("BL", "TL")):
+                d.member("bat_%s%s%d" % (p, q, s), "%s%d" % (p, s), "%s%d" % (q, s), "batten", "strut")
+            p, q = cross[0 if s % 2 else 1]
+            d.member("cross%d" % s, "%s%d" % (p, s), "%s%d" % (q, s), "diagonal", "strut")
+        if s < 11:
+            for q in c:
+                d.member("lon_%s%d" % (q, s), "%s%d" % (q, s), "%s%d" % (q, s + 1), "longeron", "strut")
+            for f, (p, q) in face.items():
+                o = odd[f]
+                e = q if o == p else p
+                i, j = (o, e) if s % 2 else (e, o)
+                d.member("dia_%s%d" % (f, s), "%s%d" % (i, s), "%s%d" % (j, s + 1), "diagonal", "strut")
+    d.node("hub", 10 * a, a / 2, a / 2)
+    d.node("clevis", 10 * a + 3.35 * IN, a / 2, a / 2)
+    for q in c:
+        d.member("plate_" + q, "hub", q + "11", "plate", "rigid")
+        d.support(q + "1")
+    d.member("clevis_arm", "hub", "clevis", "plate", "rigid")
+    d.load("clevis", "Fz", LBF, "bending")
+    d.load("hub", "Mx", LBF * IN, "torsion")
+    return d
+
+
+# ---------------------------------------------------------------------------
+def tm4371():
+    """NASA TM-4371: the 8-bay Reference Truss."""
+    d = Deck("""NASA space-crane "Reference Truss": eight 1-metre bays of 1-inch aluminium tube
+in bolted erectable joints, cantilevered from a backstop. Built and load tested.
+
+Source: Sutter, Wu, Riutort, Laufer, Phelps, "Structural Characterization of a
+First-Generation Articulated-Truss Joint for Space Crane Application", NASA
+TM-4371, May 1992, https://ntrs.nasa.gov/citations/19920015962.
+
+From the source (p. 8): 39.37 in node spacing; 1 in x 0.058 in tube; joint
+hardware 5.56 in long at each strut end, EA 1.9e6 lbf, EI 1.55e5 and 1.26e5
+lbf-in^2. Layout, load and sensor stations read from Figs. 10, 13 and 15. Each
+strut is a joint, a tube and a joint, as in the report.
+
+Not in the source, supplied here: the tube's E (10.0e6 psi, nu 0.33; the test
+also runs 10.6e6), the joints' torsional stiffness (1e5 lbf-in^2), the direction
+of each joint's stronger axis, and an equal split of the load between its nodes.
+
+Z runs along the boom. `side` is 269.32 lbf in -Y at station 6.""", "truss_boom")
+    E = 10.0e6
+    d.material("tube", E * PSI, 0.33)
+    d.material("joint", E * PSI, 0.33)
+    A = math.pi / 4 * (1 - 0.884**2)
+    I = math.pi / 64 * (1 - 0.884**4)
+    d.section("tube", A * IN**2, I * IN**4, I * IN**4, 2 * I * IN**4)
+    G = E / 2.66
+    d.section("joint", 1.9e6 / E * IN**2, 1.26e5 / E * IN**4, 1.55e5 / E * IN**4, 1.0e5 / G * IN**4)
+    a = 39.37
+    c = {"ft": (a, a), "bt": (a, 0.0), "fb": (0.0, a), "bb": (0.0, 0.0)}
+    pos, struts = {}, []
+    for s in range(9):
+        for q, (x, y) in c.items():
+            pos["%s%d" % (q, s)] = (x, y, s * a)
+        struts += [("%s%d" % (p, s), "%s%d" % (q, s)) for p, q in
+                   (("ft", "bt"), ("bt", "bb"), ("bb", "fb"), ("fb", "ft"), ("ft", "bb"))]
+        if s < 8:
+            struts += [("%s%d" % (q, s), "%s%d" % (q, s + 1)) for q in c]
+            o, e = (s, s + 1) if s % 2 else (s + 1, s)
+            struts += [("%s%d" % (p, o), "%s%d" % (q, e)) for p, q in
+                       (("ft", "bt"), ("ft", "fb"), ("bb", "bt"), ("bb", "fb"))]
+    for n, p in pos.items():
+        d.node(n, *(v * IN for v in p))
+    for i, (p, q) in enumerate(struts):
+        if p.endswith("0") and q.endswith("0"):
+            continue                                       # between two clamped nodes
+        P, Q = pos[p], pos[q]
+        L = math.dist(P, Q)
+        u = [(b - a_) / L for a_, b in zip(P, Q)]
+        d.node("j%da" % i, *((v + 5.56 * w) * IN for v, w in zip(P, u)))
+        d.node("j%db" % i, *((v - 5.56 * w) * IN for v, w in zip(Q, u)))
+        d.member("s%da" % i, p, "j%da" % i, "joint", "joint")
+        d.member("s%d" % i, "j%da" % i, "j%db" % i, "tube", "tube")
+        d.member("s%db" % i, "j%db" % i, q, "joint", "joint")
+    for q in c:
+        d.support(q + "0")
+    for q in ("ft", "fb"):
+        d.load(q + "6", "Fy", -269.32 / 2 * LBF, "side")
+    return d
+
+
+# ---------------------------------------------------------------------------
+def tn872(n=4):
+    """NACA TN 872: riveted monocoque box in torsion, `n` panels per bay."""
+    d = Deck("""NACA monocoque box in torsion: a riveted 24S-T aluminium box, 24 x 10 x 95 in, thin
+stringer-stiffened covers, shear-web sides, four bulkheads. Built and tested.
+This is stressed-skin (unibody-type) construction, but it is aircraft work.
+
+Source: Levy, McPherson, Ramberg, "Torsion Test of a Monocoque Box", NACA TN 872,
+November 1942, https://ntrs.nasa.gov/citations/19930081651. Torsional stiffness
+from the later test of the box to failure: McPherson, Goldenberg, Zibritosky, NACA TN 953, October
+1944, p. 4, https://ntrs.nasa.gov/citations/19930081727.
+
+From the source (pp. 18-19): half-widths 12 and 5 in, length 95 in in five 19 in
+bays; I_t = 46.0, I_h = 64.3 in^4; A_t = 1.290, A_h = 2.94 in^2; shear constants
+k_t = 2.063, k_h = 1.845; E = 10.6e6, G = 4.01e6 psi. Ends held against warping
+and the section kept rectangular at the bulkheads, as its analysis assumes.
+
+This solver has no shear panel, so the skin is replaced by one that it has:
+  - four corner flanges carrying the sides' printed bending inertia,
+    area = I_h / (2 a_h^2) + I_t / (2 a_t^2);
+  - each side's skin as pin-ended crossed diagonals with the same shear
+    stiffness, EA = G A_s d^3 / (2 a h^2) for a panel of length a, depth h and
+    diagonal d, where A_s = A / k. (Shearing the panel by v stretches each
+    diagonal v h / d, so V = 2 (EA / d) (h / d)^2 v; set equal to G A_s v / a.)
+  - near-rigid cross-bracing at the bulkheads and ends.
+Nothing is fitted to the measured twist. It holds only below skin buckling,
+which the test saw at 40,800 in-lb.
+
+X runs along the box. `torsion` is 1000 in-lbf, as shear forces around the end.""", "monocoque_box")
+    E, G = 10.6e6, 4.01e6
+    at, ah, bay = 12.0, 5.0, 19.0
+    As = {"cover": 1.290 / 2.063, "web": 2.94 / 1.845}
+    depth = {"cover": 2 * at, "web": 2 * ah}
+    a = bay / n
+    d.material("skin", E * PSI, 0.32, G * PSI)
+    flange = 64.3 / (2 * ah**2) + 46.0 / (2 * at**2)
+    small = 1.0e-3 * IN**4            # bending of the flange itself: negligible
+    d.section("flange", flange * IN**2, small, small, small)
+    for s in ("cover", "web"):
+        h = depth[s]
+        dia = math.hypot(a, h)
+        d.section(s + "_diag", G * As[s] * dia**3 / (2 * a * h * h) / E * IN**2, small, small, small)
+    d.section("stiff", 100 * IN**2, small, small, small)
+    c = {"TL": (-at, ah), "TR": (at, ah), "BL": (-at, -ah), "BR": (at, -ah)}
+    pin = ", joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}"
+    sides = (("top", "TL", "TR", "cover"), ("bot", "BL", "BR", "cover"),
+             ("lh", "BL", "TL", "web"), ("rh", "BR", "TR", "web"))
+    N = 5 * n
+    for s in range(N + 1):
+        for q, (y, z) in c.items():
+            d.node("%s%d" % (q, s), s * a * IN, y * IN, z * IN)
+        for nm, p, q, _ in sides:
+            d.member("post_%s%d" % (nm, s), "%s%d" % (p, s), "%s%d" % (q, s), "stiff", "skin", pin)
+        if s % n == 0:
+            d.member("bh%da" % s, "TL%d" % s, "BR%d" % s, "stiff", "skin", pin)
+            d.member("bh%db" % s, "TR%d" % s, "BL%d" % s, "stiff", "skin", pin)
+        if s < N:
+            for q in c:
+                d.member("fl_%s%d" % (q, s), "%s%d" % (q, s), "%s%d" % (q, s + 1), "flange", "skin")
+            for nm, p, q, kind in sides:
+                d.member("x_%s%da" % (nm, s), "%s%d" % (p, s), "%s%d" % (q, s + 1), kind + "_diag", "skin", pin)
+                d.member("x_%s%db" % (nm, s), "%s%d" % (q, s), "%s%d" % (p, s + 1), kind + "_diag", "skin", pin)
+    for q in c:
+        d.support(q + "0")
+        d.support("%s%d" % (q, N), "[true, false, false, false, false, false]")   # no warping
+    T = 1000.0 * LBF * IN
+    # Half the torque as vertical forces on the webs, half as lateral on the
+    # covers; the near-rigid end frame redistributes it.
+    for q, (y, z) in c.items():
+        d.load("%s%d" % (q, N), "Fz", math.copysign(T / 2 / (2 * at * IN) / 2, y), "torsion")
+        d.load("%s%d" % (q, N), "Fy", -math.copysign(T / 2 / (2 * ah * IN) / 2, z), "torsion")
+    return d
+
+
+# ---------------------------------------------------------------------------
+VS = """Source: Vieira, Silva, "Elastoplastic analysis of reinforced concrete space frames
+using the uniaxial and biaxial bending method", Acta Scientiarum. Technology 45,
+e60188, doi:10.4025/actascitechnol.v45i1.60188, CC BY 4.0. Only its first,
+linear-elastic phase is used. The paper attributes the frame to %s;
+that original was not consulted.
+
+From the source: %s.
+
+Inferred here, because the paper's stated shear modulus E / (2(1 + 0.2)) does not
+reproduce its own tables: G = 0.40 E, found by search against those tables. So
+agreement in torsion is not independent evidence. The section's orientation was
+inferred the same way: strong-axis bending in the plane holding %s."""
+
+
+def harrison():
+    d = Deck("A three-member right-angled space frame, encastre at both ends.\n\n" + VS
+             % ("Harrison", "Tables 3 to 6 (pp. 12-13)",
+                "global Y\nfor members 1 and 2 and global Z for member 3"), "space_frame")
+    d.material("concrete", 31.57e3, 0.2, 0.4 * 31.57e3)
+    d.section("s", 0.18e6, 1.35e9, 5.4e9, 3.71e9)
+    for i, p in enumerate(((0, 12, 0), (12, 12, 0), (12, 12, 12), (12, 0, 12)), 1):
+        d.node("n%d" % i, *(1000.0 * v for v in p))
+    d.member("m1", "n1", "n2", "s", "concrete", ", roll_deg: 90")
+    d.member("m2", "n2", "n3", "s", "concrete", ", roll_deg: 90")
+    d.member("m3", "n3", "n4", "s", "concrete")
+    d.support("n1")
+    d.support("n4")
+    d.load("n2", "Fy", -9807.0, "elastic")
+    return d
+
+
+def weaver():
+    d = Deck("A three-legged space frame with inclined members, encastre at its three feet.\n\n" + VS
+             % ("Gere and\nWeaver", "Tables 8 to 11 (pp. 13-14)", "global Z"), "space_frame")
+    d.material("concrete", 31.57e3, 0.2, 0.4 * 31.57e3)
+    d.section("s", 0.08e6, 266.667e6, 1066.667e6, 732.8e6)
+    for i, p in enumerate(((4, 3, 2.25), (4, 6, 0), (0, 0, 0), (8, 0, 0), (4, 4.5, 1.125),
+                           (6, 1.5, 1.125)), 1):
+        d.node("n%d" % i, *(1000.0 * v for v in p))
+    for i, (p, q) in enumerate(((1, 5), (5, 2), (3, 1), (1, 6), (6, 4)), 1):
+        d.member("m%d" % i, "n%d" % p, "n%d" % q, "s", "concrete")
+    for i in (2, 3, 4):
+        d.support("n%d" % i)
+    d.load("n1", "Fz", -22241.1, "elastic")
+    d.load("n1", "Mx", -16.6808e6, "elastic")
+    d.load("n5", "Fz", -22241.1, "elastic")
+    d.load("n6", "Fy", -22241.1, "elastic")
+    return d
+
+
+def decks():
+    out = {"nasa_cr4461_section%d.yaml" % s: cr4461(s) for s in (1, 2, 3, 4)}
+    out["nasa_tm4371_reference_truss.yaml"] = tm4371()
+    out["naca_tn872_monocoque_box.yaml"] = tn872()
+    out["vieira_silva_harrison.yaml"] = harrison()
+    out["vieira_silva_gere_weaver.yaml"] = weaver()
+    return out
+
+
+def main():
+    check = "--check" in sys.argv[1:]
+    os.makedirs(OUT, exist_ok=True)
+    stale = []
+    for name, deck in decks().items():
+        path, text = os.path.join(OUT, name), deck.text()
+        if check:
+            old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+            if old != text:
+                stale.append(name)
+        else:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+    if stale:
+        print("out of date: " + ", ".join(stale))
+        return 1
+    print("published decks " + ("up to date" if check else "written"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

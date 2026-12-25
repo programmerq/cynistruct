@@ -28,6 +28,46 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-24 — structures that were built and tested
+
+- `models/published/`: eight decks from published reports, compared with the
+  printed results by `test_published_structures`. Five NASA trusses and a
+  riveted NACA monocoque box were load tested; two frames come from another code.
+- These are the first comparisons with measurement here. The solver
+  lands within about 12% of them, usually too stiff in bending and either way in
+  twist, close to the authors' own models. None is welded and none is
+  a vehicle, so it is still verified, not validated.
+- Details, assumptions and one known blind spot: `docs/published_structures.md`.
+
+## 2026-12-24 — named case points, refused results, a tube frame
+
+- `case_points:` names the nodes a load case acts on. Without it a case still
+  guesses from the model's extents, and now refuses when the guesses collapse
+  onto one node. That collapse used to print an infinite stiffness and exit 0.
+- Load cases and `--solve` refuse near-mechanisms, unbalanced reactions and
+  zero movement. A near-mechanism used to report deflections of 1e11 mm.
+- Load cases refuse a deck with its own supports or loads, which they used to
+  add to silently.
+- The torsion couple's arm is the spacing of the two loaded nodes. It was the
+  model's full width, which overstated the stiffness of any frame wider than
+  its axle nodes. Models whose axle nodes are the widest are unchanged.
+- `models/tube_frame.yaml`: an original welded steel tube chassis, 24 nodes and
+  65 members. 4338.73 N.m/deg in torsion; PyNite 3.0.0 gives 4338.726.
+
+## 2026-12-24 — brought up to date with the working copy
+
+After the separation, development carried on in the copy inside the originating
+project. That work is now here, and **this repository is the main copy**:
+partial-span and trapezoidal loads, initial strains and temperature, skew
+supports, self-weight with its end moments, load combinations, tapered members,
+a coupled 6x6 joint block, mechanism detection on supported frames, a skyline
+solver, `--solve`, scripted PyNite and Frame3DD comparisons, three more
+Code_Aster reference cases, and sanitiser and MSVC lanes in CI. The suite went
+from 27 tests to 39.
+
+One change was made on the way in: a datum-reference test used point names and
+coordinates from the originating project; they are now invented.
+
 ## 2026-07-30 — separated out
 
 **Removed, being coupling rather than substance:**

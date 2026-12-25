@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "loadpath/frame_gen.hpp"
 #include "loadpath/joint_library.hpp"
@@ -52,6 +53,27 @@ int main() {
                "payoff JSON has schema");
     check_true(js.find("pct_softening") != std::string::npos, "payoff JSON has pct_softening");
     check_true(js.find("bending") != std::string::npos, "payoff JSON has the bending case");
+  }
+
+  // ---- a caller-chosen case list: order kept, bad lists refused -----------
+  {
+    const std::vector<LoadCase> picked = parsePayoffCases("bump,torsion");
+    check_true(picked.size() == 2 && picked[0] == LoadCase::Bump &&
+                   picked[1] == LoadCase::Torsion,
+               "--cases bump,torsion parses in order");
+    PayoffReport rep = runPayoff(doc, &lib, picked);
+    check_true(rep.rows.size() == 2 && rep.rows[0].caseName == "bump" &&
+                   rep.rows[1].caseName == "torsion",
+               "payoff runs exactly the listed cases, in order");
+    for (const char* bad : {"", "bending,", "bending,warp", "torsion,torsion"}) {
+      bool threw = false;
+      try {
+        parsePayoffCases(bad);
+      } catch (const std::exception&) {
+        threw = true;
+      }
+      check_true(threw, std::string("--cases '") + bad + "' is refused");
+    }
   }
 
   // ---- built-in fallback (no library) matches library within tolerance -----

@@ -5,30 +5,32 @@ how hard it is. Everything here is an open invitation.
 
 ---
 
-## 0. The one that matters: nothing here has been checked against a real structure
+## 0. The one that matters: no welded frame or vehicle has been compared with a measurement
 
 **This solver is verified, not validated.**
 
-Seven published reference answers are reproduced, several to floating-point
-precision. Every one of them is an **idealised textbook frame** — a portal, a
-gable bent, a pin-jointed truss. That idealisation is exactly what makes the
-reference answer exact, and exactly what makes it silent about reality.
+Ten published reference answers for idealised textbook frames are reproduced,
+several to floating-point precision. Since 2026-12-24 six decks are also compared
+with structures that were built, loaded and measured
+([`published_structures.md`](published_structures.md)): five NASA trusses and a
+riveted NACA box. The solver lands within about 12%, about as close as the authors'
+own models.
 
-**No case here is a structure that was built, loaded and measured.** Not one.
+That narrows the gap; it does not close it. The trusses are bolted struts loaded
+almost purely axially, and the box is an aircraft part. **Nothing measured here
+has a welded joint**, which is where a real frame's compliance mostly sits.
 
-A three-sweep survey of the published literature failed to find a usable one.
-The closest candidate was a Formula Student steel-tube chassis with a
+The closest welded candidate was a Formula Student steel-tube chassis with a
 fully-documented torsion rig and a measured stiffness (A. Nardin, Università di
 Padova, 2014/15 — 1847 and 1995 N·m/° clockwise and counter-clockwise with the
 engine fitted). Its 203 pages contain the rig, the instrumentation, the torque-arm
 formulation and the material — and **no node coordinates anywhere**. The geometry
-exists only inside an unpublished CAD model. The pattern held across every
-candidate: publications give the result and withhold the model.
+exists only inside an unpublished CAD model. No car body turned up with both.
 
 **What would close this, in order of value:**
 
-1. **A structure with both a published node table and a measured stiffness.**
-   Any structure. A frame, a gantry, a bike, a bookshelf. If you know of one, or
+1. **A welded frame with both published geometry and a measured stiffness.**
+   A chassis, a gantry, a bike. If you know of one, or
    you have one, that single contribution is worth more than everything else on
    this page.
 2. **Measure something and publish the geometry with it.** A torsion rig on a
@@ -38,27 +40,34 @@ candidate: publications give the result and withhold the model.
 3. Failing both: keep saying "verified, not validated," everywhere, out loud.
 
 Until (1) or (2) exists, the honest claim is that the mathematics is checked, and
-nothing more.
+that bolted trusses and one stressed-skin box come out close to their tests.
 
 ---
 
 ## 1. Widen the publicly reproducible set
 
-Of the seven reference cases, **three are reproducible end to end by a reader**
-— and all three are Code_Aster. The other four are cited corroboration against
-documents this repository cannot redistribute. That ratio is the weakest thing
-about the validation story, and it is fixable with ordinary work.
+Of the ten reference cases, **six are reproducible end to end by a reader**,
+and all six are Code_Aster: SSLL11, SSLL14 and SSLL110
+([`validation_reference_cases.md`](validation_reference_cases.md)), and SSLL10,
+SSLL12 and SSLL100 (`tests/test_reference_aster_ssll.cpp`, summarised in
+[`validation.md`](validation.md)). The other four are cited corroboration
+against documents this repository cannot redistribute.
 
 Code_Aster is GNU FDL for the documents and GPL v3 for the decks, its `.mail`
 mesh files are plain text with explicit node coordinates, and roughly 90 distinct
-`SSLL` (linear beam/bar statics) cases exist. The specific next ones, from a case
-survey already done:
+`SSLL` (linear beam/bar statics) cases exist. The next ones are open; the three
+the earlier case survey named are done. Two notes from that work, so nobody
+re-derives them:
 
-| Case | What it adds | Reference strength |
-|---|---|---|
-| **SSLL10** | plane portal frame, lateral restraints, point load at mid-span **plus** a UDL — exercises the span-load path against a printed closed-form joint-stiffness assembly | `EXAC`, closed form printed in full |
-| **SSLL12** | bar truss under **three** load cases; `N_BD = −8.2112e3 N` from Laredo, *Résistance des matériaux*, Dunod 1970, p. 579 | `EXAC` |
-| **SSLL100** modélisation A | symmetric structure with a bend discretised as 20 straight elements, 4 load cases | `REFE` (another code's validation file — weaker, and should be labelled as such) |
+- **SSLL100 has no modélisation A any more.** The current V3.01.100 document and
+  the `astest` directory carry only modélisation B (`ssll100b`), which is what the
+  test runs.
+- **Three of the published references are themselves inconsistent**, and the test
+  asserts each inconsistency beside the comparison: SSLL10's printed rotation and
+  moment are truncated rather than rounded; SSLL12's reference bar forces leave
+  node D out of equilibrium by 198.6 N; SSLL100's self-weight `v_C` reference
+  stays 3.2 % from the computed value under 4x mesh refinement, which the note's
+  discretisation explanation does not account for.
 
 Explicitly **not** worth taking, recorded so nobody re-derives the finding:
 
@@ -76,58 +85,61 @@ Explicitly **not** worth taking, recorded so nobody re-derives the finding:
 
 ## 2. Missing capability
 
-| Gap | Detail | Difficulty |
+Implemented, each with its own test: partial-span and trapezoidal member loads
+(`span_load.hpp`); uniform initial strain, temperature and initial-curvature
+loads (`member_strain.hpp`); skew or inclined supports (`support_frame.hpp`);
+member self-weight as span loads, end moments included (`mass_model.hpp`);
+load cases and factored combinations (`combinations.hpp`); tapered members with
+linear, parabolic or cubic `I` variation (`tapered.hpp`); a coupled 6x6 joint
+compliance block per member end (`joint_condensation.hpp`, `joint_springs.md`
+§1.4); B2 mechanism classification on supported frames, with disconnected
+bodies named rather than read as mechanisms (`diagnostics.hpp`); and a skyline
+`LDLᵀ` solve under a reverse Cuthill-McKee ordering (`skyline.hpp`). The B2
+diagnostics still factor the dense `K`, so they suit decks of hundreds of
+members, not tens of thousands. What remains:
+
+| Gap | Detail | Why it is not done |
 |---|---|---|
-| **Partial-span and trapezoidal loads** | Only the uniform full-span case exists. A partial or varying load must be posed by splitting the member at the load's ends — which is the arithmetic the solver should be doing. This blocked one Code_Aster SSLL14 load case outright | moderate: extend `span_load.hpp`'s `∫Nᵀq dx` to a piecewise-linear `q(x)` |
-| **Thermal and prestrain loads** | No `ΔT`, no initial strain, so no thermal case can be posed. CSI 1-002 (temperature) and 1-009 (prestress) are both unreachable, and both are `EXAC` | moderate: an initial-strain fixed-end force vector |
-| **Off-axis joint compliance** | The six joint rates are diagonal in the element local frame by construction (`joint_springs.md` §1.4), so a joint can never couple one local DOF to another. The rigorous alternative — a full coupled 6×6 condensed block from a detailed joint model — cannot be expressed at all | hard: a new element type reading a dense block |
-| **Self-weight is lumped without end moments** | `mass_model.hpp` splits each member's mass `ρ·A·L` half to each end node — the standard 2-node lumped split — so gravity arrives as two nodal forces. The work-equivalent vector for the same uniform load also carries `±qL²/12` end moments, and those are dropped. It does not affect a pin-jointed bar case (Code_Aster SSLL110 still reproduces to 1.5e-16, because bars carry no moment), but it does bias any gravity case where members bend | small: route self-weight through `span_load.hpp` instead of the lumping path, and assert the two agree on a bar |
-| **Grounded-mechanism detection** | The B2 eigen-classification only runs on support-free decks. A frame *sitting on its supports* with an unintended hinge — the case the check is most obviously for — keeps its B1-level verdict and reports `"modes_computed": false`. Needs a leftover-support analysis: the unconstrained `K`'s null space is not the free block's | hard, and the highest-value diagnostics work |
-| **Disconnected bodies read as mechanisms** | The classifier deflates one rigid-body generator set about the whole structure's centroid, so a genuinely disconnected second body and one body with six internal hinges are indistinguishable. Callers must declare `expected_rbm` | design question before code |
-| **Tapered members** | Prismatic only. CSI 1-006 (four segments, linear/parabolic/cubic `I` variation, 7 load cases) is an `EXAC` case waiting on it | moderate |
-| **Curved elements** | No `POU_C_T` equivalent; a bend must be discretised as straight segments | large |
-| **Warping (7th DOF)** | Open thin-walled sections transmit warping through a corner; a 12-DOF element cannot see it, so pure torsion through a corner is over-stiff. Interim mitigation is a torsional knockdown at the junction; the real fix is an element-formulation change | large |
-| **Vertical-member fallback axis** | The degenerate-triad fallback hardcodes global +X rather than choosing the global axis least aligned with the member. Only reachable when a member is parallel to +X *and* an explicit `refVector` is also parallel to +X, in which case it throws rather than orienting. No shipped model reaches it | trivial, and worth doing |
+| **Curved elements** | No `POU_C_T` equivalent; a bend must be discretised as straight segments | A new element formulation, with its own reference cases to verify against. A faceted bend converges to the curved answer as the segments shorten, so the gap costs mesh size, not correctness |
+| **Shear panels** | Sheet-metal skin has no element of its own. Crossed diagonals of equal shear stiffness stand in for it and reproduce the NACA box's twist, but give no skin stress and no buckling | A new element and its own reference cases; the box is ready to test one against |
+| **Warping (7th DOF)** | Open thin-walled sections transmit warping through a corner; a 12-DOF element cannot see it, so pure torsion through a corner is over-stiff. Interim mitigation is a torsional knockdown at the junction | A 14-DOF element, plus a rule for how much warping each joint detail transmits. That rule depends on the joint geometry and has no published reference answer here to check it against |
 
 ---
 
-## 3. No CI runs the C++ test suite
+## 3. Continuous integration
 
-The whole suite is 27 tests and finishes in **under half a second**, and until
-now nothing ran it automatically. `.github/workflows/ctest.yml` in this
-repository fixes that: build with `-Wall -Wextra` and run `ctest` on every push
-and pull request.
-
-Still open:
-
-- **No second compiler.** GCC only. Clang and MSVC would catch different things.
-- **No sanitiser run.** An `-fsanitize=address,undefined` job would cost seconds
-  on a suite this size and is an obvious next step.
-- **No warnings-as-errors.** `-Wall -Wextra` is on; `-Werror` is not.
+`.github/workflows/ctest.yml` runs the suite on every push to `main`
+and every pull request, with warnings as errors in every
+lane (CMake option `LOADPATH_WERROR`): a gcc Release lane through `make test`;
+gcc and clang lanes built in Debug with `-fsanitize=address,undefined` (CMake
+option `LOADPATH_SANITIZE`), where any sanitiser report fails the test that
+triggered it; and an MSVC Release lane on Windows at `/W4 /WX`.
 
 ---
 
 ## 4. Cross-solver comparison
 
-Real work, and the most tractable way to raise confidence without finding a
-measured structure.
+The most tractable way to raise confidence without finding a measured
+structure. Both comparisons are scripted, registered in CTest with a self-test
+that injects a defect on the other solver's side, and skip (exit 77) where the
+other solver is not installed, which includes CI.
 
-**PyNite (PyNiteFEA 3.0.0, MIT, `pip install PyNiteFEA`)** is already this
-repository's oracle for the base element and assembly — but the cross-check
-recorded in `validation.md` is a *transcript*, not a test. Nothing re-runs it.
-Turning it into a scripted comparison that runs on demand, over a family of
-random frames rather than four hand-picked ones, would convert a paragraph that
-goes stale into a check that does not.
+**PyNite (PyNiteFEA 3.0.0, MIT, `pip install PyNiteFEA`)**:
+`tools/pynite_compare.py` generates seeded random 3D frames (mixed section
+shapes, node loads, uniform, partial and trapezoidal member loads in global and
+local directions), solves each with `loadpath --solve` and with PyNite, and
+compares every displacement and reaction. PyNite has no counterpart for
+shear-deformable members, joint springs, member strains or skew supports.
 
-**Frame3DD (GPL-3.0-or-later, https://github.com/hpgavin/frame3dd)** is the
-obvious second opinion: plain ANSI C, direct stiffness, static condensation, and
-an `examples/` directory holding 62 files — of which **17 are `.3dd` input decks**
-with matching CSV variants and 10 reference `.out` outputs. (A count of "62
-worked examples" would overstate it; 62 is the file count.) A `.3dd` reader and a
-scripted comparison would be a substantial, self-contained contribution. Note the
-licence asymmetry: Frame3DD's decks are GPL, so they can be *read and run
-against* but not vendored into this Apache-2.0 repository — the same rule that
-governs Code_Aster's decks.
+**Frame3DD (GPL-3.0-or-later, https://github.com/hpgavin/frame3dd)**:
+`tools/frame3dd_compare.py` runs random frames with shear-deformable members,
+roll angles, node, uniform and trapezoidal loads, gravity, temperature
+gradients and a prescribed settlement, and also reads any `.3dd` deck
+(`--deck`). Over the 17 decks in Frame3DD's `examples/`, 11 agree in every load
+case and the rest are reported as not comparable, with the reason: node radius
+(rigid end zones), internal concentrated loads, or no reactions. The decks are
+GPL, so they are read and run against from a local checkout, never vendored
+into this Apache-2.0 repository.
 
 **Publish this caveat rather than let someone discover it the hard way:**
 FreeCAD's own solver documentation, explaining what its internal fcFEM solver was
@@ -137,21 +149,6 @@ elements *"are not true elements of this kind … they are internally expanded t
 solids."* The obvious free-tooling route to a second opinion on 1-D beam work is
 therefore questionable, and a disagreement with it would be uninformative in
 both directions.
-
----
-
-## 5. Smaller things
-
-- **The oracle cross-check is a document, not a test.** Same failure mode as §4:
-  `validation.md`'s PyNite table was true when it was written and nothing keeps
-  it true.
-- **Datum-reference resolution.** `{id: A, ref: datum-...}` parses and is then
-  rejected. Either implement resolution or remove the syntax.
-- **`--payoff` hardcodes five load cases.** Should take a list.
-- **No sparse solver.** Dense `LDLᵀ` on the full DOF set. Fine for hundreds of
-  members, not for tens of thousands.
-- **No load combinations.** One case per solve; superposition is the caller's
-  problem.
 
 ---
 

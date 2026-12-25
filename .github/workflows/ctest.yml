@@ -1,9 +1,14 @@
 name: ctest
 
-# Builds the solver and runs the whole CTest suite. The suite is 27 tests and
-# finishes in well under a second, so there is no reason for it to be unchecked.
-# The build and test commands live in the Makefile, not here, so this file and a
-# developer's terminal cannot drift apart.
+# Runs the solver's C++ test suite, every lane with warnings as
+# errors (CMake option LOADPATH_WERROR). The Release lane runs exactly what
+# a developer types (Makefile). The two sanitiser lanes rebuild the
+# same suite in Debug with AddressSanitizer + UndefinedBehaviorSanitizer
+# (CMake option LOADPATH_SANITIZE) under gcc and clang; any sanitiser report
+# aborts the test that triggered it. The MSVC lane builds the same suite with
+# the Visual Studio compiler at /W4 /WX on Windows, which catches portability
+# slips the two Linux compilers accept. The PyNite and Frame3DD comparison
+# tests report as skipped here, since nothing installs either.
 
 on:
   push:
@@ -19,14 +24,43 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Show toolchain versions
-        run: |
-          cmake --version
-          g++ --version
-
       - name: Build and run the suite
-        run: make test
+        run: make test CMAKE_ARGS=-DLOADPATH_WERROR=ON
 
-      - name: Print the reference-case results table
-        run: ./build/test_validation_reference_cases
+  sanitize:
+    name: build + ctest (${{ matrix.cxx }}, ASan+UBSan)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cc: gcc
+            cxx: g++
+          - cc: clang
+            cxx: clang++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DLOADPATH_SANITIZE=ON -DLOADPATH_WERROR=ON
+      - name: Build
+        run: cmake --build build-san -j
+      - name: Run the suite
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build-san --output-on-failure
+
+  msvc:
+    name: build + ctest (MSVC, Release)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build-msvc -DLOADPATH_WERROR=ON
+      - name: Build
+        run: cmake --build build-msvc --config Release -j
+      - name: Run the suite
+        run: ctest --test-dir build-msvc -C Release --output-on-failure

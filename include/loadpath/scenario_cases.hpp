@@ -7,8 +7,9 @@
 // unit-tested header; main() stays thin wiring (AGENTS.md host-main rule).
 //
 // @design 2026-07-20 — all cases turn a mass distribution + an acceleration
-// field into equivalent-static NODAL FORCES F_i = m_i * (g_mag * g0) * dir and
-// solve the linear-elastic frame. That makes them load-path / stiffness probes,
+// field into equivalent-static loads and solve the linear-elastic frame: point
+// masses as NODAL FORCES F_i = m_i * (g_mag * g0) * dir, member self-weight as
+// a uniform span load along each member (mass_model.hpp, @design 2026-10-17). That makes them load-path / stiffness probes,
 // NOT crash simulations. The honesty ladder (see docs/scenario_load_cases.md):
 //
 //   accel/brake/corner/bump  — inertial g-field cases. A faithful equivalent-
@@ -81,8 +82,8 @@ inline std::array<double, 3> scenarioDir(LoadCase c) {
 // 25°. @design 2026-07-20; @source (49 CFR 571.216a platen orientation).
 inline std::array<double, 3> platenNormalFMVSS216(double pitchDeg = 5.0,
                                                   double rollDeg = 25.0) {
-  const double p = pitchDeg * M_PI / 180.0;
-  const double r = rollDeg * M_PI / 180.0;
+  const double p = pitchDeg * units::pi / 180.0;
+  const double r = rollDeg * units::pi / 180.0;
   return {{-std::sin(p) * std::cos(r), std::sin(r), -std::cos(p) * std::cos(r)}};
 }
 
@@ -138,20 +139,29 @@ inline PeakDefl peakDeflection(const Model& m, const Result& r,
 
 // Build + solve one scenario / crash-analog case.
 inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
-                              ScenarioParams sp = ScenarioParams()) {
+                              ScenarioParams sp = ScenarioParams(),
+                              bool refuse = true) {
   using namespace detail_lc;
+  requireBareDeck(doc);
   const Model& base = doc.model;
   const double span = std::max(maxCoord(base, 0) - minCoord(base, 0), 1.0);
   const double tol = 1e-3 * span + 1e-6;
   const double xF = minCoord(base, 0), xR = maxCoord(base, 0);
 
   // tire-patch (floor) corner nodes — the vehicle's ground interface.
-  const NodeId FL = floorNodeNear(base, xF, -1, tol);
-  const NodeId FR = floorNodeNear(base, xF, +1, tol);
-  const NodeId RL = floorNodeNear(base, xR, -1, tol);
-  const NodeId RR = floorNodeNear(base, xR, +1, tol);
+  const NodeId FL = casePoint(doc, "front_left", [&] { return floorNodeNear(base, xF, -1, tol); });
+  const NodeId FR = casePoint(doc, "front_right", [&] { return floorNodeNear(base, xF, +1, tol); });
+  const NodeId RL = casePoint(doc, "rear_left", [&] { return floorNodeNear(base, xR, -1, tol); });
+  const NodeId RR = casePoint(doc, "rear_right", [&] { return floorNodeNear(base, xR, +1, tol); });
+
+  requireDistinct(doc, {{"front_left", FL}, {"front_right", FR}, {"rear_left", RL},
+                        {"rear_right", RR}});
 
   const MassModel mass = buildMassModel(base);
+  if (!(mass.total() > 0.0))
+    throw std::runtime_error(
+        "load case: this case loads the model through its mass, and the deck has none "
+        "(no masses: and no material density)");
   const double g0 = units::g0;
 
   CaseResult cr;
@@ -170,8 +180,13 @@ inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
     cr.supportNodes = {FL, FR, RL, RR};
     cr.supportLabel = "four sills fully clamped (rigid buck)";
 
-    const NodeId TFL = detail_scn::roofNodeNear(base, xF, -1, tol);
-    const NodeId TFR = detail_scn::roofNodeNear(base, xF, +1, tol);
+    const NodeId TFL = casePoint(
+        doc, "roof_left", [&] { return detail_scn::roofNodeNear(base, xF, -1, tol); });
+    const NodeId TFR = casePoint(
+        doc, "roof_right", [&] { return detail_scn::roofNodeNear(base, xF, +1, tol); });
+
+    requireDistinct(doc, {{"front_left", FL}, {"front_right", FR}, {"rear_left", RL},
+                          {"rear_right", RR}, {"roof_left", TFL}, {"roof_right", TFR}});
 
     const double swr = (sp.swr > 0.0) ? sp.swr : 3.0;
     const double W = mass.total() * g0;   // vehicle weight from its OWN mass [N]
@@ -189,6 +204,7 @@ inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
     cr.loadNodes = {TFL, TFR};
 
     cr.result = solve(m);
+    if (refuse) requireTrustworthy(doc, m, cr.result);
     cr.model = m;
 
     cr.swr = swr;
@@ -238,22 +254,30 @@ inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
     cr.supportLabel = "four tire patches pinned (translations)";
   }
 
-  // Equivalent-static g-field: nodal force F_i = m_i * (g_mag * g0) * dir.
+  // Equivalent-static g-field: point masses as nodal forces F_i = m_i * (g_mag
+  // * g0) * dir; member self-weight as a uniform span load on each member, so
+  // its consistent end moments are not dropped. loadNodes lists every node
+  // carrying lumped mass of either kind, as the field's footprint.
   const double accel = gMag * g0;  // mm/s^2
   std::vector<NodeId> loaded;
   for (std::size_t i = 0; i < mass.nodeIds.size(); ++i) {
-    const double mi = mass.nodeMass[i];
+    if (mass.nodeMass[i] <= 0.0) continue;
+    loaded.push_back(mass.nodeIds[i]);
+    const double mi = mass.nodePointMass[i];
     if (mi <= 0.0) continue;
     NodalLoad ld; ld.node = mass.nodeIds[i];
     ld.Fx = mi * accel * dir[0];
     ld.Fy = mi * accel * dir[1];
     ld.Fz = mi * accel * dir[2];
     m.loads.push_back(ld);
-    loaded.push_back(mass.nodeIds[i]);
   }
+  for (const MemberLoad& ml :
+       selfWeightMemberLoads(base, {accel * dir[0], accel * dir[1], accel * dir[2]}))
+    m.memberLoads.push_back(ml);
   cr.loadNodes = loaded;
 
   cr.result = solve(m);
+  if (refuse) requireTrustworthy(doc, m, cr.result);
   cr.model = m;
 
   cr.gMagnitude = gMag;

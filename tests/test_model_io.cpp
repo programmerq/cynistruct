@@ -8,6 +8,8 @@
 // trip through serializeModel() -> parseModel() to prove the writer is faithful.
 
 #include <cmath>
+#include <cstdio>
+#include <fstream>
 #include <string>
 
 #include "loadpath/model_io.hpp"
@@ -83,14 +85,52 @@ int main() {
     rdiff = std::max(rdiff, std::fabs(rround.displacements[i] - ryaml.displacements[i]));
   check_near(rdiff, 0.0, 1e-9, "serialize->parse round-trip solution stable");
 
-  // ---- error surface: datum ref without coords is a clear TODO error ----
+  // ---- datum references: inline table, datums_file, mirror and offsets ----
   {
-    bool threw = false;
-    try {
-      parseModel(
-          "nodes:\n  - {id: A, ref: datum-b158-10}\n");
-    } catch (const std::exception&) { threw = true; }
-    check_true(threw, "node ref-without-coords raises a clear error");
+    const std::string tail =
+        "nodes:\n"
+        "  - {id: A, ref: hole-1}\n"
+        "  - {id: B, ref: hole-1, mirror_y: true}\n"
+        "  - {id: C, ref: hole-2, dx: 5, dy: -2, dz: 1.5}\n";
+    ModelDoc d = parseModel(
+        "datums:\n"
+        "  - {id: hole-1, x: 2000, y: 400, z: 350}\n"
+        "  - {id: hole-2, x: 1700, y: 400, z: 500}\n" + tail);
+    const Node& a = d.model.nodes[0];
+    const Node& b = d.model.nodes[1];
+    const Node& c = d.model.nodes[2];
+    check_true(a.x == 2000 && a.y == 400 && a.z == 350, "ref takes the datum's point");
+    check_true(b.x == 2000 && b.y == -400 && b.z == 350, "mirror_y negates y");
+    check_true(c.x == 1705 && c.y == 398 && c.z == 501.5, "dx/dy/dz offset the datum");
+    ModelDoc back = parseModel(serializeModel(d));
+    check_true(back.model.nodes[1].y == -400, "a resolved ref serializes as x/y/z");
+
+    const std::string dir = ".";
+    const std::string dfile = dir + "/loadpath_test_datums.yaml";
+    {
+      std::ofstream f(dfile);
+      f << "datums:\n  - {id: hole-1, x: 2000, y: 400, z: 350}\n"
+           "  - {id: hole-2, x: 1700, y: 400, z: 500}\n";
+    }
+    ModelDoc viaFile = parseModel("datums_file: loadpath_test_datums.yaml\n" + tail, nullptr, dir);
+    check_true(viaFile.model.nodes[2].z == 501.5, "datums_file resolves relative to baseDir");
+    std::remove(dfile.c_str());
+
+    auto refused = [](const std::string& text) {
+      try {
+        parseModel(text);
+      } catch (const std::exception&) {
+        return true;
+      }
+      return false;
+    };
+    check_true(refused("nodes:\n  - {id: A, ref: hole-1}\n"),
+               "a ref to an undefined datum raises a clear error");
+    check_true(refused("datums: [ {id: d, x: 0, y: 0, z: 0}, {id: d, x: 1, y: 0, z: 0} ]\n"),
+               "a datum defined twice is refused");
+    check_true(refused("datums: [ {id: d, x: 0, y: 0, z: 0} ]\n"
+                       "nodes:\n  - {id: A, ref: d, x: 1, y: 2, z: 3}\n"),
+               "a node with both ref and x/y/z is refused");
   }
 
   // ---- error surface: wrong units asserted ------------------------------
