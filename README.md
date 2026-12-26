@@ -53,6 +53,7 @@ and `tests/test_published_structures.cpp` compares each with the printed result:
 |---|---|---|
 | NASA CR-4461, four ten-bay trusses | within 0.5%, one at 1.7% | bending 2 to 12% too stiff; twist 7.5% mean error |
 | NASA TM-4371, eight-bay truss | 1 to 6% stiffer | 1 to 6% too stiff |
+| the same truss, its first six natural frequencies | within 2% | within 2.5% |
 | NACA TN 872 / 953, riveted monocoque box in torsion, skin as crossed diagonals | within 1.1% | 10% too stiff |
 | NACA TN 2414, box stiffened by posts, buckling in bending | 5% above | 7% above |
 | NACA TN 856, stringer panels, sheet buckling in compression | 18% below | inside the spread of three tests |
@@ -91,7 +92,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (48 tests, a second or so)
+make test                  # build + run the whole suite (49 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -138,6 +139,21 @@ frames swaying and sheets rippling, together (`include/loadpath/buckling.hpp`).
   fewer than 8 elements across should buckle first. Refine until the factor settles.
 - A beam in bending is not checked for toppling sideways. Tubes rarely do; deep
   open sections can.
+
+### Natural frequencies
+
+```bash
+./build/loadpath --frequencies models/tube_frame.yaml
+```
+
+prints the lowest natural frequencies in Hz and what moves most in each. It uses the
+deck's supports, or none: a free structure is fine, as most bodies are tested that
+way. Loads are ignored. Materials need `density_kg_m3`, and point `masses:` count
+(`include/loadpath/frequencies.hpp`).
+
+- Large flat sheets drum at low frequencies and fill the list. The whole structure's
+  own bending and twisting can lie beyond the 20 modes it will print.
+- There is no damping, and tension does not raise a frequency.
 
 ### Naming where a case acts
 
@@ -431,6 +447,8 @@ the most useful thing you can send.
 | `include/loadpath/panel_mesh.hpp` | a panel between four nodes → a mesh of shells |
 | `include/loadpath/panel_buckling.hpp` | the load that buckles each panel, estimated |
 | `include/loadpath/buckling.hpp` | the loads that buckle the whole structure, and the shapes |
+| `include/loadpath/frequencies.hpp` | natural frequencies and their shapes |
+| `include/loadpath/modes.hpp` | the eigenvalue solve both of those use |
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |

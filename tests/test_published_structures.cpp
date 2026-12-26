@@ -27,6 +27,7 @@
 #include <string>
 
 #include "loadpath/buckling.hpp"
+#include "loadpath/frequencies.hpp"
 #include "loadpath/panel_buckling.hpp"
 #include "loadpath/combinations.hpp"
 #include "loadpath/model_io.hpp"
@@ -160,6 +161,14 @@ void tm4371() {
     check_rel(x, -0.0178, 0.05, "TM-4371 drift across the load from the lacing");
     // They print "99 percent" for a deformed shape that includes gravity; this
     // deck has no self weight, so only "nearly all axial" is comparable.
+    // Their Table 1, p. 14: six frequencies measured and computed.
+    const Vibration v = vibrate(doc.model, 6);
+    check_true(v.trustworthy() && v.rigid == 0, "TM-4371: frequencies converged and complete");
+    const double test[6] = {6.79, 7.00, 24.84, 31.88, 33.15, 47.18}, fem[6] = {6.77, 7.02, 24.41, 31.38, 32.93, 46.60};
+    for (int k = 0; k < 6; ++k) {
+      std::printf("    %d: %6.2f Hz (test %.2f, their FEM %.2f)\n", k + 1, v.modes.at(k).hz, test[k], fem[k]);
+      check_rel(v.modes.at(k).hz, test[k], 0.04, "TM-4371 frequency");
+    }
     check_true(axial / work > 0.985 && axial / work < 1.0, "TM-4371 strain energy is nearly all axial");
   }
 }

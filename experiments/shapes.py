@@ -4,8 +4,8 @@
     python3 experiments/shapes.py [--out DIR] [name ...]
 
 Builds each shape as a deck, twists it, bends it, and prints one table: mass,
-torsional stiffness, bending stiffness, and the factor on each load at which it
-first buckles. Needs only build/loadpath. What was learned is in
+torsional stiffness, bending stiffness, the factor on each load at which it first
+buckles, and its lowest natural frequency with nothing holding it. Needs only build/loadpath. What was learned is in
 docs/findings.md.
 
 None of these is a real structure or a copy of one. Every one is steel, 2400 mm
@@ -74,7 +74,7 @@ class Shape:
 
     def deck(self, supports, loads):
         o = ["units: {force: N, length: mm, stress: MPa}", "materials:",
-             "  - {id: steel, E_MPa: 205000, poisson: 0.3}", "sections:"]
+             "  - {id: steel, E_MPa: 205000, poisson: 0.3, density_kg_m3: 7850}", "sections:"]
         tubes = sorted({m[2:] for m in self.members}) or [(10, 10, 1)]
         o += ["  - {id: s%d, shape: rect_tube, h_mm: %g, b_mm: %g, t_mm: %g}" % (i, *s) for i, s in enumerate(tubes)]
         o += ["nodes:"] + ["  - {id: %s, x: %.6f, y: %.6f, z: %.6f}" % (k, *p) for k, p in self.at.items()]
@@ -87,9 +87,9 @@ class Shape:
         o += ["members:"] if self.members else ["members: []"]
         o += ["  - {id: m%d, from: %s, to: %s, section: s%d, material: steel}" % (i, m[0], m[1], tubes.index(m[2:]))
               for i, m in enumerate(self.members)]
-        o += ["supports:"] + ["  - {node: %s, fix: [%s]}" % (n, ", ".join("true" if c in f else "false" for c in "xyzXYZ"))
+        o += (["supports:"] if supports else []) + ["  - {node: %s, fix: [%s]}" % (n, ", ".join("true" if c in f else "false" for c in "xyzXYZ"))
                               for n, f in supports]
-        o += ["loads:"] + ["  - {node: %s, Fz: %.9g}" % l for l in loads]
+        o += (["loads:"] if loads else []) + ["  - {node: %s, Fz: %.9g}" % l for l in loads]
         return "\n".join(o) + "\n"
 
 
@@ -334,6 +334,13 @@ def measure(name, s, out):
         row[case + "_loose"] = any(not p["edges_held"] for p in report.get("panels", []))
         est = [p["buckling_factor"] for p in report.get("panels", []) if p["buckling_factor"]]
         row[case + "_panel"] = min(est) if est else math.inf
+    path = os.path.join(out, name + "_free.yaml")
+    with open(path, "w") as f:
+        f.write(s.deck([], []))
+    v, _ = run(["--modes", "1", "--frequencies"], path)
+    row["hz"] = v["modes"][0]["hz"] if v["trustworthy"] else math.nan
+    row["hz_where"] = v["modes"][0]["at"]
+    assert abs(v["mass_kg"] / s.mass - 1) < 0.02 or name == "mobius", (name, v["mass_kg"], s.mass)
     return row
 
 
@@ -346,11 +353,11 @@ def main():
         sys.exit("build/loadpath is missing: run make first")
     out = a.out or tempfile.mkdtemp(prefix="shapes_")
     os.makedirs(out, exist_ok=True)
-    print("%-20s %7s %9s %9s %9s | first buckle, times the load: solve (one panel alone)" % ("", "kg", "N m/deg", "per kg", "N/mm"))
+    print("%-20s %7s %9s %9s %9s %6s | first buckle, times the load: solve (one panel alone)" % ("", "kg", "N m/deg", "per kg", "N/mm", "Hz"))
     for name in a.names or SHAPES:
         r = measure(name, SHAPES[name][0](), out)
         bit = lambda c: "%s %.3g (%.3g)%s" % (c, r[c + "_buckle"], r[c + "_panel"], (" loose" if r[c + "_loose"] else "") + (" coarse" if r[c + "_coarse"] else ""))
-        print("%-20s %7.1f %9.0f %9.1f %9.0f | %-28s %s" % (name, r["mass"], r["GJ"], r["GJ"] / r["mass"], r["K"], bit("twist"), bit("bend")), flush=True)
+        print("%-20s %7.1f %9.0f %9.1f %9.0f %6.1f | %-28s %s" % (name, r["mass"], r["GJ"], r["GJ"] / r["mass"], r["K"], r["hz"], bit("twist"), bit("bend")), flush=True)
 
 
 if __name__ == "__main__":

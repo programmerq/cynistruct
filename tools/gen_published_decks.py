@@ -34,10 +34,12 @@ class Deck:
         self.header, self.archetype = header, archetype
         self.mats, self.secs, self.nodes, self.members = [], [], [], []
         self.supports, self.loads, self.combos, self.panels, self.shells = [], [], [], [], []
+        self.masses = []
 
-    def material(self, name, E, nu, G=None):
-        self.mats.append("{id: %s, E_MPa: %s, poisson: %s%s}"
-                         % (name, g(E), g(nu), "" if G is None else ", G_MPa: " + g(G)))
+    def material(self, name, E, nu, G=None, density=None):
+        self.mats.append("{id: %s, E_MPa: %s, poisson: %s%s%s}"
+                         % (name, g(E), g(nu), "" if G is None else ", G_MPa: " + g(G),
+                            "" if density is None else ", density_kg_m3: " + g(density)))
 
     def section(self, name, A, Iy, Iz, J, As=None):
         shear = "" if As is None else ", Asy_mm2: %s, Asz_mm2: %s" % (g(As), g(As))
@@ -59,6 +61,9 @@ class Deck:
     def support(self, node, fix=FIXED):
         self.supports.append("{node: %s, fix: %s}" % (node, fix))
 
+    def mass(self, node, kg):
+        self.masses.append("{node: %s, mass_kg: %s}" % (node, g(kg)))
+
     def load(self, node, comp, value, case):
         self.loads.append("{node: %s, %s: %s, case: %s}" % (node, comp, g(value), case))
 
@@ -74,7 +79,7 @@ class Deck:
                 cases.append(c)
         self.combos = ["{id: %s, factors: {%s: 1}}" % (c, c) for c in cases]
         for key, rows in (("materials", self.mats), ("sections", self.secs), ("nodes", self.nodes),
-                          ("panels", self.panels), ("shells", self.shells), ("members", self.members), ("supports", self.supports),
+                          ("panels", self.panels), ("shells", self.shells), ("members", self.members), ("masses", self.masses), ("supports", self.supports),
                           ("loads", self.loads), ("combinations", self.combos)):
             if not rows:
                 continue
@@ -172,7 +177,8 @@ TM-4371, May 1992, https://ntrs.nasa.gov/citations/19920015962.
 
 From the source (p. 8): 39.37 in node spacing; 1 in x 0.058 in tube; joint
 hardware 5.56 in long at each strut end, EA 1.9e6 lbf, EI 1.55e5 and 1.26e5
-lbf-in^2. Layout, load and sensor stations read from Figs. 10, 13 and 15. Each
+lbf-in^2. Mass: tube 0.1 lbm/in^3, 0.44 lbm for each strut end, 0.8 lbm for each
+node. Layout, load and sensor stations read from Figs. 10, 13 and 15. Each
 strut is a joint, a tube and a joint, as in the report.
 
 Not in the source, supplied here: the tube's E (10.0e6 psi, nu 0.33; the test
@@ -181,8 +187,9 @@ of each joint's stronger axis, and an equal split of the load between its nodes.
 
 Z runs along the boom. `side` is 269.32 lbf in -Y at station 6.""", "truss_boom")
     E = 10.0e6
-    d.material("tube", E * PSI, 0.33)
-    d.material("joint", E * PSI, 0.33)
+    LB, PCI = 0.45359237, 0.45359237 / 0.0254**3           # kg; kg/m^3 per lbm/in^3
+    d.material("tube", E * PSI, 0.33, density=0.1 * PCI)
+    d.material("joint", E * PSI, 0.33, density=0.44 / (5.56 * 1.9e6 / E) * PCI)
     A = math.pi / 4 * (1 - 0.884**2)
     I = math.pi / 64 * (1 - 0.884**4)
     d.section("tube", A * IN**2, I * IN**4, I * IN**4, 2 * I * IN**4)
@@ -214,6 +221,9 @@ Z runs along the boom. `side` is 269.32 lbf in -Y at station 6.""", "truss_boom"
         d.member("s%da" % i, p, "j%da" % i, "joint", "joint")
         d.member("s%d" % i, "j%da" % i, "j%db" % i, "tube", "tube")
         d.member("s%db" % i, "j%db" % i, q, "joint", "joint")
+    for n in pos:
+        if not n.endswith("0"):
+            d.mass(n, 0.8 * LB)
     for q in c:
         d.support(q + "0")
     for q in ("ft", "fb"):

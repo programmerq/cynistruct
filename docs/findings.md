@@ -80,6 +80,40 @@ A band with one side and one edge (`mobius`) also runs without trouble: 1.5 time
 the bending load to buckle it. Nothing in the element needs a sheet to have an
 inside and an outside.
 
+## 2026-12-27: natural frequencies of the same shapes
+
+The last column of `experiments/shapes.py`, nothing holding the structure. Halving
+the element size moves these by 4% at most.
+
+| Shape | Lowest frequency, Hz |
+|---|---|
+| Ladder frame | 43.8 |
+| Ladder with a flat floor | 14.0 |
+| Ladder with a pleated floor | 9.7 |
+| Closed box, 1 mm sheet | 3.2 |
+| Closed box with 25 mm tubes at the joints | 22.9 |
+| Open tray | 0.9 |
+| Crude car body, with or without its roof or bulkheads | 14.0 |
+| Same, sheet filling both screens | 11.8 |
+
+- **The lowest frequency says little about a body with flat panels.** The floor drums
+  at 14 Hz long before the car body bends or twists, so taking the roof off leaves
+  the figure alone while twist stiffness falls to a fifth. With sheet
+  four times as thick the floor stops drumming first, and the roof does matter:
+  39 Hz with it, 22 without. The solver cannot yet pick those modes out of the
+  body as built.
+- **A flat floor makes a ladder frame worse here**, 44 to 14 Hz, having added nothing
+  to its stiffness.
+- **The pleated floor drums lower than the flat one.** Its pleats are free to
+  move at each crossmember, where only the middle one is joined. That is an oversight
+  in the shape, and the frequency solve is what showed it. With every other fold
+  joined to the crossmembers it goes from 9.7 to 40.5 Hz.
+- **A wrong answer was called trustworthy, and is fixed.** The first version started
+  every search slightly below zero so that a free body could be solved. For a very
+  thin sheet that offset swamped the answer: 35 to 40 times too high, with every
+  check passing. Held structures now start at zero, and a free one is flagged when
+  its frequency is too close to the offset.
+
 ## 2026-12-27: published sheet structures
 
 Details in [`published_structures.md`](published_structures.md).

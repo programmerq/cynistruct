@@ -15,9 +15,7 @@
 //           the same force working through twist, P (Iy + Iz) / A
 //
 // A member not lying in a sheet's mesh is cut into four, so that it can bow
-// between its ends. The factors come from a block Krylov (Lanczos) iteration on
-// K^-1 G, and are then checked by counting: K - f G has as many negative pivots
-// as there are factors below f, so a missed mode shows.
+// between its ends. modes.hpp finds the factors and counts that none was missed.
 //
 // What this deliberately does NOT do:
 //   - sideways buckling of a beam in bending: only axial force counts in a
@@ -37,18 +35,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <optional>
 #include <cstdio>
-#include <random>
-#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
-#include "loadpath/eigensolver.hpp"
 #include "loadpath/model_io.hpp"
+#include "loadpath/modes.hpp"
 #include "loadpath/panel_buckling.hpp"
 #include "loadpath/report.hpp"
 #include "loadpath/solver.hpp"
@@ -61,14 +55,11 @@ struct BucklingMode {
   Vector shape;        // global DOFs of Buckling::model, largest translation 1
 };
 
-struct Buckling {
-  Model model;                      // the model with its members cut up
-  std::vector<MemberId> parent;     // piece -> index in the original members
+struct Buckling : CutModel {
   std::vector<BucklingMode> modes;  // lowest factor first; empty if none exists
   std::size_t below = 0;            // factors counted below the last of `modes`
   std::size_t missed = 0;           // how many of those `modes` lacks
   bool converged = false;           // every residual below the tolerance
-  std::size_t taperedMembers = 0;   // left as one element each
   bool trustworthy() const { return converged && missed == 0; }
 };
 
@@ -111,79 +102,14 @@ inline Matrix shellGeometricStiffness(const ShellGeometry& g, const std::array<S
 
 namespace detail_buckling {
 
-// The model without its loads, members cut into `pieces`. tension[i] is the axial
-// force at each end of piece i.
-inline void cutMembers(const Model& m, const Result& r, int pieces, Buckling& out,
-                       std::vector<std::array<double, 2>>& tension) {
-  Model& c = out.model;
-  c = m;
-  c.members.clear();
-  c.loads.clear();
-  c.memberLoads.clear();
-  c.memberStrains.clear();
-  c.shellLoads.clear();
-  for (BoundaryCondition& bc : c.bcs) bc.prescribed = {};
-  std::set<std::pair<NodeId, NodeId>> meshed;
-  for (const Shell& s : m.shells)
-    for (std::size_t k = 0; k < 4; ++k) {
-      const NodeId a = s.nodes[k], b = s.nodes[(k + 1) % 4];
-      meshed.insert({std::min(a, b), std::max(a, b)});
-    }
-  NodeId next = 0;
-  for (const Node& n : m.nodes) next = std::max(next, n.id + 1);
-  for (std::size_t i = 0; i < m.members.size(); ++i) {
-    const Member& mem = m.members[i];
-    const Vector& f = r.memberForces[i].fLocal;
-    const bool tapered = mem.sectionEnd.has_value();
-    out.taperedMembers += tapered;
-    const bool whole = tapered || meshed.count({std::min(mem.fromNode, mem.toNode), std::max(mem.fromNode, mem.toNode)});
-    const int n = whole ? 1 : pieces;
-    const Node a = findNode(m, mem.fromNode), b = findNode(m, mem.toNode);
-    NodeId from = mem.fromNode;
-    for (int k = 0; k < n; ++k) {
-      Member p = mem;
-      p.id = static_cast<MemberId>(c.members.size());
-      p.fromNode = from;
-      if (k + 1 < n) {
-        const double s = double(k + 1) / n;
-        Node mid = a;
-        mid.id = next++;
-        mid.x = a.x + s * (b.x - a.x);
-        mid.y = a.y + s * (b.y - a.y);
-        mid.z = a.z + s * (b.z - a.z);
-        c.nodes.push_back(mid);
-        p.toNode = mid.id;
-      }
-      from = p.toNode;
-      if (p.joint.has_value() && n > 1) {
-        if (k > 0) p.joint->end1 = EndSprings{};
-        if (k + 1 < n) p.joint->end2 = EndSprings{};
-        if (p.joint->allRigid()) p.joint.reset();
-      }
-      c.members.push_back(p);
-      out.parent.push_back(static_cast<MemberId>(i));
-      auto force = [&](int e) { return -f[0] * (n - e) / n + f[6] * e / n; };
-      tension.push_back({force(k), force(k + 1)});
-    }
-  }
-}
-
-inline void axpy(double s, const Vector& x, Vector& y) {
-  for (std::size_t i = 0; i < y.size(); ++i) y[i] += s * x[i];
-}
-
 }  // namespace detail_buckling
 
 // The lowest `count` buckling factors of `m` under its own loads. `r` is
 // solve(m). Throws where solve() would.
 inline Buckling buckle(const Model& m, const Result& r, std::size_t count = 3, int pieces = 4) {
   using namespace detail_buckling;
-  constexpr double kTol = 1e-6;           // residual; the factor's error is its square
-  constexpr std::size_t kBlock = 4, kMaxBasis = 240;
-  if (count < 1 || count > 20) throw std::runtime_error("buckle: ask for 1 to 20 modes");
   Buckling out;
-  std::vector<std::array<double, 2>> tension;
-  cutMembers(m, r, pieces, out, tension);
+  static_cast<CutModel&>(out) = cutMembers(m, pieces);
   const Model& c = out.model;
   const DofMap dm(c);
   const std::vector<ElementCache> cache = buildElements(c);
@@ -196,7 +122,9 @@ inline Buckling buckle(const Model& m, const Result& r, std::size_t count = 3, i
     const Node &a = findNode(c, mem.fromNode), &b = findNode(c, mem.toNode);
     const Section& s = findSection(c, mem.section);
     const double L = vnorm({b.x - a.x, b.y - a.y, b.z - a.z});
-    const Matrix local = beamGeometricStiffness(tension[i][0], tension[i][1], L, (s.Iy + s.Iz) / s.A);
+    const Vector& f = r.memberForces[static_cast<std::size_t>(out.parent[i])].fLocal;
+    auto tension = [&](double at) { return -f[0] * (1 - at) + f[6] * at; };
+    const Matrix local = beamGeometricStiffness(tension(out.span[i][0]), tension(out.span[i][1]), L, (s.Iy + s.Iz) / s.A);
     g.push_back(globalStiffness(local, cache[i].toBeam * cache[i].T));
   }
   for (std::size_t i = 0; i < shells.size(); ++i)
@@ -204,148 +132,18 @@ inline Buckling buckle(const Model& m, const Result& r, std::size_t count = 3, i
   const System sys = buildSystem(c, dm, cache, shells);
   for (std::size_t e = 0; e < g.size(); ++e) sys.toFrame(g[e], sys.maps[e]);
 
-  const std::size_t nf = sys.first.size();
-  auto assemble = [&](double shift) {  // K - shift G = K + shift Kg
-    Skyline A(sys.first);
-    for (std::size_t e = 0; e < g.size(); ++e)
-      for (std::size_t i = 0; i < sys.maps[e].size(); ++i)
-        for (std::size_t j = 0; j < sys.maps[e].size(); ++j) {
-          const std::size_t a = sys.eq[sys.maps[e][i]], b = sys.eq[sys.maps[e][j]];
-          if (a != System::kNone && b != System::kNone && b <= a) A.add(a, b, sys.kElem[e](i, j) + shift * g[e](i, j));
-        }
-    return A;
-  };
-  auto timesG = [&](const Vector& v) {
-    Vector y(nf, 0.0);
-    for (std::size_t e = 0; e < g.size(); ++e) {
-      const auto& map = sys.maps[e];
-      for (std::size_t i = 0; i < map.size(); ++i) {
-        const std::size_t a = sys.eq[map[i]];
-        if (a == System::kNone) continue;
-        double s = 0;
-        for (std::size_t j = 0; j < map.size(); ++j)
-          if (sys.eq[map[j]] != System::kNone) s += g[e](i, j) * v[sys.eq[map[j]]];
-        y[a] -= s;
-      }
-    }
-    return y;
-  };
-  Skyline K = assemble(0.0);
-  K.factor();
-
-  // V is orthonormal in K; KV and GV are carried along with it.
-  std::vector<Vector> V, KV, GV;
-  auto keep = [&](Vector w, Vector kw) {
-    const double before = std::sqrt(std::max(0.0, dot(w, kw)));
-    for (int pass = 0; pass < 2; ++pass)
-      for (std::size_t i = 0; i < V.size(); ++i) {
-        const double s = -dot(KV[i], w);
-        axpy(s, V[i], w);
-        axpy(s, KV[i], kw);
-      }
-    const double norm = std::sqrt(std::max(0.0, dot(w, kw)));
-    if (!(norm > 1e-9 * before) || before == 0.0) return;
-    for (double& x : w) x /= norm;
-    for (double& x : kw) x /= norm;
-    GV.push_back(timesG(w));
-    V.push_back(std::move(w));
-    KV.push_back(std::move(kw));
-  };
-  std::mt19937 rng(20261227);
-  for (std::size_t b = 0; b < kBlock; ++b) {
-    Vector f(nf);
-    for (std::size_t i = 0; i < nf; ++i) f[i] = (double(rng()) / 4294967296.0 - 0.5);
-    Vector start = timesG(K.solve(f));
-    if (dot(start, start) == 0.0) continue;
-    keep(K.solve(start), start);
-  }
-  std::vector<double> mu;                 // 1 / factor, largest first
-  std::vector<Vector> ritz;               // their coefficients on V
-  std::vector<double> residual;
-  std::size_t done = 0;
-  for (int step = 1; !V.empty(); ++step) {
-    const std::size_t have = V.size();
-    const bool grown = have > done && have < kMaxBasis;
-    for (; done < have && grown; ++done) keep(K.solve(GV[done]), GV[done]);
-    const bool full = V.size() == have || V.size() >= kMaxBasis;
-    if (step % 4 && !full) continue;
-    const std::size_t n = V.size();
-    Matrix H(n, n);
-    for (std::size_t i = 0; i < n; ++i)
-      for (std::size_t j = 0; j <= i; ++j) H(i, j) = H(j, i) = dot(V[i], GV[j]);
-    const SymEig eig = jacobiEigenSymmetric(H, 1e-13);
-    std::vector<std::size_t> order(n);
-    double biggest = 0;
-    for (std::size_t i = 0; i < n; ++i) order[i] = i, biggest = std::max(biggest, std::fabs(eig.values[i]));
-    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return eig.values[a] > eig.values[b]; });
-    mu.clear(), ritz.clear(), residual.clear();
-    out.converged = true;
-    for (std::size_t k = 0; k < std::min(count, n); ++k) {
-      const double v = eig.values[order[k]];
-      if (!(v > 1e-9 * biggest)) break;  // the rest never buckle
-      Vector x(nf, 0.0), gx(nf, 0.0), y(n);
-      for (std::size_t i = 0; i < n; ++i) {
-        y[i] = eig.vectors(i, order[k]);
-        axpy(y[i], V[i], x);
-        axpy(y[i], GV[i], gx);
-      }
-      Vector kr = gx;  // K times the residual
-      for (std::size_t i = 0; i < n; ++i) axpy(-v * y[i], KV[i], kr);
-      const double e = std::sqrt(std::max(0.0, dot(kr, K.solve(kr)))) / v;
-      out.converged = out.converged && e < kTol;
-      mu.push_back(v);
-      residual.push_back(e);
-      ritz.push_back(std::move(x));
-    }
-    if (full || (out.converged && mu.size() == count)) break;
-  }
-  if (V.empty()) out.converged = true;  // nothing carries force
-
-  for (std::size_t k = 0; k < mu.size(); ++k) {
-    BucklingMode mode;
-    mode.factor = 1 / mu[k];
-    mode.residual = residual[k];
-    mode.shape.assign(dm.nDof(), 0.0);
-    for (std::size_t d = 0; d < dm.nDof(); ++d)
-      if (sys.eq[d] != System::kNone) mode.shape[d] = ritz[k][sys.eq[d]];
-    double top = 0;
-    for (std::size_t n = 0; n < dm.nNodes(); ++n) {
-      sys.toGlobal(n, &mode.shape[6 * n]);
-      for (std::size_t d = 0; d < 3; ++d)
-        if (std::fabs(mode.shape[6 * n + d]) > std::fabs(top)) top = mode.shape[6 * n + d];
-    }
-    if (top != 0)
-      for (double& x : mode.shape) x /= top;
-    out.modes.push_back(std::move(mode));
-  }
-
-  // Count what lies below the last factor found, less a hair.
-  if (!out.modes.empty()) {
-    const double below = out.modes.back().factor * (1 - 1e-5);
-    std::size_t found = 0;
-    for (const BucklingMode& mode : out.modes) found += mode.factor < below;
-    out.below = assemble(below).countNegative();
-    out.missed = out.below > found ? out.below - found : 0;
-  }
+  for (Matrix& k : g)  // G = -Kg
+    for (std::size_t i = 0; i < k.rows(); ++i)
+      for (std::size_t j = 0; j < k.cols(); ++j) k(i, j) = -k(i, j);
+  EigenModes found = lowestModes(sys, g, count);
+  for (EigenMode& e : found.modes) out.modes.push_back({e.value, e.residual, std::move(e.shape)});
+  out.below = found.below;
+  out.missed = found.missed;
+  out.converged = found.converged;
   return out;
 }
 
 // Where a mode moves most: a node, or the member that bows.
-inline std::string bucklingPlace(const ModelDoc& doc, const Buckling& b, const BucklingMode& mode) {
-  std::size_t where = 0;
-  double top = -1;
-  for (std::size_t n = 0; n < b.model.nodes.size(); ++n) {
-    double q = 0;
-    for (std::size_t d = 0; d < 3; ++d) q += mode.shape[6 * n + d] * mode.shape[6 * n + d];
-    if (q > top * (1 + 1e-9)) top = q, where = n;
-  }
-  if (where < doc.nodeLabel.size()) return "node " + doc.nodeLabel[where];
-  for (std::size_t i = 0; i < b.model.members.size(); ++i)
-    if (b.model.members[i].toNode == b.model.nodes[where].id)
-      return "member " + doc.memberLabel[static_cast<std::size_t>(b.parent[i])];
-  return "?";
-}
-
 // Panels too coarsely meshed to show the buckle their own estimate
 // (panel_buckling.hpp) puts below the first factor found. With one of these the
 // factors can be many times too high.
@@ -364,7 +162,7 @@ inline std::string bucklingText(const ModelDoc& doc, const Result& r, const Buck
   if (b.modes.empty()) o << "no buckling: this load compresses nothing that can give way\n";
   else o << "buckling factors on this load, and where each shape moves most:\n";
   for (const BucklingMode& m : b.modes) {
-    std::snprintf(s, sizeof s, "  %-12.5g %s\n", m.factor, bucklingPlace(doc, b, m).c_str());
+    std::snprintf(s, sizeof s, "  %-12.5g %s\n", m.factor, modePlace(doc, b, m.shape).c_str());
     o << s;
   }
   if (!b.modes.empty() && b.modes[0].factor < 1.0)
@@ -390,7 +188,7 @@ inline std::string bucklingJson(const ModelDoc& doc, const Result& r, const Buck
     << ",\"coarse_panels\":" << coarsePanels(doc, r, b).size() << ",\"modes\":[";
   for (std::size_t k = 0; k < b.modes.size(); ++k) {
     const BucklingMode& m = b.modes[k];
-    o << (k ? "," : "") << "{\"factor\":" << jnum(m.factor) << ",\"at\":\"" << jesc(bucklingPlace(doc, b, m))
+    o << (k ? "," : "") << "{\"factor\":" << jnum(m.factor) << ",\"at\":\"" << jesc(modePlace(doc, b, m.shape))
       << "\",\"shape\":{";
     for (std::size_t n = 0; n < doc.model.nodes.size(); ++n) {
       o << (n ? "," : "") << "\"" << jesc(doc.nodeLabel[n]) << "\":[";
