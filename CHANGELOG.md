@@ -44,6 +44,9 @@ extend this code, and nothing in this repository refers to it.
 
 - Two more published structures, both buckled in a test: a NACA box stiffened by
   posts and NACA stringer panels.
+- `--frequencies` finds natural frequencies, held or free. The NASA TM-4371 truss
+  now carries its masses, and its six measured frequencies are matched within 2.5%.
+- `--modes` now refuses anything but 1 to 20.
 - `experiments/`: fourteen invented structures and a thickness sweep, with what they
   showed in `docs/findings.md`.
 

@@ -25,6 +25,7 @@
 #include "loadpath/loadcases.hpp"
 #include "loadpath/model_io.hpp"
 #include "loadpath/buckling.hpp"
+#include "loadpath/frequencies.hpp"
 #include "loadpath/report.hpp"
 #include "loadpath/scenario_cases.hpp"
 #include "loadpath/standalone_svg.hpp"
@@ -72,6 +73,9 @@ int usage() {
       "                           [--modes <n>] [--joints-lib f]\n"
       "                           the factors on the load at which the structure\n"
       "                           buckles (linear), lowest first; text + JSON.\n"
+      "       loadpath --frequencies <model.yaml> [--modes <n>] [--joints-lib f]\n"
+      "                           natural frequencies in Hz and their shapes, with the\n"
+      "                           deck's supports or none; loads ignored; text + JSON.\n"
       "       loadpath --section \"{shape: rect_tube, h_mm: 60, b_mm: 40, t_mm: 3}\"\n"
       "                           print a section's stiffness properties and stress\n"
       "                           factors; the braces take what a deck's sections: do.\n"
@@ -124,9 +128,9 @@ int main(int argc, char** argv) {
   std::string modelPath, caseName, outPrefix, genPath, jointsOverride, sectionSpec;
   std::string jointsLib, outDir = "reports", payoffCaseList, combinationId;
   bool haveLoad = false, haveG = false, haveSwr = false;
-  bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false, wantBuckling = false;
+  bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false, wantBuckling = false, wantFrequencies = false;
   double load = 0.0, gMag = 0.0, swr = 0.0;
-  int modes = 3;        // --buckling: how many factors
+  int modes = 0;        // --buckling, --frequencies: how many; 0 for the default
   int expectedRbm = 6;  // --diagnose: intended zero-energy mode count, support-free deck
 
   for (int i = 1; i < argc; ++i) {
@@ -148,7 +152,11 @@ int main(int argc, char** argv) {
     else if (a == "--diagnose" || a == "--check") wantDiagnose = true;
     else if (a == "--solve") wantSolve = true;
     else if (a == "--buckling") wantBuckling = true;
-    else if (a == "--modes") modes = std::stoi(next("--modes"));
+    else if (a == "--frequencies") wantFrequencies = true;
+    else if (a == "--modes") {
+      modes = std::stoi(next("--modes"));
+      if (modes < 1 || modes > 20) { std::fprintf(stderr, "error: --modes must be 1 to 20\n"); return 2; }
+    }
     else if (a == "--combination") combinationId = next("--combination");
     else if (a == "--expected-rbm") expectedRbm = std::stoi(next("--expected-rbm"));
     else if (a == "--out-dir") outDir = next("--out-dir");
@@ -243,7 +251,6 @@ int main(int argc, char** argv) {
     if (modelPath.empty()) { std::fprintf(stderr, "error: --buckling needs a model.yaml\n"); return usage(); }
     try {
       if (!caseName.empty() && !combinationId.empty()) throw std::runtime_error("give --case or --combination, not both");
-      if (modes < 1) throw std::runtime_error("--modes must be at least 1");
       JointLibrary lib;
       bool haveLib = false;
       if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
@@ -270,9 +277,30 @@ int main(int argc, char** argv) {
         res = solve(doc.model);
         requireTrustworthy(doc, doc.model, res);
       }
-      const Buckling b = buckle(doc.model, res, static_cast<std::size_t>(modes));
+      const Buckling b = buckle(doc.model, res, modes ? static_cast<std::size_t>(modes) : 3);
       std::printf("%s\n%s\n", bucklingText(doc, res, b).c_str(), bucklingJson(doc, res, b).c_str());
       return b.trustworthy() ? 0 : 1;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "error: %s\n", e.what());
+      return 1;
+    }
+  }
+
+  // Natural frequencies: the deck's own supports, no loads.
+  if (wantFrequencies) {
+    if (modelPath.empty()) { std::fprintf(stderr, "error: --frequencies needs a model.yaml\n"); return usage(); }
+    if (!caseName.empty() || !combinationId.empty()) {
+      std::fprintf(stderr, "error: --frequencies ignores loads, so takes no --case or --combination\n");
+      return 2;
+    }
+    try {
+      JointLibrary lib;
+      bool haveLib = false;
+      if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
+      const ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
+      const Vibration v = vibrate(doc.model, modes ? static_cast<std::size_t>(modes) : 6);
+      std::printf("%s\n%s\n", vibrationText(doc, v).c_str(), vibrationJson(doc, v).c_str());
+      return v.trustworthy() ? 0 : 1;
     } catch (const std::exception& e) {
       std::fprintf(stderr, "error: %s\n", e.what());
       return 1;
