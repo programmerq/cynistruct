@@ -11,7 +11,7 @@ Three skills in `.claude/skills/` cover the recurring tasks:
 
 ## The five things that get this project wrong
 
-1. **Verified is not validated.** Six decks in `models/published/` are compared
+1. **Verified is not validated.** Six structures in `models/published/` are compared
    with measurements: five bolted trusses and an aircraft box. **None is a welded
    frame or a vehicle.** Say "compared with measurement" and name the case; never
    write "validated" about this solver. `docs/TODO.md` item 0.
@@ -40,7 +40,7 @@ Three skills in `.claude/skills/` cover the recurring tasks:
 ## Build
 
 ```bash
-make test        # 45 tests, under a second. No dependencies, no network.
+make test        # 46 tests, under a second. No dependencies, no network.
 ```
 
 ## Conventions

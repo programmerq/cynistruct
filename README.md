@@ -46,14 +46,15 @@ deliberate mutations injected to prove the test can actually fail:
 
 ### Against structures that were built and tested
 
-`models/published/` rebuilds eight published structures. Six were load tested,
+`models/published/` rebuilds eight published structures in nine decks. Six were load tested,
 and `tests/test_published_structures.cpp` compares each with the printed result:
 
 | Structure | Against the authors' model | Against their measurement |
 |---|---|---|
 | NASA CR-4461, four ten-bay trusses | within 0.5%, one at 1.7% | bending 2 to 12% too stiff; twist 7.5% mean error |
 | NASA TM-4371, eight-bay truss | 1 to 6% stiffer | 1 to 6% too stiff |
-| NACA TN 872 / 953, riveted monocoque box in torsion | within 1.1% | 10% too stiff |
+| NACA TN 872 / 953, riveted monocoque box in torsion, skin as crossed diagonals | within 1.1% | 10% too stiff |
+| the same box, skin as sheet | skin shear stress within 2% | within 1%; 7% too soft without its end covers |
 
 The box is the nearest thing found to a unibody test article. It is an aircraft
 part; no car body with published geometry and a measured stiffness turned up.
@@ -88,7 +89,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (45 tests, a second or so)
+make test                  # build + run the whole suite (46 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -248,6 +249,36 @@ yield. Members whose section is bare numbers report `null`, as do tapered ones.
 warping of open sections are not checked, so a low share of yield does not mean
 a member is strong enough (`include/loadpath/member_stress.hpp`).
 
+### Sheet metal
+
+A sheet is a panel between four nodes, meshed for you:
+
+```yaml
+panels:
+  - {id: floor, corners: [a, b, c, d], mesh: [8, 4], t_mm: 1.2, material: steel}
+shell_loads:
+  - {panel: floor, pressure: 0.002}          # MPa along the normal; or wx/wy/wz
+members:
+  - {id: rib, from: a, to: b, section: hat, material: steel, offset_mm: [0, 0, -15]}
+```
+
+- `mesh` is the number of elements along a-b and along a-d.
+- Panels that share two corners are joined all along that edge.
+- A member between two corners of a meshed edge is split to follow it.
+  `offset_mm` sets it off the sheet on rigid links.
+- Single four-node elements can be given under `shells:`.
+- Reports give each element's forces, moments and peak von Mises stress.
+
+Three things to know (`include/loadpath/shell_element.hpp`,
+`include/loadpath/panel_mesh.hpp`):
+
+- **Buckling is not modelled.** Once thin sheet buckles, the real thing is softer.
+- **Do not end a beam at one node of a sheet if it carries a moment in the
+  sheet's plane.** That joint has no size and softens without limit as the mesh
+  is refined. Run the beam into the sheet through several nodes.
+- Keep element corners near 90 degrees. Tapered ones are far too stiff when bent
+  in their own plane.
+
 ### Member-end joint springs (`joint:`)
 
 Each member end can carry 6-DOF linear joint springs. A member with no `joint:`
@@ -371,6 +402,8 @@ the most useful thing you can send.
 | `data/joints.yaml` | joint-class library, provenance-tagged per DOF |
 | `include/loadpath/section_shape.hpp` | section dimensions → stiffness properties and stress factors |
 | `include/loadpath/member_stress.hpp` | peak axial + bending + torsion stress in a member |
+| `include/loadpath/shell_element.hpp` | four-node shell for sheet metal |
+| `include/loadpath/panel_mesh.hpp` | a panel between four nodes → a mesh of shells |
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |

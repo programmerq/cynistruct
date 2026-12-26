@@ -10,8 +10,8 @@ how hard it is. Everything here is an open invitation.
 **This solver is verified, not validated.**
 
 Ten published reference answers for idealised textbook frames are reproduced,
-several to floating-point precision. Since 2026-12-24 six decks are also compared
-with structures that were built, loaded and measured
+several to floating-point precision. Since 2026-12-24 six structures are also compared
+that were built, loaded and measured
 ([`published_structures.md`](published_structures.md)): five NASA trusses and a
 riveted NACA box. The solver lands within about 12%, about as close as the authors'
 own models.
@@ -96,12 +96,15 @@ compliance block per member end (`joint_condensation.hpp`, `joint_springs.md`
 bodies named rather than read as mechanisms (`diagnostics.hpp`); and a skyline
 `LDLᵀ` solve under a reverse Cuthill-McKee ordering (`skyline.hpp`). The B2
 diagnostics still factor the dense `K`, so they suit decks of hundreds of
-members, not tens of thousands. What remains:
+members, not tens of thousands. Sheet metal has a four-node shell
+(`shell_element.hpp`) and a panel mesher (`panel_mesh.hpp`). What remains:
 
 | Gap | Detail | Why it is not done |
 |---|---|---|
 | **Curved elements** | No `POU_C_T` equivalent; a bend must be discretised as straight segments | A new element formulation, with its own reference cases to verify against. A faceted bend converges to the curved answer as the segments shorten, so the gap costs mesh size, not correctness |
-| **Shear panels** | Sheet-metal skin has no element of its own. Crossed diagonals of equal shear stiffness stand in for it and reproduce the NACA box's twist, but give no skin stress and no buckling | A new element and its own reference cases; the box is ready to test one against |
+| **Sheet buckling** | A linear sheet stays stiff past the load that buckles it, and nothing warns yet | Next: a closed-form check per panel, then a linear buckling solve |
+| **Laminates and sandwich panels** | The shell element already reads a layered stiffness (`ShellStiffness`), but only a uniform sheet can be given | Needs layer input, per-layer stress and a failure check, each with a reference |
+| **Tapered sheet elements bent in their plane** | A strip of 45-degree trapezoids gives 5% of the right deflection (`test_shell_element`) | A known failing of this element family. Mesh with near-square corners |
 | **Warping (7th DOF)** | Open thin-walled sections transmit warping through a corner; a 12-DOF element cannot see it, so pure torsion through a corner is over-stiff. Interim mitigation is a torsional knockdown at the junction | A 14-DOF element, plus a rule for how much warping each joint detail transmits. That rule depends on the joint geometry and has no published reference answer here to check it against |
 
 ---

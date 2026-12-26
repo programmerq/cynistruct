@@ -131,6 +131,11 @@ target_compile_definitions(test_published_structures PRIVATE
   LOADPATH_PUBLISHED_DIR="${CMAKE_CURRENT_SOURCE_DIR}/models/published")
 add_test(NAME test_published_structures COMMAND test_published_structures)
 
+add_executable(test_shell_element tests/test_shell_element.cpp)
+target_link_libraries(test_shell_element PRIVATE loadpath)
+target_include_directories(test_shell_element PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+add_test(NAME test_shell_element COMMAND test_shell_element)
+
 add_executable(test_section_shape tests/test_section_shape.cpp)
 target_link_libraries(test_section_shape PRIVATE loadpath)
 target_include_directories(test_section_shape PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)

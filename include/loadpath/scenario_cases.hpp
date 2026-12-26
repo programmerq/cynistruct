@@ -274,6 +274,9 @@ inline CaseResult runScenario(const ModelDoc& doc, LoadCase which,
   for (const MemberLoad& ml :
        selfWeightMemberLoads(base, {accel * dir[0], accel * dir[1], accel * dir[2]}))
     m.memberLoads.push_back(ml);
+  for (const ShellLoad& sl :
+       selfWeightShellLoads(base, {accel * dir[0], accel * dir[1], accel * dir[2]}))
+    m.shellLoads.push_back(sl);
   cr.loadNodes = loaded;
 
   cr.result = solve(m);

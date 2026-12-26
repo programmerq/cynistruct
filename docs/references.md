@@ -103,6 +103,15 @@ statements are **not** reproduced here.
 | **NASTRAN-95** demonstration problems | None — the paired `.out` is NASTRAN's own output, so agreement would be code-to-code | **open** (NASA Open Source Agreement v1.3); **not used** for exactly that reason |
 | **Cast3M** case classification | The `VALID EXAC` / `VALID REFE` / `VERIF` reference-strength taxonomy used throughout this repository is Cast3M's, from its published classification document | free for teaching and public research only; the taxonomy is credited wherever used |
 
+### Sheet element
+
+| Source | Where it is used | Access |
+|---|---|---|
+| **Dvorkin, E. N. & Bathe, K. J.** (1984). *A continuum mechanics based four-node shell element for general non-linear analysis.* Engineering Computations **1**(1), 77-88. https://doi.org/10.1108/eb023562 | Transverse shear in `shell_element.hpp`. Not opened: implemented from the method as widely restated, so no equation numbers | paywalled |
+| **Taylor, R. L., Beresford, P. J. & Wilson, E. L.** (1976). *A non-conforming element for stress analysis.* Int. J. Numer. Methods Eng. **10**, 1211-1219. https://doi.org/10.1002/nme.1620100602 | In-plane bending modes. Not opened, as above | paywalled |
+| **Hughes, T. J. R. & Brezzi, F.** (1989). *On drilling degrees of freedom.* Comput. Methods Appl. Mech. Eng. **72**, 105-121. https://doi.org/10.1016/0045-7825(89)90124-2 | The drilling penalty. Not opened, as above | paywalled |
+| **MacNeal, R. H. & Harder, R. L.** (1985). *A proposed standard set of problems to test finite element accuracy.* Finite Elements in Analysis and Design **1**(1), 3-20. https://doi.org/10.1016/0168-874X(85)90003-4 | Every problem in `tests/test_shell_element.cpp` (C) and its patch tests (Table 2). Read from excerpts of a third-party copy, with the answers checked against a second document that restates them | paywalled |
+
 ### Section properties
 
 | Source | Where it is used | Access |

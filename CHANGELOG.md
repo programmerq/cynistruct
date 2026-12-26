@@ -28,6 +28,16 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-27 — sheet metal
+
+- A four-node shell element: `shells:`, `shell_loads:`, and `panels:`, which mesh
+  a sheet between four nodes and join it to its neighbours and stiffeners.
+- Members take `offset_mm`, to sit a stiffener off a sheet.
+- Sheets count in mass, self-weight, combinations, diagnostics, reports and
+  pictures. The JSON gains `shells` when a deck has any.
+- The NACA box is rebuilt with its skins as sheet and compared with its test.
+- Linear only: nothing yet warns when a sheet is past its buckling load.
+
 ## 2026-12-25 — section shapes and combined stress
 
 - Sections can be given as a shape (`round_tube`, `round_bar`, `rect_tube`,
