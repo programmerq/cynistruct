@@ -1,0 +1,98 @@
+# Findings log
+
+What was learned by running things, failures included. Newest first. Each entry
+says how to repeat it. The shapes are invented; none is a real structure.
+
+## 2026-12-27: invented shapes and sheet metal
+
+Repeat with `python3 experiments/shapes.py` and `python3 experiments/box_sweep.py`
+after `make`. Every shape is steel, 2400 x 1200 mm. "First buckle" is the factor on
+the load: 1000 N m of twist, or 5000 N at mid-span.
+
+| Shape | kg | Twist, N m/deg | Bend, N/mm | First buckle, twist | First buckle, bend |
+|---|---|---|---|---|---|
+| Ladder frame | 49.5 | 1,500 | 1,100 | none | none |
+| Ladder with crossed tubes | 67.7 | 1,690 | 1,140 | none | none |
+| Ladder with a flat floor | 67.6 | 1,500 | 1,100 | none | none |
+| Ladder with a pleated floor | 70.6 | 1,510 | 1,440 | 49 | 17 |
+| Slotted upright sheets, no skin | 26.8 | 1 | 890 | 0.11 | 0.10 |
+| Open tray, 1 mm sheet | 39.6 | 0.4 | 7,380 | 0.56 | 0.06 |
+| Closed box, 1 mm sheet | 62.2 | 87,000 | 18,600 | 0.85 | 0.15 |
+| Closed box, both ends open | 56.5 | 5 | 17,600 | 0.30 | 0.15 |
+| Closed box with 25 mm tubes at the joints | 84.3 | 94,500 | 23,300 | 4.9 | 1.1 |
+| Crude car body, door openings open | 97.1 | 7,560 | 3,670 | 0.97 | 0.44 |
+| Same, no roof | 82.8 | 1,560 | 1,890 | 3.8 | 0.61 |
+| Same, no bulkheads | 88.8 | 3,860 | 3,660 | 1.3 | 0.44 |
+| Same, sheet filling both screens | 106.4 | 38,000 | 3,680 | 0.83 | 0.44 |
+
+Buckling factors come from 75 mm elements. On half that size the body's fall by
+about 12% and the ribbed box's by 7 to 11%. The stiffnesses move by under 4%.
+
+**What the shapes say**
+
+1. **Closing the box is everything in twist.** The lid adds 57% to the tray's mass
+   and multiplies its twist stiffness by about 200,000. Bredt's formula
+   gives 99,000 for the closed box; the solver gives 87,000, lower because its end
+   sheets give a little.
+2. **A closed box with no ends is almost as floppy as the open tray.** Its cross-section leans
+   into a lozenge. Two thin end sheets, 5.7 kg, take it from 5 to 87,000.
+3. **A flat floor adds nothing to a ladder frame in twist or bending.** It lies in
+   the plane both motions leave alone. Sheet works in its own plane or not at all.
+4. **On the car body, the screens are worth more than the roof.** The roof takes
+   twist from 1,560 to 7,560. Filling both screens takes it to 38,000. Sheet at
+   0.8 mm stands in for bonded glass here, and glass is about a third as stiff.
+5. **Stiffer is not later to buckle.** The body without its roof buckles later in
+   twist than the body with one, because the stiffer path draws the load.
+6. **Several shapes buckle under modest loads.** The plain 1 mm box folds at 15% of
+   the bending load. Its stiffness figure is an upper bound that never applies.
+
+**Stiffness per kilogram** (`box_sweep.py`)
+
+- Without a buckling check, the plain box gives 1,399 N m/deg per kg at every sheet
+  thickness from 0.5 to 2 mm. A sweep on that number would pick foil.
+- Of the 20 combinations, 9 carry both loads. The lightest is 84 kg, 1 mm sheet
+  with 25 mm tubes, and it only just holds: at 37.5 mm elements its factor drops
+  from 1.06 to 0.98. **Treat it as failing.** The next lightest, 98 kg with 40 mm
+  tubes, reads 1.2 on the 75 mm mesh and was not refined.
+- Tubes along the joints add 4 to 19% to twist stiffness and multiply both buckling
+  loads by at least 3.5.
+
+**What went wrong, or nearly did**
+
+- **The panel estimate is unsafe where a panel's edge is free.** On the slotted
+  sheets it says 0.99 in twist; the solve says 0.11. Reports do name the loose edge,
+  but the number still looks usable. The same happens on the plain box, 1.67
+  against 0.85, where flat sheets meet with no stiffener between them.
+- **It is far too safe in the other direction on the ribbed box in bending:** 0.28
+  against 1.06. It applies the worst stress in a panel to all of it, and the load
+  goes in at points. The estimate is a prompt to run `--buckling`, not a substitute.
+- **A coarse mesh can hide buckling completely.** The first solve of the NACA box
+  covers gave 778,000 in-lbf where a fine mesh gives 57,000. That is why
+  `MESH TOO COARSE` exists.
+- **A beam that ends at one node of a sheet has no real stiffness there.** It
+  softens without limit as the mesh is refined, if it carries a moment in the
+  sheet's plane. Two of the shapes load a sheet at a point, so their bending
+  figures drift down slowly for a related reason.
+- **Neighbouring panels must agree on their shared edge.** The first car body was
+  refused for this. The error named the edge, and the script now works the counts out.
+
+A band with one side and one edge (`mobius`) also runs without trouble: 1.5 times
+the bending load to buckle it. Nothing in the element needs a sheet to have an
+inside and an outside.
+
+## 2026-12-27: published sheet structures
+
+Details in [`published_structures.md`](published_structures.md).
+
+| Structure | Ours | Test |
+|---|---|---|
+| NACA riveted box, twist stiffness | 5.42e8 lbf-in² | 5.40e8 |
+| NACA riveted box, first buckle | about 52,000 in-lbf, extrapolated | 40,800 |
+| NACA post-stiffened box, first buckle | about 2.65e6 in-lbf, extrapolated | 2.47e6 |
+| NACA stringer panels, sheet buckles | about 2.05e-4 strain, extrapolated | 3.3, 2.5 and 2.0e-4 |
+
+- The first of these was within 0.4%, but leaving off one detail on the drawing
+  moves it by 7%.
+- A perfect-structure answer should be above the test. Both boxes are, by 28% for
+  the thin one and 7% for the thick one. The stringer panel is not: three
+  near-identical panels differed by 65% among themselves.

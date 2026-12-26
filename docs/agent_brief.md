@@ -59,12 +59,12 @@ precision. Every one of those seven is an **idealised textbook frame** — a por
 gable bent, a pin-jointed truss. That idealisation is exactly what makes the
 published answer exact, and exactly what makes it silent about reality.
 
-**Six structures here were built, loaded and measured**: five NASA
-trusses and a riveted NACA box, in
+**Eight structures here were built, loaded and measured**: five NASA
+trusses, two NACA boxes and a NACA stiffened panel, in
 [`published_structures.md`](published_structures.md). The solver lands within
 about 12% of measured deflection and 10% of measured torsional stiffness, close
 to the authors' own models. They are bolted, axially loaded struts and an
-aircraft box. **No welded frame and no vehicle has been compared.**
+aircraft parts. **No welded frame and no vehicle has been compared.**
 
 Never write "validated" about this solver. If you find yourself softening that
 sentence, you have found the thing this project most needs you not to do.

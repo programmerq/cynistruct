@@ -10,10 +10,10 @@ how hard it is. Everything here is an open invitation.
 **This solver is verified, not validated.**
 
 Ten published reference answers for idealised textbook frames are reproduced,
-several to floating-point precision. Since 2026-12-24 six structures are also compared
+several to floating-point precision. Eight structures are also compared
 that were built, loaded and measured
-([`published_structures.md`](published_structures.md)): five NASA trusses and a
-riveted NACA box. The solver lands within about 12%, about as close as the authors'
+([`published_structures.md`](published_structures.md)): five NASA trusses, two
+NACA boxes and a NACA stiffened panel. The solver lands within about 12%, about as close as the authors'
 own models.
 
 That narrows the gap; it does not close it. The trusses are bolted struts loaded
