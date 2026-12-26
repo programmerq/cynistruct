@@ -28,6 +28,7 @@
 #include "loadpath/member_stress.hpp"
 #include "loadpath/model_io.hpp"
 #include "loadpath/solver.hpp"
+#include "loadpath/panel_buckling.hpp"
 
 namespace loadpath {
 
@@ -278,8 +279,29 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
       o << "\n";
     }
     o << "  peak sheet stress = " << peakSheetLine(sps) << "\n";
+    std::vector<PanelCheck> checks = checkPanels(doc, res);
+    o << "\n== Sheet buckling — estimate, each panel simply supported ==\n";
+    for (const std::string& line : bucklingSummary(doc, checks)) o << "  " << line << "\n";
+    std::stable_sort(checks.begin(), checks.end(),
+                     [](const PanelCheck& a, const PanelCheck& b) { return a.factor < b.factor; });
+    const std::size_t shown = std::min<std::size_t>(checks.size(), 20);
+    if (shown)
+      o << "  lowest " << shown << " of " << checks.size()
+        << ": factor on this load, size [mm], compression x, y and shear [N/mm]\n";
+    for (std::size_t i = 0; i < shown; ++i) {
+      const PanelCheck& c = checks[i];
+      if (!std::isfinite(c.factor)) break;
+      o.precision(3);
+      o << "  " << c.label << ":  " << c.factor;
+      o.precision(1);
+      o << "  " << c.a << " x " << c.b << "  " << c.load.x << " " << c.load.y << " " << c.load.shear;
+      if (!c.looseEdge.empty()) o << "  edge " << c.looseEdge << " is not held";
+      o << "\n";
+    }
+    o << "\n";
   }
-  o << "  yielding only: buckling, welds and holes are not checked\n";
+  o << (m.shells.empty() ? "  yielding only: buckling, welds and holes are not checked\n"
+                         : "  yielding only: member buckling, welds and holes are not checked\n");
   return o.str();
 }
 
@@ -386,6 +408,15 @@ inline std::string jsonReport(const ModelDoc& doc, const Result& res) {
       o << (i ? "," : "") << "{\"id\":\"" << jesc(s.label) << "\",\"N\":" << three(s.mean.N)
         << ",\"M\":" << three(s.mean.M) << ",\"von_mises\":" << jnum(s.vonMises)
         << ",\"utilization\":" << (s.yield > 0.0 ? jnum(s.utilization()) : std::string("null")) << "}";
+    }
+    o << "],\"panels\":[";
+    const std::vector<PanelCheck> checks = checkPanels(doc, res);
+    for (std::size_t i = 0; i < checks.size(); ++i) {
+      const PanelCheck& c = checks[i];
+      o << (i ? "," : "") << "{\"id\":\"" << jesc(c.label) << "\",\"buckling_factor\":"
+        << (std::isfinite(c.factor) ? jnum(c.factor) : std::string("null"))
+        << ",\"buckled\":" << (c.buckled() ? "true" : "false")
+        << ",\"edges_held\":" << (c.looseEdge.empty() ? "true" : "false") << "}";
     }
     o << "],";
   }

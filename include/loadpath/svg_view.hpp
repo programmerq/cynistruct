@@ -201,9 +201,12 @@ inline std::string htmlReport(const ModelDoc& docIn, const CaseResult& cr) {
       << "</td><td>" << fmt(lp.length, 5) << "</td></tr>\n";
   }
   o << "</tbody></table>\n";
-  if (!doc.model.shells.empty())
+  if (!doc.model.shells.empty()) {
     o << "<p class=\"note\">Peak sheet stress (either face): "
       << peakSheetLine(shellLoadPaths(doc, cr.result)) << ".</p>\n";
+    for (const std::string& line : bucklingSummary(doc, checkPanels(doc, cr.result)))
+      o << "<p class=\"note\">" << line << "</p>\n";
+  }
   o << "<p class=\"note\">Peak member stress (axial + bending + torsion): "
     << peakStressLine(lps) << ". Yielding only; buckling, welds and holes are not checked.</p>\n";
   o << "<p class=\"note\">This visualization <b>informs and checks</b> load-path "
