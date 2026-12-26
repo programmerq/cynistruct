@@ -55,6 +55,18 @@ inline double memberSelfMassTonne(const Model& m, const Member& mem) {
   return *mat.density * A * L;
 }
 
+// Mass of one shell [tonne] = density * thickness * area; 0 with no density.
+inline double shellSelfMassTonne(const Model& m, const Shell& sh) {
+  const Material& mat = findMaterial(m, sh.material);
+  if (!mat.density.has_value() || *mat.density <= 0.0) return 0.0;
+  std::array<Vec3, 4> p{};
+  for (std::size_t i = 0; i < 4; ++i) {
+    const Node& n = findNode(m, sh.nodes[i]);
+    p[i] = {n.x, n.y, n.z};
+  }
+  return *mat.density * sh.t * shellGeometry(p).area;
+}
+
 // The assembled lumped nodal-mass model.
 struct MassModel {
   std::vector<NodeId> nodeIds;   // in DofMap (insertion) order
@@ -106,6 +118,13 @@ inline MassModel buildMassModel(const Model& m) {
     mm.nodeMass[ix[mem.toNode]] += 0.5 * ms;
   }
 
+  // (3) shells, a quarter to each corner
+  for (const Shell& sh : m.shells) {
+    const double ms = shellSelfMassTonne(m, sh);
+    mm.selfTotal += ms;
+    for (NodeId n : sh.nodes) mm.nodeMass[ix[n]] += 0.25 * ms;
+  }
+
   return mm;
 }
 
@@ -132,6 +151,18 @@ inline std::vector<MemberLoad> selfWeightMemberLoads(const Model& m,
       ml.w2 = std::array<double, 3>{rhoA2 * accel[0], rhoA2 * accel[1], rhoA2 * accel[2]};
     }
     out.push_back(ml);
+  }
+  return out;
+}
+
+// The same for shells: density * t * accel per unit area.
+inline std::vector<ShellLoad> selfWeightShellLoads(const Model& m, const std::array<double, 3>& accel) {
+  std::vector<ShellLoad> out;
+  for (const Shell& sh : m.shells) {
+    const Material& mat = findMaterial(m, sh.material);
+    if (!mat.density.has_value() || *mat.density <= 0.0) continue;
+    const double w = *mat.density * sh.t;
+    out.push_back({sh.id, 0.0, w * accel[0], w * accel[1], w * accel[2]});
   }
   return out;
 }

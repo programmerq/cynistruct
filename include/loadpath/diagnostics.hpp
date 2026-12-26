@@ -305,6 +305,11 @@ inline std::vector<std::size_t> bodiesOf(const Model& m, std::size_t& nBodies) {
     const std::size_t a = indexOf(mem.fromNode), b = indexOf(mem.toNode);
     if (a < N && b < N) parent[find(a)] = find(b);
   }
+  for (const loadpath::Shell& sh : m.shells)
+    for (std::size_t i = 1; i < 4; ++i) {
+      const std::size_t a = indexOf(sh.nodes[0]), b = indexOf(sh.nodes[i]);
+      if (a < N && b < N) parent[find(a)] = find(b);
+    }
   std::vector<std::size_t> body(N), label(N, N);
   nBodies = 0;
   for (std::size_t k = 0; k < N; ++k) {

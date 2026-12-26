@@ -29,6 +29,7 @@
 #include "loadpath/linalg.hpp"
 #include "loadpath/member_strain.hpp"
 #include "loadpath/model.hpp"
+#include "loadpath/shell_element.hpp"
 #include "loadpath/span_load.hpp"
 #include "loadpath/tapered.hpp"
 
@@ -132,6 +133,21 @@ inline std::vector<ElementCache> buildElements(const Model& m) {
     const double* rollPtr = mem.roll.has_value() ? &(*mem.roll) : nullptr;
     Mat3 R = directionCosines(pi, pj, refPtr, rollPtr);
     Matrix T = transform12(R);
+    if (mem.offset.has_value()) {
+      // The member's end moves by u + theta x r. T then maps node DOFs straight
+      // to the offset axis, and its transpose carries the forces back.
+      const auto& r = *mem.offset;
+      Matrix E = Matrix::identity(12);
+      for (std::size_t o = 0; o < 12; o += 6) {
+        E(o, o + 4) = r[2];
+        E(o, o + 5) = -r[1];
+        E(o + 1, o + 5) = r[0];
+        E(o + 1, o + 3) = -r[2];
+        E(o + 2, o + 3) = r[1];
+        E(o + 2, o + 4) = -r[0];
+      }
+      T = T * E;
+    }
 
     // Span loads and initial strains -> the element's equivalent nodal load
     // vector, in the member's LOCAL frame. A global-frame intensity is rotated
@@ -173,6 +189,68 @@ inline std::array<std::size_t, 12> elementDofMap(const DofMap& dm, NodeId ni,
   return map;
 }
 
+// One shell, ready to add up. k and f are in GLOBAL node DOFs.
+struct ShellCache {
+  ShellId id = 0;
+  std::array<NodeId, 4> nodes{};
+  ShellGeometry geometry;
+  ShellStiffness stiffness;
+  Matrix T, modes;  // global -> local DOFs; local DOFs -> bending modes
+  Matrix k;
+  Vector f;         // its ShellLoads as nodal forces
+};
+
+inline std::vector<ShellCache> buildShells(const Model& m, const DofMap& dm) {
+  std::vector<ShellCache> out;
+  out.reserve(m.shells.size());
+  std::unordered_map<ShellId, std::size_t> ix;
+  for (const Shell& sh : m.shells) {
+    const Material& mat = findMaterial(m, sh.material);
+    std::array<Vec3, 4> p{};
+    for (std::size_t i = 0; i < 4; ++i) {
+      const Node& n = m.nodes[dm.nodeIndex(sh.nodes[i])];
+      p[i] = {n.x, n.y, n.z};
+    }
+    ShellCache c;
+    c.id = sh.id;
+    c.nodes = sh.nodes;
+    try {
+      c.geometry = shellGeometry(p);
+      c.stiffness = isotropicShell(mat.E, mat.nu, mat.shearModulus(), sh.t);
+    } catch (const std::exception& e) {
+      throw std::runtime_error("shell " + std::to_string(sh.id) + ": " + e.what());
+    }
+    ShellMatrices local = shellLocalStiffness(c.geometry, c.stiffness);
+    c.T = shellTransform(c.geometry);
+    c.modes = std::move(local.modes);
+    c.k = globalStiffness(local.k, c.T);
+    c.f.assign(24, 0.0);
+    if (!ix.emplace(sh.id, out.size()).second)
+      throw std::runtime_error("shell " + std::to_string(sh.id) + ": id used twice");
+    out.push_back(std::move(c));
+  }
+  for (const ShellLoad& ld : m.shellLoads) {
+    auto it = ix.find(ld.shell);
+    if (it == ix.end())
+      throw std::runtime_error("shell load on unknown shell " + std::to_string(ld.shell));
+    ShellCache& c = out[it->second];
+    const std::array<double, 4> a = shellNodeAreas(c.geometry);
+    const Vec3& n = c.geometry.R[2];
+    const double q[3] = {ld.wx + ld.pressure * n[0], ld.wy + ld.pressure * n[1],
+                         ld.wz + ld.pressure * n[2]};
+    for (std::size_t i = 0; i < 4; ++i)
+      for (std::size_t k = 0; k < 3; ++k) c.f[6 * i + k] += q[k] * a[i];
+  }
+  return out;
+}
+
+inline std::vector<std::size_t> shellDofMap(const DofMap& dm, const std::array<NodeId, 4>& nodes) {
+  std::vector<std::size_t> map;
+  for (NodeId n : nodes)
+    for (int d = 0; d < 6; ++d) map.push_back(dm.dof(n, d));
+  return map;
+}
+
 // Assemble global K. Also fills `cache` (one entry per member) if non-null.
 inline Matrix assembleStiffness(const Model& m, const DofMap& dm,
                                 std::vector<ElementCache>* cache = nullptr) {
@@ -187,6 +265,11 @@ inline Matrix assembleStiffness(const Model& m, const DofMap& dm,
       for (std::size_t b = 0; b < 12; ++b)
         K(map[a], map[b]) += kGlobal(a, b);
   }
+  for (const ShellCache& sc : buildShells(m, dm)) {
+    const std::vector<std::size_t> map = shellDofMap(dm, sc.nodes);
+    for (std::size_t a = 0; a < 24; ++a)
+      for (std::size_t b = 0; b < 24; ++b) K(map[a], map[b]) += sc.k(a, b);
+  }
 
   if (cache) *cache = std::move(built);
   return K;
@@ -197,7 +280,8 @@ inline Matrix assembleStiffness(const Model& m, const DofMap& dm,
 // assembleStiffness to avoid rebuilding the elements; without it, the elements
 // are rebuilt here when the model carries span loads.
 inline Vector assembleLoads(const Model& m, const DofMap& dm,
-                            const std::vector<ElementCache>* cache = nullptr) {
+                            const std::vector<ElementCache>* cache = nullptr,
+                            const std::vector<ShellCache>* shells = nullptr) {
   Vector f(dm.nDof(), 0.0);
   for (const NodalLoad& ld : m.loads) {
     f[dm.dof(ld.node, 0)] += ld.Fx;
@@ -206,6 +290,17 @@ inline Vector assembleLoads(const Model& m, const DofMap& dm,
     f[dm.dof(ld.node, 3)] += ld.Mx;
     f[dm.dof(ld.node, 4)] += ld.My;
     f[dm.dof(ld.node, 5)] += ld.Mz;
+  }
+  if (!m.shellLoads.empty()) {
+    std::vector<ShellCache> builtShells;
+    if (shells == nullptr) {
+      builtShells = buildShells(m, dm);
+      shells = &builtShells;
+    }
+    for (const ShellCache& sc : *shells) {
+      const std::vector<std::size_t> map = shellDofMap(dm, sc.nodes);
+      for (std::size_t a = 0; a < 24; ++a) f[map[a]] += sc.f[a];
+    }
   }
   if (m.memberLoads.empty() && m.memberStrains.empty()) return f;
 

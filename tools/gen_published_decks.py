@@ -33,7 +33,7 @@ class Deck:
     def __init__(self, header, archetype):
         self.header, self.archetype = header, archetype
         self.mats, self.secs, self.nodes, self.members = [], [], [], []
-        self.supports, self.loads, self.combos = [], [], []
+        self.supports, self.loads, self.combos, self.panels = [], [], [], []
 
     def material(self, name, E, nu, G=None):
         self.mats.append("{id: %s, E_MPa: %s, poisson: %s%s}"
@@ -50,6 +50,10 @@ class Deck:
     def member(self, name, a, b, sec, mat, extra=""):
         self.members.append("{id: %s, from: %s, to: %s, section: %s, material: %s%s}"
                             % (name, a, b, sec, mat, extra))
+
+    def panel(self, name, corners, mesh, t, mat):
+        self.panels.append("{id: %s, corners: [%s], mesh: [%d, %d], t_mm: %s, material: %s}"
+                           % (name, ", ".join(corners), mesh[0], mesh[1], g(t), mat))
 
     def support(self, node, fix=FIXED):
         self.supports.append("{node: %s, fix: %s}" % (node, fix))
@@ -69,8 +73,10 @@ class Deck:
                 cases.append(c)
         self.combos = ["{id: %s, factors: {%s: 1}}" % (c, c) for c in cases]
         for key, rows in (("materials", self.mats), ("sections", self.secs), ("nodes", self.nodes),
-                          ("members", self.members), ("supports", self.supports),
+                          ("panels", self.panels), ("members", self.members), ("supports", self.supports),
                           ("loads", self.loads), ("combinations", self.combos)):
+            if not rows:
+                continue
             out += ["", key + ":"] + ["  - " + r for r in rows]
         return "\n".join(out) + "\n"
 
@@ -288,6 +294,92 @@ X runs along the box. `torsion` is 1000 in-lbf, as shear forces around the end."
     return d
 
 
+def tn872_shell(n=4, k=2, doubler=True, bulkhead=0.064):
+    """The same box in sheet: `n` elements per bay, `k` between stringers."""
+    d = Deck("""NACA monocoque box in torsion, with its skins as sheet. The same riveted aircraft box as
+naca_tn872_monocoque_box.yaml, which stands in crossed diagonals for the skin.
+
+Source: NACA TN 872 (1942), Figure 1 and pp. 18-19,
+https://ntrs.nasa.gov/citations/19930081651, and NACA TN 953 (1944), p. 4,
+https://ntrs.nasa.gov/citations/19930081727.
+
+From Figure 1: 24 x 10 x 95 in; covers 0.026 in with five Z stringers of
+0.13 sq in at 4 in; webs 0.075 in; corner plates 1/4 in thick; bulkheads 0.064 in
+every 19 in; an extra 1/8 in cover over the last 9.5 in at each end; 1 in steel
+end plates.
+
+Inferred here:
+  - the corner plates thicken the webs to 0.325 in over 1.45 in beside each
+    cover, scaled off the figure;
+  - a beam along each corner carries what is left of the printed web inertia,
+    I_h = 64.3 in^4, after the web and those strips;
+  - stringer inertias worked out from the drawn section, stringers centred
+    0.45 in inside the cover;
+  - bulkheads as plain sheet: their two 6 in holes, edge angles and the outside
+    antiroll members are left out. Making them ten times thicker changes the
+    stiffness by about 1%;
+  - rivets as perfect joints; steel at 30e6 psi.
+Nothing is fitted to the measured twist. It holds only below skin buckling, first
+seen at 40,800 in-lb.
+
+X runs along the box, held at the four corners of its x = 0 end plate.
+`torsion` is 1000 in-lbf.""", "monocoque_box")
+    E, G = 10.6e6, 4.01e6
+    lap = 1.45
+    d.material("skin", E * PSI, 0.32, G * PSI)
+    d.material("steel", 30e6 * PSI, 0.3)
+    ys = [-12, -8, -4, 0, 4, 8, 12]
+    zs = [-5, -5 + lap, 5 - lap, 5]
+    post = (64.3 - 0.075 * 1000 / 12 - 2 * 0.25 * (5**3 - (5 - lap)**3) / 3) / 50
+    d.section("post", post * IN**2, 0.02 * IN**4, 0.02 * IN**4, 0.01 * IN**4)
+    d.section("stringer", 0.13 * IN**2, 0.0085 * IN**4, 0.015 * IN**4, 1.56e-4 * IN**4)
+    xs = [0, 9.5, 19, 38, 57, 76, 85.5, 95]
+    mz = [1, 3, 1]
+    nm = lambda i, y, z: "n%d_%d_%d" % (i, ys.index(y), zs.index(z))
+    for i, x in enumerate(xs):
+        for y in ys:
+            for z in zs:
+                if abs(y) == 12 or abs(z) == 5 or x in (0, 19, 38, 57, 76, 95):
+                    d.node(nm(i, y, z), x * IN, y * IN, z * IN)
+    for i in range(len(xs) - 1):
+        nx = round((xs[i + 1] - xs[i]) / 19 * n)
+        for z in (-5, 5):
+            for a in range(6):
+                t = 0.026 + (0.125 if doubler and i in (0, 6) else 0)
+                d.panel("cover%d_%d_%d" % (i, a, z > 0),
+                        [nm(i, ys[a], z), nm(i + 1, ys[a], z), nm(i + 1, ys[a + 1], z), nm(i, ys[a + 1], z)],
+                        (nx, k), t * IN, "skin")
+            for a in range(1, 6):
+                d.member("str%d_%d_%d" % (i, a, z > 0), nm(i, ys[a], z), nm(i + 1, ys[a], z), "stringer", "skin",
+                         ", offset_mm: [0, 0, %s]" % g(math.copysign(0.45, z) * -1 * IN))
+        for y in (-12, 12):
+            for b in range(3):
+                d.panel("web%d_%d_%d" % (i, b, y > 0),
+                        [nm(i, y, zs[b]), nm(i + 1, y, zs[b]), nm(i + 1, y, zs[b + 1]), nm(i, y, zs[b + 1])],
+                        (nx, mz[b]), (0.075 if b == 1 else 0.325) * IN, "skin")
+            for z in (-5, 5):
+                d.member("post%d_%d_%d" % (i, y > 0, z > 0), nm(i, y, z), nm(i + 1, y, z), "post", "skin")
+    for i, x in enumerate(xs):
+        if x in (9.5, 85.5):
+            continue
+        end = x in (0, 95)
+        for a in range(6):
+            for b in range(3):
+                d.panel("frame%d_%d_%d" % (i, a, b),
+                        [nm(i, ys[a], zs[b]), nm(i, ys[a + 1], zs[b]), nm(i, ys[a + 1], zs[b + 1]), nm(i, ys[a], zs[b + 1])],
+                        (k, mz[b]), (1.0 if end else bulkhead) * IN, "steel" if end else "skin")
+    for y in (-12, 12):
+        for z in (-5, 5):
+            d.support(nm(0, y, z))
+    T = 1000.0 * LBF * IN
+    last = len(xs) - 1
+    for y in (-12, 12):
+        for z in (-5, 5):
+            d.load(nm(last, y, z), "Fz", math.copysign(T / 2 / (24 * IN) / 2, y), "torsion")
+            d.load(nm(last, y, z), "Fy", -math.copysign(T / 2 / (10 * IN) / 2, z), "torsion")
+    return d
+
+
 # ---------------------------------------------------------------------------
 VS = """Source: Vieira, Silva, "Elastoplastic analysis of reinforced concrete space frames
 using the uniaxial and biaxial bending method", Acta Scientiarum. Technology 45,
@@ -343,6 +435,7 @@ def decks():
     out = {"nasa_cr4461_section%d.yaml" % s: cr4461(s) for s in (1, 2, 3, 4)}
     out["nasa_tm4371_reference_truss.yaml"] = tm4371()
     out["naca_tn872_monocoque_box.yaml"] = tn872()
+    out["naca_tn872_monocoque_box_sheet.yaml"] = tn872_shell()
     out["vieira_silva_harrison.yaml"] = harrison()
     out["vieira_silva_gere_weaver.yaml"] = weaver()
     return out

@@ -96,7 +96,8 @@ inline void requireDistinct(const ModelDoc& doc, const std::vector<NamedPoint>& 
 // load the structure underneath them.
 inline void requireBareDeck(const ModelDoc& doc) {
   const Model& m = doc.model;
-  if (m.bcs.empty() && m.loads.empty() && m.memberLoads.empty() && m.memberStrains.empty())
+  if (m.bcs.empty() && m.loads.empty() && m.memberLoads.empty() && m.memberStrains.empty() &&
+      m.shellLoads.empty())
     return;
   throw std::runtime_error(
       "load case: the deck already has supports, loads or member strains of its own, and a "

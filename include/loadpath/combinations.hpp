@@ -51,6 +51,8 @@ inline Model applyCombination(const Model& m, const LoadCombination& combo) {
   for (const MemberLoad& l : m.memberLoads) note(l.loadCase, "member_load");
   for (const MemberStrain& s : m.memberStrains) note(s.loadCase, "member_strain");
 
+  for (const ShellLoad& l : m.shellLoads) note(l.loadCase, "shell_load");
+
   std::set<std::string> seen;
   for (const auto& f : combo.factors) {
     if (!seen.insert(f.first).second)
@@ -71,6 +73,7 @@ inline Model applyCombination(const Model& m, const LoadCombination& combo) {
   r.loads.clear();
   r.memberLoads.clear();
   r.memberStrains.clear();
+  r.shellLoads.clear();
   double k = 0.0;
   for (NodalLoad l : m.loads) {
     if (!factorOf(l.loadCase, k)) continue;
@@ -89,6 +92,11 @@ inline Model applyCombination(const Model& m, const LoadCombination& combo) {
     if (!factorOf(s.loadCase, k)) continue;
     s.eps *= k; s.dT *= k; s.kappaY *= k; s.kappaZ *= k;
     r.memberStrains.push_back(s);
+  }
+  for (ShellLoad l : m.shellLoads) {
+    if (!factorOf(l.loadCase, k)) continue;
+    l.pressure *= k; l.wx *= k; l.wy *= k; l.wz *= k;
+    r.shellLoads.push_back(l);
   }
   return r;
 }

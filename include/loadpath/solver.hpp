@@ -44,6 +44,36 @@ struct MemberForce {
   double axialTension;   // -fLocal[0], tension positive
 };
 
+// One shell's solved state, in its own frame (shell_element.hpp).
+struct ShellForce {
+  ShellId id = 0;
+  Mat3 axes{};                           // rows: local x, y, normal, in global axes
+  std::array<ShellResultants, 4> at{};   // at the four integration points
+
+  ShellResultants mean() const {
+    ShellResultants r;
+    for (const ShellResultants& p : at) {
+      for (std::size_t k = 0; k < 3; ++k) {
+        r.N[k] += p.N[k] / 4.0;
+        r.M[k] += p.M[k] / 4.0;
+      }
+      for (std::size_t k = 0; k < 2; ++k) r.Q[k] += p.Q[k] / 4.0;
+    }
+    return r;
+  }
+  // Largest von Mises stress on either face of a uniform sheet, thickness t.
+  double peakVonMises(double t) const {
+    double worst = 0.0;
+    for (const ShellResultants& p : at)
+      for (int face = -1; face <= 1; face += 2) {
+        double s[3];
+        for (std::size_t k = 0; k < 3; ++k) s[k] = p.N[k] / t + face * 6.0 * p.M[k] / (t * t);
+        worst = std::max(worst, planeVonMises(s[0], s[1], s[2]));
+      }
+    return worst;
+  }
+};
+
 struct Result {
   Vector displacements;             // size 6*nNodes, global coords per DOF
   Vector reactions;                 // size 6*nNodes, nonzero at constrained DOF
@@ -53,6 +83,7 @@ struct Result {
   // support). solve() only records it; case_checks.hpp decides what to refuse.
   double maxPivotRatio = 0.0;
   std::size_t worstPivotDof = 0;
+  std::vector<ShellForce> shellForces;  // in Model::shells order
 };
 
 // Solve the model. Throws std::runtime_error on an unconstrained/singular
@@ -71,7 +102,8 @@ inline Result solve(const Model& m) {
   const std::size_t nNodes = dm.nNodes();
 
   std::vector<ElementCache> cache = buildElements(m);
-  Vector fApplied = assembleLoads(m, dm, &cache);
+  std::vector<ShellCache> shells = buildShells(m, dm);
+  Vector fApplied = assembleLoads(m, dm, &cache, &shells);
 
   // Skew supports: each framed node's DOFs are rotated into its support frame
   // (u = T u', T block-diagonal with F^T per translation and rotation block).
@@ -122,6 +154,10 @@ inline Result solve(const Model& m) {
     adj[a].push_back(b);
     adj[b].push_back(a);
   }
+  for (const ShellCache& sc : shells)
+    for (NodeId na : sc.nodes)
+      for (NodeId nb : sc.nodes)
+        if (na != nb) adj[dm.nodeIndex(na)].push_back(dm.nodeIndex(nb));
   for (auto& l : adj) {
     std::sort(l.begin(), l.end());
     l.erase(std::unique(l.begin(), l.end()), l.end());
@@ -141,25 +177,23 @@ inline Result solve(const Model& m) {
   // Each element's stiffness in global (support-frame) DOFs, kept for the
   // reactions.
   std::vector<Matrix> kElem;
-  kElem.reserve(cache.size());
-  std::vector<std::array<std::size_t, 12>> maps;
-  maps.reserve(cache.size());
-  for (const ElementCache& ec : cache) {
-    Matrix k = globalStiffness(ec.kLocal, ec.T);
-    const std::array<std::size_t, 12> map = elementDofMap(dm, ec.ni, ec.nj);
-    for (int side = 0; side < 2; ++side) {
-      const std::size_t nIx = map[6 * static_cast<std::size_t>(side)] / 6;
+  kElem.reserve(cache.size() + shells.size());
+  std::vector<std::vector<std::size_t>> maps;
+  maps.reserve(cache.size() + shells.size());
+  auto addElement = [&](Matrix k, std::vector<std::size_t> map) {
+    const std::size_t nd = map.size();
+    for (std::size_t o = 0; o < nd; o += 6) {
+      const std::size_t nIx = map[o] / 6;
       if (!frames[nIx].has_value()) continue;
-      const std::size_t o = 6 * static_cast<std::size_t>(side);
       // k <- P k P^T with P the identity except F on this node's two blocks:
       // rows first, then columns.
-      for (std::size_t c = 0; c < 12; ++c) {
+      for (std::size_t c = 0; c < nd; ++c) {
         double v[6];
         for (std::size_t r = 0; r < 6; ++r) v[r] = k(o + r, c);
         toFrame(nIx, v);
         for (std::size_t r = 0; r < 6; ++r) k(o + r, c) = v[r];
       }
-      for (std::size_t r = 0; r < 12; ++r) {
+      for (std::size_t r = 0; r < nd; ++r) {
         double v[6];
         for (std::size_t c = 0; c < 6; ++c) v[c] = k(r, o + c);
         toFrame(nIx, v);
@@ -167,8 +201,13 @@ inline Result solve(const Model& m) {
       }
     }
     kElem.push_back(std::move(k));
-    maps.push_back(map);
+    maps.push_back(std::move(map));
+  };
+  for (const ElementCache& ec : cache) {
+    const std::array<std::size_t, 12> map = elementDofMap(dm, ec.ni, ec.nj);
+    addElement(globalStiffness(ec.kLocal, ec.T), {map.begin(), map.end()});
   }
+  for (ShellCache& sc : shells) addElement(std::move(sc.k), shellDofMap(dm, sc.nodes));
 
   // Envelope: row i starts at the lowest equation any element shares with it.
   std::vector<std::size_t> first(nf);
@@ -189,10 +228,10 @@ inline Result solve(const Model& m) {
   for (std::size_t e = 0; e < kElem.size(); ++e) {
     const Matrix& k = kElem[e];
     const auto& map = maps[e];
-    for (std::size_t a = 0; a < 12; ++a) {
+    for (std::size_t a = 0; a < map.size(); ++a) {
       const std::size_t ia = eq[map[a]];
       if (ia == kNone) continue;
-      for (std::size_t b = 0; b < 12; ++b) {
+      for (std::size_t b = 0; b < map.size(); ++b) {
         const std::size_t ib = eq[map[b]];
         if (ib == kNone) {
           if (prescribed[map[b]] != 0.0) rhs[ia] -= k(a, b) * prescribed[map[b]];
@@ -215,10 +254,10 @@ inline Result solve(const Model& m) {
   Vector reactions(ndof, 0.0);
   for (std::size_t e = 0; e < kElem.size(); ++e) {
     const auto& map = maps[e];
-    for (std::size_t a = 0; a < 12; ++a) {
+    for (std::size_t a = 0; a < map.size(); ++a) {
       if (!constrained[map[a]]) continue;
       double s = 0.0;
-      for (std::size_t b = 0; b < 12; ++b) s += kElem[e](a, b) * u[map[b]];
+      for (std::size_t b = 0; b < map.size(); ++b) s += kElem[e](a, b) * u[map[b]];
       reactions[map[a]] += s;
     }
   }
@@ -248,7 +287,17 @@ inline Result solve(const Model& m) {
     mf.push_back(MemberForce{ec.id, ec.ni, ec.nj, fLoc, -fLoc[0]});
   }
 
+  std::vector<ShellForce> sf;
+  sf.reserve(shells.size());
+  for (const ShellCache& sc : shells) {
+    const std::vector<std::size_t> map = shellDofMap(dm, sc.nodes);
+    Vector d(24);
+    for (std::size_t a = 0; a < 24; ++a) d[a] = u[map[a]];
+    sf.push_back({sc.id, sc.geometry.R, shellResultants(sc.geometry, sc.stiffness, sc.modes, sc.T * d)});
+  }
+
   Result res;
+  res.shellForces = std::move(sf);
   res.displacements = std::move(u);
   res.reactions = std::move(reactions);
   res.memberForces = std::move(mf);
