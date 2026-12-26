@@ -98,6 +98,7 @@ struct ElementCache {
   Matrix kLocal;
   Matrix T;
   Vector fEqLocal;
+  Matrix toBeam;  // LOCAL node DOFs -> the beam's own ends, inside its springs
 };
 
 // Build every member's condensed local stiffness, transform, and span-load
@@ -165,16 +166,18 @@ inline std::vector<ElementCache> buildElements(const Model& m) {
     // Optional 6-DOF member-end joint springs (joint spec §1). Applied to the
     // LOCAL stiffness AND the LOCAL load vector BEFORE the T^T k T transform.
     // Absent / all-rigid => both pass through byte-identical (spec §1.3).
+    Matrix toBeam = Matrix::identity(12);
     if (mem.joint.has_value()) {
       CondensedElement ce =
           condenseEndSprings(kLocal, props, *mem.joint, fEqLocal);
       kLocal = ce.k;
       fEqLocal = ce.fEq;
+      toBeam = ce.toBeam;
     }
 
     cache.push_back(ElementCache{mem.id, mem.fromNode, mem.toNode,
                                  std::move(kLocal), std::move(T),
-                                 std::move(fEqLocal)});
+                                 std::move(fEqLocal), std::move(toBeam)});
   }
   return cache;
 }

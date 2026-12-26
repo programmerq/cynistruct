@@ -121,7 +121,10 @@ statements are **not** reproduced here.
 The single-stress coefficients in `panel_buckling.hpp` (4, 5.34 + 4(b/a)², 23.9)
 are the standard textbook ones. They are checked by the energy solution in
 `tests/test_panel_buckling.cpp` rather than taken on a page reference: **could not
-determine** the page each first appears on.
+determine** the page each first appears on. The same goes for the coefficients in
+`tests/test_buckling.cpp`: 9.32 and 14.64 for a square plate in shear, 2.0457 for a
+fixed and pinned column, and 7.837 for a column under its own weight. The first
+agrees with the energy solution; the rest were not checked against an opened source.
 
 ### Section properties
 

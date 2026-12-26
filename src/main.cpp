@@ -24,6 +24,7 @@
 #include "loadpath/joint_payoff.hpp"
 #include "loadpath/loadcases.hpp"
 #include "loadpath/model_io.hpp"
+#include "loadpath/buckling.hpp"
 #include "loadpath/report.hpp"
 #include "loadpath/scenario_cases.hpp"
 #include "loadpath/standalone_svg.hpp"
@@ -67,6 +68,10 @@ int usage() {
       "                           (no load case); print the JSON report to stdout.\n"
       "                           --combination <id>: solve the deck's named load\n"
       "                           combination (its factored load cases) instead.\n"
+      "       loadpath --buckling <model.yaml> [--case <case> | --combination <id>]\n"
+      "                           [--modes <n>] [--joints-lib f]\n"
+      "                           the factors on the load at which the structure\n"
+      "                           buckles (linear), lowest first; text + JSON.\n"
       "       loadpath --section \"{shape: rect_tube, h_mm: 60, b_mm: 40, t_mm: 3}\"\n"
       "                           print a section's stiffness properties and stress\n"
       "                           factors; the braces take what a deck's sections: do.\n"
@@ -119,8 +124,9 @@ int main(int argc, char** argv) {
   std::string modelPath, caseName, outPrefix, genPath, jointsOverride, sectionSpec;
   std::string jointsLib, outDir = "reports", payoffCaseList, combinationId;
   bool haveLoad = false, haveG = false, haveSwr = false;
-  bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false;
+  bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false, wantBuckling = false;
   double load = 0.0, gMag = 0.0, swr = 0.0;
+  int modes = 3;        // --buckling: how many factors
   int expectedRbm = 6;  // --diagnose: intended zero-energy mode count, support-free deck
 
   for (int i = 1; i < argc; ++i) {
@@ -141,6 +147,8 @@ int main(int argc, char** argv) {
     else if (a == "--cases") payoffCaseList = next("--cases");
     else if (a == "--diagnose" || a == "--check") wantDiagnose = true;
     else if (a == "--solve") wantSolve = true;
+    else if (a == "--buckling") wantBuckling = true;
+    else if (a == "--modes") modes = std::stoi(next("--modes"));
     else if (a == "--combination") combinationId = next("--combination");
     else if (a == "--expected-rbm") expectedRbm = std::stoi(next("--expected-rbm"));
     else if (a == "--out-dir") outDir = next("--out-dir");
@@ -224,6 +232,47 @@ int main(int argc, char** argv) {
       requireTrustworthy(doc, doc.model, res);
       std::printf("%s\n", jsonReport(doc, res).c_str());
       return 0;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "error: %s\n", e.what());
+      return 1;
+    }
+  }
+
+  // Buckling mode: the deck as written, one combination, or a load case.
+  if (wantBuckling) {
+    if (modelPath.empty()) { std::fprintf(stderr, "error: --buckling needs a model.yaml\n"); return usage(); }
+    try {
+      if (!caseName.empty() && !combinationId.empty()) throw std::runtime_error("give --case or --combination, not both");
+      if (modes < 1) throw std::runtime_error("--modes must be at least 1");
+      JointLibrary lib;
+      bool haveLib = false;
+      if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
+      ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
+      Result res;
+      if (!caseName.empty()) {
+        LoadCase which;
+        if (!parseLoadCase(caseName, which)) throw std::runtime_error("unknown --case '" + caseName + "'");
+        if (!haveLoad) load = defaultLoad(which);
+        CaseResult cr;
+        if (isScenario(which)) {
+          ScenarioParams sp;
+          if (haveG) sp.gMag = gMag;
+          if (haveSwr) sp.swr = swr;
+          cr = runScenario(doc, which, sp);
+        } else {
+          cr = runCase(doc, which, load);
+        }
+        doc = caseDoc(doc, cr);
+        res = cr.result;
+      } else {
+        if (!combinationId.empty())
+          doc.model = applyCombination(doc.model, findCombination(doc.model, combinationId));
+        res = solve(doc.model);
+        requireTrustworthy(doc, doc.model, res);
+      }
+      const Buckling b = buckle(doc.model, res, static_cast<std::size_t>(modes));
+      std::printf("%s\n%s\n", bucklingText(doc, res, b).c_str(), bucklingJson(doc, res, b).c_str());
+      return b.trustworthy() ? 0 : 1;
     } catch (const std::exception& e) {
       std::fprintf(stderr, "error: %s\n", e.what());
       return 1;
