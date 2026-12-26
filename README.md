@@ -89,7 +89,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (47 tests, a second or so)
+make test                  # build + run the whole suite (48 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -118,6 +118,24 @@ Mass-driven cases (see
 load-path probes, not crash simulations** — there is no plasticity, no failure,
 no contact, no time domain anywhere in this solver. The doc states, per case,
 which are faithful quasi-static and which are elastic analogs only.
+
+### Buckling
+
+```bash
+./build/loadpath --buckling models/tube_frame.yaml --case bending
+```
+
+prints the factors on the load at which the whole structure buckles, lowest
+first, and what moves in each. `--combination <id>` or the deck's own loads work
+too, and `--modes n` asks for more. It finds members bowing between their joints,
+frames swaying and sheets rippling, together (`include/loadpath/buckling.hpp`).
+
+- It is linear and assumes a perfect structure, so a real one buckles at or below
+  the factor.
+- Sheets read high on a coarse mesh. It says `MESH TOO COARSE` when a panel with
+  fewer than 8 elements across should buckle first. Refine until the factor settles.
+- A beam in bending is not checked for toppling sideways. Tubes rarely do; deep
+  open sections can.
 
 ### Naming where a case acts
 
@@ -410,6 +428,7 @@ the most useful thing you can send.
 | `include/loadpath/shell_element.hpp` | four-node shell for sheet metal |
 | `include/loadpath/panel_mesh.hpp` | a panel between four nodes → a mesh of shells |
 | `include/loadpath/panel_buckling.hpp` | the load that buckles each panel, estimated |
+| `include/loadpath/buckling.hpp` | the loads that buckle the whole structure, and the shapes |
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |

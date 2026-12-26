@@ -38,6 +38,8 @@ extend this code, and nothing in this repository refers to it.
 - The NACA box is rebuilt with its skins as sheet and compared with its test.
 - Reports estimate the load that buckles each panel, and call the stiffness an
   upper bound once any panel is past it. `bay_mm` sets the distance between supports.
+- `--buckling` finds the loads that buckle the whole structure, members and sheets
+  together, and counts independently that none was missed.
 - The solve itself is still linear.
 
 ## 2026-12-25 — section shapes and combined stress

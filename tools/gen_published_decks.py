@@ -295,8 +295,9 @@ X runs along the box. `torsion` is 1000 in-lbf, as shear forces around the end."
     return d
 
 
-def tn872_shell(n=4, k=2, doubler=True, bulkhead=0.064):
-    """The same box in sheet: `n` elements per bay, `k` between stringers."""
+def tn872_shell(n=4, k=2, doubler=True, bulkhead=0.064, middle=None):
+    """The same box in sheet: `n` elements per bay (`middle` in the third), `k`
+    between stringers."""
     d = Deck("""NACA monocoque box in torsion, with its skins as sheet. The same riveted aircraft box as
 naca_tn872_monocoque_box.yaml, which stands in crossed diagonals for the skin.
 
@@ -345,7 +346,7 @@ X runs along the box, held at the four corners of its x = 0 end plate.
                 if abs(y) == 12 or abs(z) == 5 or x in (0, 19, 38, 57, 76, 95):
                     d.node(nm(i, y, z), x * IN, y * IN, z * IN)
     for i in range(len(xs) - 1):
-        nx = round((xs[i + 1] - xs[i]) / 19 * n)
+        nx = middle if middle and i == 3 else round((xs[i + 1] - xs[i]) / 19 * n)
         for z in (-5, 5):
             for a in range(6):
                 t = 0.026 + (0.125 if doubler and i in (0, 6) else 0)

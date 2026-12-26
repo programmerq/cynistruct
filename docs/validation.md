@@ -109,6 +109,10 @@ Panel buckling was broken eighteen ways on 2026-12-27: coefficients, the
 combination rule, stress signs and directions, bays, edge detection and report
 flags. Four passed at first, and checks were added until all eighteen failed.
 
+The buckling solve was broken 22 ways the same day. Two more checks were added for
+breaks that passed at first. One still passes: starting from one vector instead of
+four, which costs speed; the count of modes guards the answer.
+
 ### Breaking the section and stress code on purpose (2026-12-25)
 
 Seventeen changes, one at a time, each fail at least one of the two tests:
@@ -138,6 +142,7 @@ end, so it read low when the member narrowed. It now uses the smaller end.
 | `test_section_shape` | section shapes (`section_shape.hpp`) | four rectangular tubes to every digit of EN 10210-2:2006 Table B.3; solid-bar torsion coefficients; a channel by hand; a 720-sided ring against the round tube; advice for a turned section puts it back in place; bad dimensions refused | PASS |
 | `test_shell_element` | sheet element and panels (`shell_element.hpp`, `panel_mesh.hpp`) | patch tests exact; six rigid motions and no others; the MacNeal-Harder set, below; offset stiffener against composite-beam theory; loads, meshing, refusals | PASS |
 | `test_panel_buckling` | estimated buckling of each panel (`panel_buckling.hpp`) | an energy solution written in the test: compression exact, shear and in-plane bending within 5%; random mixes of two stresses at most 4.5% high, of all five at most 18% high; panel stresses from imposed strains; edges; report wording | PASS |
+| `test_buckling` | the buckling solve (`buckling.hpp`) | columns with every end condition, sprung ends, self-weight, twisting, at an angle: within 1%; plates in compression 2% high with 8 elements across and 0.3% with 16, in shear 14% and 3%; sheet tubes, local and overall; modes counted independently | PASS |
 | `test_member_stress` | peak stress (`member_stress.hpp`) | axial + biaxial bending + torsion on a cantilever; uneven channel both ways up; peak inside a span; resultants at the far end equal the solver's end forces; `null` where the section has no shape | PASS |
 | `test_report` | text + JSON reporting | bar-in-tension axial = P, σ = P/A, util = (P/A)/yield; JSON round-trips through yaml_lite; reaction_total+applied_total = 0 (force); reacted Fx = −P | PASS |
 | `test_frame_gen` | generic 2-door generator | non-mechanism solve; `globalWrench(reactions)+globalWrench(applied)=0` in all 6; serialize→parse→solve stiffness stable | PASS |

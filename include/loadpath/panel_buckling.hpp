@@ -89,6 +89,7 @@ struct PanelCheck {
   std::string label;
   double a = 0, b = 0;       // size used, mm
   PlateLoad load;            // N/mm
+  double across = 0;         // elements across the shorter side of that size
   double factor = 0;         // on the whole applied load; below 1 it has buckled
   std::string looseEdge;     // an edge nothing holds flat, or empty
   bool buckled() const { return factor < 1.0; }
@@ -174,6 +175,7 @@ inline std::vector<PanelCheck> checkPanels(const ModelDoc& doc, const Result& re
     // The bay may be smaller than the panel: take the worst one, at an edge.
     c.a = p.bay[0] > 0 ? p.bay[0] : a;
     c.b = p.bay[1] > 0 ? p.bay[1] : b;
+    c.across = c.a < c.b ? p.nx * c.a / a : p.ny * c.b / b;
     const double ra = std::min(1.0, c.a / a), rb = std::min(1.0, c.b / b);
     c.load = {-mean[0] + sx[0] + sy[0] * (1 - rb), -mean[1] + sy[1] + sx[1] * (1 - ra), sy[0] * rb, sx[1] * ra,
               std::fabs(mean[2]) + sx[2] + sy[2]};

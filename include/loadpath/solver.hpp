@@ -86,30 +86,20 @@ struct Result {
   std::vector<ShellForce> shellForces;  // in Model::shells order
 };
 
-// Solve the model. Throws std::runtime_error on an unconstrained/singular
-// system (a non-positive pivot in the skyline LDL^T) or malformed input.
-//
-// @design 2026-10-18 — K is never formed as a dense ndof x ndof matrix. Free
-// DOFs are numbered node by node in reverse Cuthill-McKee order, each element
-// adds its free-free block into a skyline (skyline.hpp), and the free-
-// constrained blocks feed the prescribed-displacement right-hand side and the
-// reactions directly. Memory and time follow the envelope, not ndof^2 and
-// ndof^3; the dense path this replaced survives as the reference in
-// tests/test_skyline.cpp.
-inline Result solve(const Model& m) {
-  DofMap dm(m);
-  const std::size_t ndof = dm.nDof();
-  const std::size_t nNodes = dm.nNodes();
+// The free equations of a model and its elements, before anything is solved.
+// solve() and buckling.hpp both start here. "Support-frame DOFs" are the global
+// ones, except at a skew support, where they lie along its axes.
+struct System {
+  static constexpr std::size_t kNone = static_cast<std::size_t>(-1);
+  std::vector<std::optional<std::array<std::array<double, 3>, 3>>> frames;  // per node
+  std::vector<char> constrained;           // per DOF
+  Vector prescribed;                       // per DOF
+  std::vector<std::size_t> eq;             // DOF -> free equation, or kNone
+  std::vector<std::size_t> first;          // envelope of the free equations
+  std::vector<std::vector<std::size_t>> maps;  // members, then shells: element -> DOFs
+  std::vector<Matrix> kElem;               // their stiffness, support-frame DOFs
 
-  std::vector<ElementCache> cache = buildElements(m);
-  std::vector<ShellCache> shells = buildShells(m, dm);
-  Vector fApplied = assembleLoads(m, dm, &cache, &shells);
-
-  // Skew supports: each framed node's DOFs are rotated into its support frame
-  // (u = T u', T block-diagonal with F^T per translation and rotation block).
-  // Everything from here to the back-substitution works on u'.
-  const auto frames = supportFrames(m, dm);
-  auto toFrame = [&](std::size_t nIx, double* v) {  // v' = F v, one 6-block
+  void toFrame(std::size_t nIx, double* v) const {  // v' = F v, one node's six
     if (!frames[nIx].has_value()) return;
     const auto& F = *frames[nIx];
     for (int b = 0; b < 2; ++b) {
@@ -118,8 +108,8 @@ inline Result solve(const Model& m) {
         t[r] = F[r][0] * v[3 * b] + F[r][1] * v[3 * b + 1] + F[r][2] * v[3 * b + 2];
       for (int r = 0; r < 3; ++r) v[3 * b + r] = t[r];
     }
-  };
-  auto toGlobal = [&](std::size_t nIx, double* v) {  // v = F^T v'
+  }
+  void toGlobal(std::size_t nIx, double* v) const {  // v = F^T v'
     if (!frames[nIx].has_value()) return;
     const auto& F = *frames[nIx];
     for (int b = 0; b < 2; ++b) {
@@ -128,18 +118,45 @@ inline Result solve(const Model& m) {
         t[c] = F[0][c] * v[3 * b] + F[1][c] * v[3 * b + 1] + F[2][c] * v[3 * b + 2];
       for (int c = 0; c < 3; ++c) v[3 * b + c] = t[c];
     }
-  };
-  for (std::size_t n = 0; n < nNodes; ++n) toFrame(n, &fApplied[6 * n]);
+  }
+  // k <- P k P^T, with P the identity except F on a framed node's two blocks.
+  void toFrame(Matrix& k, const std::vector<std::size_t>& map) const {
+    const std::size_t nd = map.size();
+    for (std::size_t o = 0; o < nd; o += 6) {
+      const std::size_t nIx = map[o] / 6;
+      if (!frames[nIx].has_value()) continue;
+      for (std::size_t c = 0; c < nd; ++c) {
+        double v[6];
+        for (std::size_t r = 0; r < 6; ++r) v[r] = k(o + r, c);
+        toFrame(nIx, v);
+        for (std::size_t r = 0; r < 6; ++r) k(o + r, c) = v[r];
+      }
+      for (std::size_t r = 0; r < nd; ++r) {
+        double v[6];
+        for (std::size_t c = 0; c < 6; ++c) v[c] = k(r, o + c);
+        toFrame(nIx, v);
+        for (std::size_t c = 0; c < 6; ++c) k(r, o + c) = v[c];
+      }
+    }
+  }
+};
+
+inline System buildSystem(const Model& m, const DofMap& dm, const std::vector<ElementCache>& cache,
+                          std::vector<ShellCache>& shells) {
+  const std::size_t ndof = dm.nDof(), nNodes = dm.nNodes();
+  constexpr std::size_t kNone = System::kNone;
+  System sys;
+  sys.frames = supportFrames(m, dm);
 
   // Constrained-DOF flags and prescribed values, indexed by global DOF.
-  std::vector<char> constrained(ndof, 0);
-  Vector prescribed(ndof, 0.0);
+  sys.constrained.assign(ndof, 0);
+  sys.prescribed.assign(ndof, 0.0);
   for (const BoundaryCondition& bc : m.bcs) {
     for (int d = 0; d < 6; ++d) {
       if (bc.fixed[d]) {
         const std::size_t g = dm.dof(bc.node, d);
-        constrained[g] = 1;
-        prescribed[g] = bc.prescribed[d];
+        sys.constrained[g] = 1;
+        sys.prescribed[g] = bc.prescribed[d];
       }
     }
   }
@@ -162,46 +179,21 @@ inline Result solve(const Model& m) {
     std::sort(l.begin(), l.end());
     l.erase(std::unique(l.begin(), l.end()), l.end());
   }
-  const std::size_t kNone = static_cast<std::size_t>(-1);
-  std::vector<std::size_t> eq(ndof, kNone);  // global DOF -> free equation
+  sys.eq.assign(ndof, kNone);
   std::size_t nf = 0;
   std::vector<char> supported(nNodes, 0);
   for (const BoundaryCondition& bc : m.bcs) supported[dm.nodeIndex(bc.node)] = 1;
   for (std::size_t nIx : reverseCuthillMcKee(adj, supported))
     for (std::size_t d = 0; d < 6; ++d)
-      if (!constrained[6 * nIx + d]) eq[6 * nIx + d] = nf++;
+      if (!sys.constrained[6 * nIx + d]) sys.eq[6 * nIx + d] = nf++;
 
   if (nf == 0)
     throw std::runtime_error("solve: no free DOFs (structure fully fixed)");
 
-  // Each element's stiffness in global (support-frame) DOFs, kept for the
-  // reactions.
-  std::vector<Matrix> kElem;
-  kElem.reserve(cache.size() + shells.size());
-  std::vector<std::vector<std::size_t>> maps;
-  maps.reserve(cache.size() + shells.size());
   auto addElement = [&](Matrix k, std::vector<std::size_t> map) {
-    const std::size_t nd = map.size();
-    for (std::size_t o = 0; o < nd; o += 6) {
-      const std::size_t nIx = map[o] / 6;
-      if (!frames[nIx].has_value()) continue;
-      // k <- P k P^T with P the identity except F on this node's two blocks:
-      // rows first, then columns.
-      for (std::size_t c = 0; c < nd; ++c) {
-        double v[6];
-        for (std::size_t r = 0; r < 6; ++r) v[r] = k(o + r, c);
-        toFrame(nIx, v);
-        for (std::size_t r = 0; r < 6; ++r) k(o + r, c) = v[r];
-      }
-      for (std::size_t r = 0; r < nd; ++r) {
-        double v[6];
-        for (std::size_t c = 0; c < 6; ++c) v[c] = k(r, o + c);
-        toFrame(nIx, v);
-        for (std::size_t c = 0; c < 6; ++c) k(r, o + c) = v[c];
-      }
-    }
-    kElem.push_back(std::move(k));
-    maps.push_back(std::move(map));
+    sys.toFrame(k, map);
+    sys.kElem.push_back(std::move(k));
+    sys.maps.push_back(std::move(map));
   };
   for (const ElementCache& ec : cache) {
     const std::array<std::size_t, 12> map = elementDofMap(dm, ec.ni, ec.nj);
@@ -210,15 +202,50 @@ inline Result solve(const Model& m) {
   for (ShellCache& sc : shells) addElement(std::move(sc.k), shellDofMap(dm, sc.nodes));
 
   // Envelope: row i starts at the lowest equation any element shares with it.
-  std::vector<std::size_t> first(nf);
-  for (std::size_t i = 0; i < nf; ++i) first[i] = i;
-  for (const auto& map : maps) {
+  sys.first.resize(nf);
+  for (std::size_t i = 0; i < nf; ++i) sys.first[i] = i;
+  for (const auto& map : sys.maps) {
     std::size_t lo = kNone;
     for (std::size_t g : map)
-      if (eq[g] != kNone) lo = std::min(lo, eq[g]);
+      if (sys.eq[g] != kNone) lo = std::min(lo, sys.eq[g]);
     for (std::size_t g : map)
-      if (eq[g] != kNone) first[eq[g]] = std::min(first[eq[g]], lo);
+      if (sys.eq[g] != kNone) sys.first[sys.eq[g]] = std::min(sys.first[sys.eq[g]], lo);
   }
+
+  return sys;
+}
+
+// Solve the model. Throws std::runtime_error on an unconstrained/singular
+// system (a non-positive pivot in the skyline LDL^T) or malformed input.
+//
+// @design 2026-10-18 — K is never formed as a dense ndof x ndof matrix. Free
+// DOFs are numbered node by node in reverse Cuthill-McKee order, each element
+// adds its free-free block into a skyline (skyline.hpp), and the free-
+// constrained blocks feed the prescribed-displacement right-hand side and the
+// reactions directly. Memory and time follow the envelope, not ndof^2 and
+// ndof^3; the dense path this replaced survives as the reference in
+// tests/test_skyline.cpp.
+inline Result solve(const Model& m) {
+  DofMap dm(m);
+  const std::size_t ndof = dm.nDof();
+  const std::size_t nNodes = dm.nNodes();
+
+  std::vector<ElementCache> cache = buildElements(m);
+  std::vector<ShellCache> shells = buildShells(m, dm);
+  Vector fApplied = assembleLoads(m, dm, &cache, &shells);
+
+  // Skew supports: each framed node's DOFs are rotated into its support frame
+  // (u = T u', T block-diagonal with F^T per translation and rotation block).
+  // Everything from here to the back-substitution works on u'.
+  const System sys = buildSystem(m, dm, cache, shells);
+  const auto &eq = sys.eq, &first = sys.first;
+  const auto &constrained = sys.constrained;
+  const auto &prescribed = sys.prescribed;
+  const auto &kElem = sys.kElem;
+  const auto &maps = sys.maps;
+  constexpr std::size_t kNone = System::kNone;
+  const std::size_t nf = first.size();
+  for (std::size_t n = 0; n < nNodes; ++n) sys.toFrame(n, &fApplied[6 * n]);
 
   // Reduced system: K_ff u_f = f_f - K_fc u_c, assembled element by element.
   Skyline Kff(first);
@@ -266,8 +293,8 @@ inline Result solve(const Model& m) {
 
   // Back to global: displacements and reactions both transform with T.
   for (std::size_t n = 0; n < nNodes; ++n) {
-    toGlobal(n, &u[6 * n]);
-    toGlobal(n, &reactions[6 * n]);
+    sys.toGlobal(n, &u[6 * n]);
+    sys.toGlobal(n, &reactions[6 * n]);
   }
 
   // Recover member-end forces from the cached per-element k_local, T.

@@ -138,6 +138,24 @@ The estimate in `panel_buckling.hpp` puts buckling at these torques, in in-lbf:
   The worst stress in a panel is used for all of it, which is harsh where the
   stress changes quickly, as it does beside the end plates.
 
+The buckling solve (`buckling.hpp`) was run on the same box with the middle bay
+refined, `tn872_shell(n=4, k=K, middle=4 * K)` in `tools/gen_published_decks.py`.
+The first factor is always in the middle bay's outer cover panels:
+
+| Elements across a 4 in cover panel | First buckling torque, in-lbf |
+|---|---|
+| 4 | 132,000 |
+| 6 | 75,000 |
+| 8 | 63,800 |
+| 12 | 57,400 |
+| extrapolated from the last two | about 52,000 |
+
+- That sits inside the report's 34,700 to 58,200, near the clamped end, and 28%
+  above the 40,800 seen. A perfect flat sheet should buckle later than a real one.
+- The other bays were left coarse, so this speaks only for the middle one.
+- **The deck as shipped is far too coarse for this.** It reports 778,000 and
+  warns `MESH TOO COARSE`.
+
 ### Vieira & Silva: two frames from another code
 
 Vieira and Silva, *Elastoplastic analysis of reinforced concrete space frames
