@@ -42,6 +42,11 @@ extend this code, and nothing in this repository refers to it.
   together, and counts independently that none was missed.
 - The solve itself is still linear.
 
+- Two more published structures, both buckled in a test: a NACA box stiffened by
+  posts and NACA stringer panels.
+- `experiments/`: fourteen invented structures and a thickness sweep, with what they
+  showed in `docs/findings.md`.
+
 ## 2026-12-25 — section shapes and combined stress
 
 - Sections can be given as a shape (`round_tube`, `round_bar`, `rect_tube`,

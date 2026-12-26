@@ -26,6 +26,7 @@
 #include <initializer_list>
 #include <string>
 
+#include "loadpath/buckling.hpp"
 #include "loadpath/panel_buckling.hpp"
 #include "loadpath/combinations.hpp"
 #include "loadpath/model_io.hpp"
@@ -223,6 +224,30 @@ void tn872Sheet() {
   check_true(webT > 250000 && webT < 1.15 * 250000, "webs: a linear answer is high once the covers have buckled");
 }
 
+// Two sheet structures that were tested to buckling. Both decks are coarse enough
+// to run here and read a little high for it; docs/published_structures.md has the
+// finer meshes.
+void buckled() {
+  const Solved box = run(deck("naca_tn2414_post_box.yaml"), "bending");
+  const Buckling b = buckle(box.doc.model, box.r, 1);
+  check_true(b.trustworthy(), "TN 2414: converged and complete");
+  const double M = b.modes.at(0).factor;  // million in-lbf
+  std::printf("  NACA TN 2414 post-stiffened box: buckles at %.3g million in-lbf (test 2.47, theory 2.52)\n", M);
+  check_near(M / 2.47, 1.18, 0.02, "TN 2414 buckling moment on the shipped mesh");
+  // p. 2: I = 192.2 in^4, so 1e6 in-lbf strains the cover's middle plane by M c / E I.
+  const double sigma = 1e6 * 2.933 / 192.2;
+  for (std::size_t i = 0; i < box.doc.shellLabel.size(); ++i)
+    if (box.doc.shellLabel[i] == "top3_2.2.2")
+      check_rel(-box.r.shellForces[i].mean().N[0] / (0.365 * IN) / (LBF / IN / IN), sigma, 0.02, "TN 2414 cover stress");
+
+  ModelDoc p = deck("naca_tn856_stringer_panel.yaml");
+  const Buckling s = buckle(p.model, solve(p.model), 1);
+  check_true(s.trustworthy(), "TN 856: converged and complete");
+  const double strain = s.modes.at(0).factor;
+  std::printf("  NACA TN 856 panels 7-9: buckles at a strain of %.3g e-4 (tests 3.3, 2.5, 2.0; theory 2.5)\n", strain);
+  check_true(strain > 2.0 && strain < 3.3, "TN 856: inside the spread of the three tests");
+}
+
 // ---- (D) Vieira & Silva, Tables 13, 14, 16 --------------------------------
 struct Row { const char* node; double authors[6], sap[6]; };
 
@@ -263,6 +288,7 @@ int main() {
   tm4371();
   tn872();
   tn872Sheet();
+  buckled();
   frames("vieira_silva_harrison.yaml", "Harrison frame",
          {{"n2", {0, -.022129, -.007634, -.001945, .000868, -.002676},
            {9.198e-8, -.022169, -.007638, -.001947, .000868, -.002675}},

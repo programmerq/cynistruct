@@ -33,7 +33,7 @@ class Deck:
     def __init__(self, header, archetype):
         self.header, self.archetype = header, archetype
         self.mats, self.secs, self.nodes, self.members = [], [], [], []
-        self.supports, self.loads, self.combos, self.panels = [], [], [], []
+        self.supports, self.loads, self.combos, self.panels, self.shells = [], [], [], [], []
 
     def material(self, name, E, nu, G=None):
         self.mats.append("{id: %s, E_MPa: %s, poisson: %s%s}"
@@ -74,7 +74,7 @@ class Deck:
                 cases.append(c)
         self.combos = ["{id: %s, factors: {%s: 1}}" % (c, c) for c in cases]
         for key, rows in (("materials", self.mats), ("sections", self.secs), ("nodes", self.nodes),
-                          ("panels", self.panels), ("members", self.members), ("supports", self.supports),
+                          ("panels", self.panels), ("shells", self.shells), ("members", self.members), ("supports", self.supports),
                           ("loads", self.loads), ("combinations", self.combos)):
             if not rows:
                 continue
@@ -385,6 +385,117 @@ X runs along the box, held at the four corners of its x = 0 end plate.
     return d
 
 
+def tn2414(k=4):
+    """NACA box beam stiffened by posts, in bending. `k` elements per post bay."""
+    d = Deck("""NACA box beam stiffened by posts, in pure bending: a sheet box whose
+buckling moment was measured.
+
+Source: Barrett and Seide, NACA TN 2414 (July 1951), p. 2 and Figure 1,
+https://ntrs.nasa.gov/citations/19930082994.
+
+From the report: covers 0.365 in, 42 in long, 29.16 in wide, middle planes 5.866 in
+apart; channel webs 0.156 in with flanges turned outwards 1.25 in; posts 3/8 in,
+18 of them on a 6 x 7 in grid; E = 10.5e6 psi and nu = 0.3 throughout. Buckled at
+2,470,000 in-lb in the test and 2,520,000 in their theory.
+
+Inferred here:
+  - sheet for covers and webs; the channel flange thickens the cover outside the
+    web, bolts and rivets being perfect joints;
+  - posts keep the report's axial stiffness, 186,000 lb/in, over the distance
+    between cover middle planes;
+  - 1 in steel end plates stand in for the end supports, which the report says
+    kept the ends rectangular and clamped the covers.
+
+X runs along the box. `bending` is 1,000,000 in-lbf, top cover in compression.""", "box_beam")
+    c, web = 2.933, 14.58 - 1.25 + 0.078
+    d.material("alloy", 10.5e6 * PSI, 0.3)
+    d.material("steel", 30e6 * PSI, 0.3)
+    A = 0.1104 * 2 * c / 6.23
+    d.section("post", A * IN**2, A * A / 4 / math.pi * IN**4, A * A / 4 / math.pi * IN**4, A * A / 2 / math.pi * IN**4)
+    ys = [-14.58, -web, -7, 0, 7, web, 14.58]
+    nm = lambda i, j, top: "%s%d_%d" % ("t" if top else "b", i, j)
+    for i in range(8):
+        for j, y in enumerate(ys):
+            for top in (0, 1):
+                d.node(nm(i, j, top), 6 * i * IN, y * IN, (c if top else -c) * IN)
+    for i in range(7):
+        for top in (0, 1):
+            for j in range(6):
+                lip = j in (0, 5)
+                d.panel("%s%d_%d" % ("top" if top else "bottom", i, j),
+                        [nm(i, j, top), nm(i + 1, j, top), nm(i + 1, j + 1, top), nm(i, j + 1, top)],
+                        (k, 1 if lip else k), (0.365 + (0.156 if lip else 0)) * IN, "alloy", None if lip else (42, 2 * web))
+        for j in (1, 5):
+            d.panel("web%d_%d" % (i, j), [nm(i, j, 0), nm(i + 1, j, 0), nm(i + 1, j, 1), nm(i, j, 1)],
+                    (k, k), 0.156 * IN, "alloy", (42, 5.866))
+    for i in range(1, 7):
+        for j in (2, 3, 4):
+            d.member("post%d_%d" % (i, j), nm(i, j, 0), nm(i, j, 1), "post", "alloy")
+    for i in (0, 7):
+        for j in range(1, 5):
+            d.panel("end%d_%d" % (i, j), [nm(i, j, 0), nm(i, j + 1, 0), nm(i, j + 1, 1), nm(i, j, 1)],
+                    (k, k), 1.0 * IN, "steel", (27, 5.866))
+    d.support(nm(0, 1, 0), [True, True, True, False, False, False])
+    d.support(nm(0, 5, 0), [True, False, True, False, False, False])
+    d.support(nm(7, 1, 0), [False, True, True, False, False, False])
+    P = 1e6 * LBF * IN / (2 * c * IN)
+    share = [0.05, 0.15, 0.2, 0.2, 0.2, 0.15, 0.05]
+    for i in (0, 7):
+        for j in range(7):
+            for top in (0, 1):
+                sign = (1 if top else -1) * (1 if i == 0 else -1)
+                d.load(nm(i, j, top), "Fx", sign * P * share[j], "bending")
+    return d
+
+
+def tn856(k=8, stringers=True):
+    """NACA sheet-stringer panel 8 in end compression. `k` elements between stringers."""
+    d = Deck("""NACA sheet-stringer panel in end compression, whose sheet buckled at a measured
+strain.
+
+Source: Levy, McPherson and Ramberg, NACA TN 856 (August 1942), panels 7 to 9,
+Figure 1 and Tables 1 to 3 and 5, https://ntrs.nasa.gov/citations/19930081577.
+
+From the report: sheet 16 x 12 x 0.025 in; three Z stringers 1 in deep, 0.184 sq in,
+at 4 in; compressive E = 10.7e6 psi for the sheet, 10.9e6 for the stringers. The
+sheet buckled between stringers at strains of 3.3, 2.5 and 2.0e-4 in panels alike but
+for their rivet spacing, against 2.5e-4 in the report's theory.
+
+Inferred here:
+  - stringer inertias from the drawn section, centroid 0.5 in off the sheet;
+  - rivets as a continuous joint along the stringer's centre line;
+  - long edges simply supported, as the report's edge bars were meant to be;
+  - ends clamped, cast into end blocks.
+
+X runs along the stringers. `squeeze` shortens the panel by a strain of 1e-4, so a
+buckling factor reads directly in units of 1e-4.""", "stiffened_panel")
+    d.material("sheet", 10.7e6 * PSI, 0.3)
+    d.material("stringer", 10.9e6 * PSI, 0.3)
+    d.section("zed", 0.184 * IN**2, 0.030 * IN**4, 0.029 * IN**4, 2.4e-4 * IN**4)
+    n = lambda i, j: "n%d_%d" % (i, j)
+    L, nx = 12.0, 3 * k
+    for i in range(nx + 1):
+        for j in range(4 * k + 1):
+            d.node(n(i, j), L * i / nx * IN, 4.0 * j / k * IN, 0)
+    for i in range(nx):
+        for j in range(4 * k):
+            d.shells.append("{id: s%d_%d, nodes: [%s, %s, %s, %s], t_mm: %s, material: sheet}"
+                            % (i, j, n(i, j), n(i + 1, j), n(i + 1, j + 1), n(i, j + 1), g(0.025 * IN)))
+        for a in (1, 2, 3):
+            if stringers:
+                d.member("z%d_%d" % (a, i), n(i, a * k), n(i + 1, a * k), "zed", "stringer",
+                         ", offset_mm: [0, 0, %s]" % g(-0.5 * IN))
+    for i in range(nx + 1):
+        for j in range(4 * k + 1):
+            end, side = i in (0, nx), j in (0, 4 * k)
+            if end:
+                d.supports.append("{node: %s, fix: [false, %s, true, true, true, true], prescribed: {ux: %s}}"
+                                  % (n(i, j), "true" if j == 2 * k else "false", g(-1e-4 * L * IN * i / nx)))
+            elif side:
+                d.support(n(i, j), [False, False, True, False, False, False])
+    return d
+
+
 # ---------------------------------------------------------------------------
 VS = """Source: Vieira, Silva, "Elastoplastic analysis of reinforced concrete space frames
 using the uniaxial and biaxial bending method", Acta Scientiarum. Technology 45,
@@ -441,6 +552,8 @@ def decks():
     out["nasa_tm4371_reference_truss.yaml"] = tm4371()
     out["naca_tn872_monocoque_box.yaml"] = tn872()
     out["naca_tn872_monocoque_box_sheet.yaml"] = tn872_shell()
+    out["naca_tn2414_post_box.yaml"] = tn2414()
+    out["naca_tn856_stringer_panel.yaml"] = tn856()
     out["vieira_silva_harrison.yaml"] = harrison()
     out["vieira_silva_gere_weaver.yaml"] = weaver()
     return out

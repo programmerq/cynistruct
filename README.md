@@ -46,7 +46,7 @@ deliberate mutations injected to prove the test can actually fail:
 
 ### Against structures that were built and tested
 
-`models/published/` rebuilds eight published structures in nine decks. Six were load tested,
+`models/published/` rebuilds ten published structures. Eight were load tested,
 and `tests/test_published_structures.cpp` compares each with the printed result:
 
 | Structure | Against the authors' model | Against their measurement |
@@ -54,7 +54,9 @@ and `tests/test_published_structures.cpp` compares each with the printed result:
 | NASA CR-4461, four ten-bay trusses | within 0.5%, one at 1.7% | bending 2 to 12% too stiff; twist 7.5% mean error |
 | NASA TM-4371, eight-bay truss | 1 to 6% stiffer | 1 to 6% too stiff |
 | NACA TN 872 / 953, riveted monocoque box in torsion, skin as crossed diagonals | within 1.1% | 10% too stiff |
-| the same box, skin as sheet | skin shear stress within 2% | within 1%; 7% too soft without its end covers |
+| NACA TN 2414, box stiffened by posts, buckling in bending | 5% above | 7% above |
+| NACA TN 856, stringer panels, sheet buckling in compression | 18% below | inside the spread of three tests |
+| the TN 872 box, skin as sheet | skin shear stress within 2% | within 1%; 7% too soft without its end covers |
 
 The box is the nearest thing found to a unibody test article. It is an aircraft
 part; no car body with published geometry and a measured stiffness turned up.
@@ -432,9 +434,11 @@ the most useful thing you can send.
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |
-| `models/published/` | eight published structures, six of them load tested |
+| `models/published/` | ten published structures, eight of them load tested |
 | `docs/published_structures.md` | those decks: sources, results, assumptions, blind spots |
 | `tools/gen_published_decks.py` | writes them |
+| `docs/findings.md` | what was learned by running things, failures included |
+| `experiments/` | invented structures: ladders, boxes, a crude car body, and what they do |
 | `docs/agent_brief.md` | cold-start brief: what this is, what is checked, what is open |
 | `docs/formulation.md` | the locked beam formulation, term by term |
 | `docs/joint_springs.md` | joint-spring contract, rate formulas, what they are worth |

@@ -1,0 +1,312 @@
+# NACA box beam stiffened by posts, in pure bending: a sheet box whose
+# buckling moment was measured.
+#
+# Source: Barrett and Seide, NACA TN 2414 (July 1951), p. 2 and Figure 1,
+# https://ntrs.nasa.gov/citations/19930082994.
+#
+# From the report: covers 0.365 in, 42 in long, 29.16 in wide, middle planes 5.866 in
+# apart; channel webs 0.156 in with flanges turned outwards 1.25 in; posts 3/8 in,
+# 18 of them on a 6 x 7 in grid; E = 10.5e6 psi and nu = 0.3 throughout. Buckled at
+# 2,470,000 in-lb in the test and 2,520,000 in their theory.
+#
+# Inferred here:
+#   - sheet for covers and webs; the channel flange thickens the cover outside the
+#     web, bolts and rivets being perfect joints;
+#   - posts keep the report's axial stiffness, 186,000 lb/in, over the distance
+#     between cover middle planes;
+#   - 1 in steel end plates stand in for the end supports, which the report says
+#     kept the ends rectangular and clamped the covers.
+#
+# X runs along the box. `bending` is 1,000,000 in-lbf, top cover in compression.
+#
+# Written by tools/gen_published_decks.py; edit that, not this.
+
+archetype: box_beam
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: alloy, E_MPa: 72394.95158, poisson: 0.3}
+  - {id: steel, E_MPa: 206842.7188, poisson: 0.3}
+
+sections:
+  - {id: post, A_mm2: 67.06416453, Iy_mm4: 357.9078082, Iz_mm4: 357.9078082, J_mm4: 715.8156165}
+
+nodes:
+  - {id: b0_0, x: 0, y: -370.332, z: -74.4982}
+  - {id: t0_0, x: 0, y: -370.332, z: 74.4982}
+  - {id: b0_1, x: 0, y: -340.5632, z: -74.4982}
+  - {id: t0_1, x: 0, y: -340.5632, z: 74.4982}
+  - {id: b0_2, x: 0, y: -177.8, z: -74.4982}
+  - {id: t0_2, x: 0, y: -177.8, z: 74.4982}
+  - {id: b0_3, x: 0, y: 0, z: -74.4982}
+  - {id: t0_3, x: 0, y: 0, z: 74.4982}
+  - {id: b0_4, x: 0, y: 177.8, z: -74.4982}
+  - {id: t0_4, x: 0, y: 177.8, z: 74.4982}
+  - {id: b0_5, x: 0, y: 340.5632, z: -74.4982}
+  - {id: t0_5, x: 0, y: 340.5632, z: 74.4982}
+  - {id: b0_6, x: 0, y: 370.332, z: -74.4982}
+  - {id: t0_6, x: 0, y: 370.332, z: 74.4982}
+  - {id: b1_0, x: 152.4, y: -370.332, z: -74.4982}
+  - {id: t1_0, x: 152.4, y: -370.332, z: 74.4982}
+  - {id: b1_1, x: 152.4, y: -340.5632, z: -74.4982}
+  - {id: t1_1, x: 152.4, y: -340.5632, z: 74.4982}
+  - {id: b1_2, x: 152.4, y: -177.8, z: -74.4982}
+  - {id: t1_2, x: 152.4, y: -177.8, z: 74.4982}
+  - {id: b1_3, x: 152.4, y: 0, z: -74.4982}
+  - {id: t1_3, x: 152.4, y: 0, z: 74.4982}
+  - {id: b1_4, x: 152.4, y: 177.8, z: -74.4982}
+  - {id: t1_4, x: 152.4, y: 177.8, z: 74.4982}
+  - {id: b1_5, x: 152.4, y: 340.5632, z: -74.4982}
+  - {id: t1_5, x: 152.4, y: 340.5632, z: 74.4982}
+  - {id: b1_6, x: 152.4, y: 370.332, z: -74.4982}
+  - {id: t1_6, x: 152.4, y: 370.332, z: 74.4982}
+  - {id: b2_0, x: 304.8, y: -370.332, z: -74.4982}
+  - {id: t2_0, x: 304.8, y: -370.332, z: 74.4982}
+  - {id: b2_1, x: 304.8, y: -340.5632, z: -74.4982}
+  - {id: t2_1, x: 304.8, y: -340.5632, z: 74.4982}
+  - {id: b2_2, x: 304.8, y: -177.8, z: -74.4982}
+  - {id: t2_2, x: 304.8, y: -177.8, z: 74.4982}
+  - {id: b2_3, x: 304.8, y: 0, z: -74.4982}
+  - {id: t2_3, x: 304.8, y: 0, z: 74.4982}
+  - {id: b2_4, x: 304.8, y: 177.8, z: -74.4982}
+  - {id: t2_4, x: 304.8, y: 177.8, z: 74.4982}
+  - {id: b2_5, x: 304.8, y: 340.5632, z: -74.4982}
+  - {id: t2_5, x: 304.8, y: 340.5632, z: 74.4982}
+  - {id: b2_6, x: 304.8, y: 370.332, z: -74.4982}
+  - {id: t2_6, x: 304.8, y: 370.332, z: 74.4982}
+  - {id: b3_0, x: 457.2, y: -370.332, z: -74.4982}
+  - {id: t3_0, x: 457.2, y: -370.332, z: 74.4982}
+  - {id: b3_1, x: 457.2, y: -340.5632, z: -74.4982}
+  - {id: t3_1, x: 457.2, y: -340.5632, z: 74.4982}
+  - {id: b3_2, x: 457.2, y: -177.8, z: -74.4982}
+  - {id: t3_2, x: 457.2, y: -177.8, z: 74.4982}
+  - {id: b3_3, x: 457.2, y: 0, z: -74.4982}
+  - {id: t3_3, x: 457.2, y: 0, z: 74.4982}
+  - {id: b3_4, x: 457.2, y: 177.8, z: -74.4982}
+  - {id: t3_4, x: 457.2, y: 177.8, z: 74.4982}
+  - {id: b3_5, x: 457.2, y: 340.5632, z: -74.4982}
+  - {id: t3_5, x: 457.2, y: 340.5632, z: 74.4982}
+  - {id: b3_6, x: 457.2, y: 370.332, z: -74.4982}
+  - {id: t3_6, x: 457.2, y: 370.332, z: 74.4982}
+  - {id: b4_0, x: 609.6, y: -370.332, z: -74.4982}
+  - {id: t4_0, x: 609.6, y: -370.332, z: 74.4982}
+  - {id: b4_1, x: 609.6, y: -340.5632, z: -74.4982}
+  - {id: t4_1, x: 609.6, y: -340.5632, z: 74.4982}
+  - {id: b4_2, x: 609.6, y: -177.8, z: -74.4982}
+  - {id: t4_2, x: 609.6, y: -177.8, z: 74.4982}
+  - {id: b4_3, x: 609.6, y: 0, z: -74.4982}
+  - {id: t4_3, x: 609.6, y: 0, z: 74.4982}
+  - {id: b4_4, x: 609.6, y: 177.8, z: -74.4982}
+  - {id: t4_4, x: 609.6, y: 177.8, z: 74.4982}
+  - {id: b4_5, x: 609.6, y: 340.5632, z: -74.4982}
+  - {id: t4_5, x: 609.6, y: 340.5632, z: 74.4982}
+  - {id: b4_6, x: 609.6, y: 370.332, z: -74.4982}
+  - {id: t4_6, x: 609.6, y: 370.332, z: 74.4982}
+  - {id: b5_0, x: 762, y: -370.332, z: -74.4982}
+  - {id: t5_0, x: 762, y: -370.332, z: 74.4982}
+  - {id: b5_1, x: 762, y: -340.5632, z: -74.4982}
+  - {id: t5_1, x: 762, y: -340.5632, z: 74.4982}
+  - {id: b5_2, x: 762, y: -177.8, z: -74.4982}
+  - {id: t5_2, x: 762, y: -177.8, z: 74.4982}
+  - {id: b5_3, x: 762, y: 0, z: -74.4982}
+  - {id: t5_3, x: 762, y: 0, z: 74.4982}
+  - {id: b5_4, x: 762, y: 177.8, z: -74.4982}
+  - {id: t5_4, x: 762, y: 177.8, z: 74.4982}
+  - {id: b5_5, x: 762, y: 340.5632, z: -74.4982}
+  - {id: t5_5, x: 762, y: 340.5632, z: 74.4982}
+  - {id: b5_6, x: 762, y: 370.332, z: -74.4982}
+  - {id: t5_6, x: 762, y: 370.332, z: 74.4982}
+  - {id: b6_0, x: 914.4, y: -370.332, z: -74.4982}
+  - {id: t6_0, x: 914.4, y: -370.332, z: 74.4982}
+  - {id: b6_1, x: 914.4, y: -340.5632, z: -74.4982}
+  - {id: t6_1, x: 914.4, y: -340.5632, z: 74.4982}
+  - {id: b6_2, x: 914.4, y: -177.8, z: -74.4982}
+  - {id: t6_2, x: 914.4, y: -177.8, z: 74.4982}
+  - {id: b6_3, x: 914.4, y: 0, z: -74.4982}
+  - {id: t6_3, x: 914.4, y: 0, z: 74.4982}
+  - {id: b6_4, x: 914.4, y: 177.8, z: -74.4982}
+  - {id: t6_4, x: 914.4, y: 177.8, z: 74.4982}
+  - {id: b6_5, x: 914.4, y: 340.5632, z: -74.4982}
+  - {id: t6_5, x: 914.4, y: 340.5632, z: 74.4982}
+  - {id: b6_6, x: 914.4, y: 370.332, z: -74.4982}
+  - {id: t6_6, x: 914.4, y: 370.332, z: 74.4982}
+  - {id: b7_0, x: 1066.8, y: -370.332, z: -74.4982}
+  - {id: t7_0, x: 1066.8, y: -370.332, z: 74.4982}
+  - {id: b7_1, x: 1066.8, y: -340.5632, z: -74.4982}
+  - {id: t7_1, x: 1066.8, y: -340.5632, z: 74.4982}
+  - {id: b7_2, x: 1066.8, y: -177.8, z: -74.4982}
+  - {id: t7_2, x: 1066.8, y: -177.8, z: 74.4982}
+  - {id: b7_3, x: 1066.8, y: 0, z: -74.4982}
+  - {id: t7_3, x: 1066.8, y: 0, z: 74.4982}
+  - {id: b7_4, x: 1066.8, y: 177.8, z: -74.4982}
+  - {id: t7_4, x: 1066.8, y: 177.8, z: 74.4982}
+  - {id: b7_5, x: 1066.8, y: 340.5632, z: -74.4982}
+  - {id: t7_5, x: 1066.8, y: 340.5632, z: 74.4982}
+  - {id: b7_6, x: 1066.8, y: 370.332, z: -74.4982}
+  - {id: t7_6, x: 1066.8, y: 370.332, z: 74.4982}
+
+panels:
+  - {id: bottom0_0, corners: [b0_0, b1_0, b1_1, b0_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: bottom0_1, corners: [b0_1, b1_1, b1_2, b0_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom0_2, corners: [b0_2, b1_2, b1_3, b0_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom0_3, corners: [b0_3, b1_3, b1_4, b0_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom0_4, corners: [b0_4, b1_4, b1_5, b0_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom0_5, corners: [b0_5, b1_5, b1_6, b0_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top0_0, corners: [t0_0, t1_0, t1_1, t0_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top0_1, corners: [t0_1, t1_1, t1_2, t0_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top0_2, corners: [t0_2, t1_2, t1_3, t0_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top0_3, corners: [t0_3, t1_3, t1_4, t0_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top0_4, corners: [t0_4, t1_4, t1_5, t0_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top0_5, corners: [t0_5, t1_5, t1_6, t0_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: web0_1, corners: [b0_1, b1_1, t1_1, t0_1], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: web0_5, corners: [b0_5, b1_5, t1_5, t0_5], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: bottom1_0, corners: [b1_0, b2_0, b2_1, b1_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: bottom1_1, corners: [b1_1, b2_1, b2_2, b1_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom1_2, corners: [b1_2, b2_2, b2_3, b1_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom1_3, corners: [b1_3, b2_3, b2_4, b1_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom1_4, corners: [b1_4, b2_4, b2_5, b1_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom1_5, corners: [b1_5, b2_5, b2_6, b1_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top1_0, corners: [t1_0, t2_0, t2_1, t1_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top1_1, corners: [t1_1, t2_1, t2_2, t1_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top1_2, corners: [t1_2, t2_2, t2_3, t1_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top1_3, corners: [t1_3, t2_3, t2_4, t1_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top1_4, corners: [t1_4, t2_4, t2_5, t1_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top1_5, corners: [t1_5, t2_5, t2_6, t1_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: web1_1, corners: [b1_1, b2_1, t2_1, t1_1], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: web1_5, corners: [b1_5, b2_5, t2_5, t1_5], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: bottom2_0, corners: [b2_0, b3_0, b3_1, b2_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: bottom2_1, corners: [b2_1, b3_1, b3_2, b2_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom2_2, corners: [b2_2, b3_2, b3_3, b2_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom2_3, corners: [b2_3, b3_3, b3_4, b2_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom2_4, corners: [b2_4, b3_4, b3_5, b2_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom2_5, corners: [b2_5, b3_5, b3_6, b2_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top2_0, corners: [t2_0, t3_0, t3_1, t2_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top2_1, corners: [t2_1, t3_1, t3_2, t2_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top2_2, corners: [t2_2, t3_2, t3_3, t2_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top2_3, corners: [t2_3, t3_3, t3_4, t2_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top2_4, corners: [t2_4, t3_4, t3_5, t2_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top2_5, corners: [t2_5, t3_5, t3_6, t2_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: web2_1, corners: [b2_1, b3_1, t3_1, t2_1], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: web2_5, corners: [b2_5, b3_5, t3_5, t2_5], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: bottom3_0, corners: [b3_0, b4_0, b4_1, b3_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: bottom3_1, corners: [b3_1, b4_1, b4_2, b3_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom3_2, corners: [b3_2, b4_2, b4_3, b3_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom3_3, corners: [b3_3, b4_3, b4_4, b3_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom3_4, corners: [b3_4, b4_4, b4_5, b3_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom3_5, corners: [b3_5, b4_5, b4_6, b3_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top3_0, corners: [t3_0, t4_0, t4_1, t3_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top3_1, corners: [t3_1, t4_1, t4_2, t3_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top3_2, corners: [t3_2, t4_2, t4_3, t3_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top3_3, corners: [t3_3, t4_3, t4_4, t3_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top3_4, corners: [t3_4, t4_4, t4_5, t3_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top3_5, corners: [t3_5, t4_5, t4_6, t3_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: web3_1, corners: [b3_1, b4_1, t4_1, t3_1], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: web3_5, corners: [b3_5, b4_5, t4_5, t3_5], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: bottom4_0, corners: [b4_0, b5_0, b5_1, b4_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: bottom4_1, corners: [b4_1, b5_1, b5_2, b4_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom4_2, corners: [b4_2, b5_2, b5_3, b4_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom4_3, corners: [b4_3, b5_3, b5_4, b4_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom4_4, corners: [b4_4, b5_4, b5_5, b4_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom4_5, corners: [b4_5, b5_5, b5_6, b4_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top4_0, corners: [t4_0, t5_0, t5_1, t4_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top4_1, corners: [t4_1, t5_1, t5_2, t4_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top4_2, corners: [t4_2, t5_2, t5_3, t4_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top4_3, corners: [t4_3, t5_3, t5_4, t4_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top4_4, corners: [t4_4, t5_4, t5_5, t4_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top4_5, corners: [t4_5, t5_5, t5_6, t4_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: web4_1, corners: [b4_1, b5_1, t5_1, t4_1], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: web4_5, corners: [b4_5, b5_5, t5_5, t4_5], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: bottom5_0, corners: [b5_0, b6_0, b6_1, b5_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: bottom5_1, corners: [b5_1, b6_1, b6_2, b5_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom5_2, corners: [b5_2, b6_2, b6_3, b5_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom5_3, corners: [b5_3, b6_3, b6_4, b5_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom5_4, corners: [b5_4, b6_4, b6_5, b5_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom5_5, corners: [b5_5, b6_5, b6_6, b5_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top5_0, corners: [t5_0, t6_0, t6_1, t5_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top5_1, corners: [t5_1, t6_1, t6_2, t5_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top5_2, corners: [t5_2, t6_2, t6_3, t5_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top5_3, corners: [t5_3, t6_3, t6_4, t5_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top5_4, corners: [t5_4, t6_4, t6_5, t5_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top5_5, corners: [t5_5, t6_5, t6_6, t5_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: web5_1, corners: [b5_1, b6_1, t6_1, t5_1], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: web5_5, corners: [b5_5, b6_5, t6_5, t5_5], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: bottom6_0, corners: [b6_0, b7_0, b7_1, b6_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: bottom6_1, corners: [b6_1, b7_1, b7_2, b6_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom6_2, corners: [b6_2, b7_2, b7_3, b6_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom6_3, corners: [b6_3, b7_3, b7_4, b6_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom6_4, corners: [b6_4, b7_4, b7_5, b6_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: bottom6_5, corners: [b6_5, b7_5, b7_6, b6_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top6_0, corners: [t6_0, t7_0, t7_1, t6_1], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: top6_1, corners: [t6_1, t7_1, t7_2, t6_2], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top6_2, corners: [t6_2, t7_2, t7_3, t6_3], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top6_3, corners: [t6_3, t7_3, t7_4, t6_4], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top6_4, corners: [t6_4, t7_4, t7_5, t6_5], mesh: [4, 4], t_mm: 9.271, material: alloy, bay_mm: [1066.8, 681.1264]}
+  - {id: top6_5, corners: [t6_5, t7_5, t7_6, t6_6], mesh: [4, 1], t_mm: 13.2334, material: alloy}
+  - {id: web6_1, corners: [b6_1, b7_1, t7_1, t6_1], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: web6_5, corners: [b6_5, b7_5, t7_5, t6_5], mesh: [4, 4], t_mm: 3.9624, material: alloy, bay_mm: [1066.8, 148.9964]}
+  - {id: end0_1, corners: [b0_1, b0_2, t0_2, t0_1], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+  - {id: end0_2, corners: [b0_2, b0_3, t0_3, t0_2], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+  - {id: end0_3, corners: [b0_3, b0_4, t0_4, t0_3], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+  - {id: end0_4, corners: [b0_4, b0_5, t0_5, t0_4], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+  - {id: end7_1, corners: [b7_1, b7_2, t7_2, t7_1], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+  - {id: end7_2, corners: [b7_2, b7_3, t7_3, t7_2], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+  - {id: end7_3, corners: [b7_3, b7_4, t7_4, t7_3], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+  - {id: end7_4, corners: [b7_4, b7_5, t7_5, t7_4], mesh: [4, 4], t_mm: 25.4, material: steel, bay_mm: [685.8, 148.9964]}
+
+members:
+  - {id: post1_2, from: b1_2, to: t1_2, section: post, material: alloy}
+  - {id: post1_3, from: b1_3, to: t1_3, section: post, material: alloy}
+  - {id: post1_4, from: b1_4, to: t1_4, section: post, material: alloy}
+  - {id: post2_2, from: b2_2, to: t2_2, section: post, material: alloy}
+  - {id: post2_3, from: b2_3, to: t2_3, section: post, material: alloy}
+  - {id: post2_4, from: b2_4, to: t2_4, section: post, material: alloy}
+  - {id: post3_2, from: b3_2, to: t3_2, section: post, material: alloy}
+  - {id: post3_3, from: b3_3, to: t3_3, section: post, material: alloy}
+  - {id: post3_4, from: b3_4, to: t3_4, section: post, material: alloy}
+  - {id: post4_2, from: b4_2, to: t4_2, section: post, material: alloy}
+  - {id: post4_3, from: b4_3, to: t4_3, section: post, material: alloy}
+  - {id: post4_4, from: b4_4, to: t4_4, section: post, material: alloy}
+  - {id: post5_2, from: b5_2, to: t5_2, section: post, material: alloy}
+  - {id: post5_3, from: b5_3, to: t5_3, section: post, material: alloy}
+  - {id: post5_4, from: b5_4, to: t5_4, section: post, material: alloy}
+  - {id: post6_2, from: b6_2, to: t6_2, section: post, material: alloy}
+  - {id: post6_3, from: b6_3, to: t6_3, section: post, material: alloy}
+  - {id: post6_4, from: b6_4, to: t6_4, section: post, material: alloy}
+
+supports:
+  - {node: b0_1, fix: [True, True, True, False, False, False]}
+  - {node: b0_5, fix: [True, False, True, False, False, False]}
+  - {node: b7_1, fix: [False, True, True, False, False, False]}
+
+loads:
+  - {node: b0_0, Fx: -37915.28823, case: bending}
+  - {node: t0_0, Fx: 37915.28823, case: bending}
+  - {node: b0_1, Fx: -113745.8647, case: bending}
+  - {node: t0_1, Fx: 113745.8647, case: bending}
+  - {node: b0_2, Fx: -151661.1529, case: bending}
+  - {node: t0_2, Fx: 151661.1529, case: bending}
+  - {node: b0_3, Fx: -151661.1529, case: bending}
+  - {node: t0_3, Fx: 151661.1529, case: bending}
+  - {node: b0_4, Fx: -151661.1529, case: bending}
+  - {node: t0_4, Fx: 151661.1529, case: bending}
+  - {node: b0_5, Fx: -113745.8647, case: bending}
+  - {node: t0_5, Fx: 113745.8647, case: bending}
+  - {node: b0_6, Fx: -37915.28823, case: bending}
+  - {node: t0_6, Fx: 37915.28823, case: bending}
+  - {node: b7_0, Fx: 37915.28823, case: bending}
+  - {node: t7_0, Fx: -37915.28823, case: bending}
+  - {node: b7_1, Fx: 113745.8647, case: bending}
+  - {node: t7_1, Fx: -113745.8647, case: bending}
+  - {node: b7_2, Fx: 151661.1529, case: bending}
+  - {node: t7_2, Fx: -151661.1529, case: bending}
+  - {node: b7_3, Fx: 151661.1529, case: bending}
+  - {node: t7_3, Fx: -151661.1529, case: bending}
+  - {node: b7_4, Fx: 151661.1529, case: bending}
+  - {node: t7_4, Fx: -151661.1529, case: bending}
+  - {node: b7_5, Fx: 113745.8647, case: bending}
+  - {node: t7_5, Fx: -113745.8647, case: bending}
+  - {node: b7_6, Fx: 37915.28823, case: bending}
+  - {node: t7_6, Fx: -37915.28823, case: bending}
+
+combinations:
+  - {id: bending, factors: {bending: 1}}
