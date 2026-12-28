@@ -372,6 +372,8 @@ int main(int argc, char** argv) {
       std::printf("  stiffness: %.6g %s\n", cr.stiffness, cr.stiffnessUnit.c_str());
       std::printf("  deflection:%.6g mm (load %.6g N)\n", cr.deflection, cr.appliedLoad);
     }
+    if (!rdoc.model.shells.empty())
+      std::printf("  peak sheet stress: %s\n", peakSheetLine(shellLoadPaths(rdoc, cr.result)).c_str());
     std::printf("  peak stress: %s\n", peakStressLine(memberLoadPaths(rdoc, cr.result)).c_str());
     std::printf("  wrote:     %s.txt  %s.json  %s.html\n",
                 outPrefix.c_str(), outPrefix.c_str(), outPrefix.c_str());

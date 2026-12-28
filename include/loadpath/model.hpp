@@ -31,6 +31,7 @@ using NodeId = int;
 using SectionId = int;
 using MaterialId = int;
 using MemberId = int;
+using ShellId = int;
 
 // A joint in space. (x,y,z) in the model global frame, mm.
 struct Node {
@@ -114,6 +115,28 @@ struct Member {
   std::optional<SectionId> sectionEnd;
   int iyVariation = 1;
   int izVariation = 1;
+  // Optional OFFSET, global mm: the member runs parallel to the line joining its
+  // nodes, this far from it, on rigid links. A stiffener sharing its nodes with
+  // a sheet sits off the sheet's mid-surface this way.
+  std::optional<std::array<double, 3>> offset = std::nullopt;
+};
+
+// A flat four-node sheet of one isotropic material (shell_element.hpp). Nodes go
+// round the edge in order; that order sets the normal by the right hand.
+struct Shell {
+  ShellId id = 0;
+  std::array<NodeId, 4> nodes{};
+  double t = 0.0;  // mm
+  MaterialId material = 0;
+};
+
+// A uniform load on one shell, per unit of its area [MPa]: `pressure` pushes
+// along the normal, (wx,wy,wz) along the global axes.
+struct ShellLoad {
+  ShellId shell = 0;
+  double pressure = 0.0;
+  double wx = 0.0, wy = 0.0, wz = 0.0;
+  std::string loadCase = std::string();  // see NodalLoad
 };
 
 // Boundary condition at a node. `fixed[k]` true => DOF k is constrained.
@@ -224,6 +247,8 @@ struct Model {
   std::vector<MemberStrain> memberStrains;  // thermal / initial strain — member_strain.hpp
   std::vector<PointMass> masses;  // lumped nodal masses (tonne) — mass_model.hpp
   std::vector<LoadCombination> combinations;  // factored case sets — combinations.hpp
+  std::vector<Shell> shells = {};             // sheets — shell_element.hpp
+  std::vector<ShellLoad> shellLoads = {};
 };
 
 }  // namespace loadpath

@@ -48,6 +48,20 @@
 //              #   joint: {end1: {ka: 8.2e5}, end2: {krz: 3.3e8}}  (per-end)
 //              # Rates: ka/ksy/ksz [N/mm], krx/kry/krz [N.mm/rad]. A rate of 0 is a
 //              # full release (hinge); an omitted DOF is rigid.
+//              # offset_mm: [x, y, z] (global) runs the member parallel to the
+//              # line between its nodes, on rigid links: a stiffener off a skin.
+//   shells:    [ {id, nodes: [a, b, c, d], t_mm, material} ]
+//              # OPTIONAL flat four-node sheets, nodes round the edge in order;
+//              # that order sets the normal by the right hand (shell_element.hpp).
+//   panels:    [ {id, corners: [a, b, c, d], mesh: [nx, ny], t_mm, material} ]
+//              # OPTIONAL sheets meshed into shells for you: nx elements along
+//              # a-b, ny along a-d. Panels sharing two corners are joined along
+//              # that edge. A member between two corners of a meshed edge is
+//              # split to follow it, as <member>.1, <member>.2, ... New nodes
+//              # are <a>-<b>.<k> on an edge, <panel>.<i>.<j> inside; shells are
+//              # <panel>.<i>.<j>, from 1 (panel_mesh.hpp).
+//   shell_loads: [ {shell: <id> | all  (or panel: <id>), pressure?, wx?, wy?, wz?, case?} ]
+//              # per unit area [MPa]: pressure along the normal, w* along global.
 //   supports:  [ {node, fix: [ux,uy,uz,rx,ry,rz]} | {node, prescribed:{dof:val}} ]
 //              # optional `frame: [[..],[..],[..]]` on either form: three
 //              # orthonormal rows (global coords) that fix/prescribed then refer
@@ -97,6 +111,7 @@
 
 #include "loadpath/joint_library.hpp"
 #include "loadpath/model.hpp"
+#include "loadpath/panel_mesh.hpp"
 #include "loadpath/section_shape.hpp"
 #include "loadpath/units.hpp"
 #include "loadpath/yaml_lite.hpp"
@@ -113,6 +128,8 @@ struct ModelDoc {
   std::vector<std::string> sectionLabel;
   std::vector<std::string> materialLabel;
   std::vector<std::string> memberLabel;
+  std::vector<std::string> shellLabel;
+  std::vector<Panel> panels;  // sheets the deck gave as `panels:`; not written back
   std::vector<double> materialYield;  // MPa, <=0 if unknown
   // The shape a section was given as, per Model::sections entry; empty where
   // the deck gave bare numbers. Read only for stress recovery and to write the
@@ -506,7 +523,59 @@ inline ModelDoc parseModel(const std::string& text,
     return it->second;
   };
 
+  // ---- panels: meshed before the members, which may follow their edges ---
+  std::unordered_map<std::string, ShellId> shellIx;
+  std::unordered_map<std::string, std::size_t> panelIx;
+  PanelEdges panelEdges;
+  if (root.has("panels")) {
+    if (!root.at("panels").isSeq()) throw std::runtime_error("model_io: panels must be a list");
+    for (const yaml::Node& e : root.at("panels").seq()) {
+      Panel p;
+      p.label = label_of(e.at("id"));
+      const std::string who = "panel '" + p.label + "'";
+      if (!e.has("corners") || !e.at("corners").isSeq() || e.at("corners").seq().size() != 4)
+        throw std::runtime_error("model_io: " + who + " needs corners: [a, b, c, d]");
+      std::array<std::string, 4> names;
+      for (std::size_t i = 0; i < 4; ++i) {
+        p.corners[i] = resolveNode(e.at("corners").seq()[i], who);
+        names[i] = label_of(e.at("corners").seq()[i]);
+      }
+      if (!e.has("mesh") || !e.at("mesh").isSeq() || e.at("mesh").seq().size() != 2 ||
+          !e.at("mesh").seq()[0].isInt() || !e.at("mesh").seq()[1].isInt())
+        throw std::runtime_error("model_io: " + who + " needs mesh: [nx, ny], whole numbers");
+      p.nx = static_cast<int>(e.at("mesh").seq()[0].asInt());
+      p.ny = static_cast<int>(e.at("mesh").seq()[1].asInt());
+      auto mi = matIx.find(label_of(e.at("material")));
+      if (mi == matIx.end())
+        throw std::runtime_error("model_io: " + who + " references unknown material '" +
+                                 label_of(e.at("material")) + "'");
+      meshPanel(doc.model, p, req_num(e, "t_mm", who), mi->second, names, panelEdges,
+                [&](Node n, const std::string& lab) {
+                  n.id = static_cast<NodeId>(doc.nodeLabel.size());
+                  if (!nodeIx.emplace(lab, n.id).second)
+                    throw std::runtime_error("model_io: " + who + " would make a second node '" + lab + "'");
+                  doc.model.nodes.push_back(n);
+                  doc.nodeLabel.push_back(lab);
+                  doc.nodeRole.emplace_back();
+                  doc.nodeTags.emplace_back();
+                  return n.id;
+                });
+      for (int j = 1; j <= p.ny; ++j)
+        for (int i = 1; i <= p.nx; ++i) {
+          const std::string lab = p.label + "." + std::to_string(i) + "." + std::to_string(j);
+          if (!shellIx.emplace(lab, static_cast<ShellId>(doc.shellLabel.size())).second)
+            throw std::runtime_error("model_io: " + who + " would make a second shell '" + lab + "'");
+          doc.shellLabel.push_back(lab);
+        }
+      if (!panelIx.emplace(p.label, doc.panels.size()).second)
+        throw std::runtime_error("model_io: " + who + " defined twice");
+      doc.panels.push_back(p);
+    }
+  }
+
   // ---- members ----------------------------------------------------------
+  // Every deck member -> its first Member and how many pieces it became.
+  std::unordered_map<std::string, std::pair<MemberId, int>> pieces;
   if (root.has("members") && root.at("members").isSeq()) {
     for (const yaml::Node& e : root.at("members").seq()) {
       const std::string lab = label_of(e.at("id"));
@@ -527,6 +596,12 @@ inline ModelDoc parseModel(const std::string& text,
       mem.material = mi->second;
       if (e.has("roll_deg") && e.at("roll_deg").isNumber())
         mem.roll = e.at("roll_deg").asDouble() * units::pi / 180.0;
+
+      if (e.has("offset_mm")) {
+        const auto& v = e.at("offset_mm").seq();
+        if (v.size() != 3) throw std::runtime_error("model_io: member '" + lab + "' offset_mm must be [x, y, z]");
+        mem.offset = std::array<double, 3>{v[0].asDouble(), v[1].asDouble(), v[2].asDouble()};
+      }
 
       // ---- taper (optional): section_end + how Iy / Iz vary ---------------
       if (e.has("section_end")) {
@@ -579,12 +654,89 @@ inline ModelDoc parseModel(const std::string& text,
         resolveJointClass(*defaultJointName, mem.joint, jointLabel);
       }
 
-      doc.model.members.push_back(mem);
-      doc.memberLabel.push_back(lab);
-      doc.memberJointLabel.push_back(jointLabel);
-      // SOLVER-IGNORED role/tags side-tables (analyzer seam; @design 2026-07-21).
-      doc.memberRole.push_back(detail_io::parse_role(e));
-      doc.memberTags.push_back(detail_io::parse_tags(e));
+      // A member along a meshed panel edge follows the mesh. Its joint springs
+      // stay at its two real ends.
+      std::vector<NodeId> path = edgeNodes(panelEdges, mem.fromNode, mem.toNode);
+      if (path.empty()) path = {mem.fromNode, mem.toNode};
+      const std::size_t n = path.size() - 1;
+      if (n > 1 && mem.sectionEnd.has_value())
+        throw std::runtime_error("model_io: member '" + lab +
+                                 "' is tapered and lies on a meshed panel edge; split it by hand");
+      pieces[lab] = {mem.id, static_cast<int>(n)};
+      const std::optional<MemberJoint> joint = mem.joint;
+      for (std::size_t k = 0; k < n; ++k) {
+        mem.id = static_cast<MemberId>(doc.memberLabel.size());
+        mem.fromNode = path[k];
+        mem.toNode = path[k + 1];
+        std::string pieceJoint = jointLabel;
+        if (n > 1 && joint.has_value()) {
+          MemberJoint part;
+          if (k == 0) part.end1 = joint->end1;
+          if (k + 1 == n) part.end2 = joint->end2;
+          mem.joint.reset();
+          if (!part.allRigid()) mem.joint = part;
+          pieceJoint = part.allRigid() ? "rigid" : "custom";
+        }
+        doc.model.members.push_back(mem);
+        doc.memberLabel.push_back(n > 1 ? lab + "." + std::to_string(k + 1) : lab);
+        doc.memberJointLabel.push_back(pieceJoint);
+        // SOLVER-IGNORED role/tags side-tables (analyzer seam; @design 2026-07-21).
+        doc.memberRole.push_back(detail_io::parse_role(e));
+        doc.memberTags.push_back(detail_io::parse_tags(e));
+      }
+    }
+  }
+
+  // ---- shells -----------------------------------------------------------
+  if (root.has("shells") && root.at("shells").isSeq()) {
+    for (const yaml::Node& e : root.at("shells").seq()) {
+      const std::string lab = label_of(e.at("id")), who = "shell '" + lab + "'";
+      Shell sh;
+      sh.id = static_cast<ShellId>(doc.shellLabel.size());
+      if (!e.has("nodes") || !e.at("nodes").isSeq() || e.at("nodes").seq().size() != 4)
+        throw std::runtime_error("model_io: " + who + " needs nodes: [a, b, c, d]");
+      for (std::size_t i = 0; i < 4; ++i) sh.nodes[i] = resolveNode(e.at("nodes").seq()[i], who);
+      sh.t = req_num(e, "t_mm", who);
+      auto mi = matIx.find(label_of(e.at("material")));
+      if (mi == matIx.end())
+        throw std::runtime_error("model_io: " + who + " references unknown material '" +
+                                 label_of(e.at("material")) + "'");
+      sh.material = mi->second;
+      if (!shellIx.emplace(lab, sh.id).second)
+        throw std::runtime_error("model_io: " + who + " defined twice");
+      doc.model.shells.push_back(sh);
+      doc.shellLabel.push_back(lab);
+    }
+  }
+  if (root.has("shell_loads") && root.at("shell_loads").isSeq()) {
+    for (const yaml::Node& e : root.at("shell_loads").seq()) {
+      ShellLoad sl;
+      sl.pressure = e.num("pressure", 0.0);
+      sl.wx = e.num("wx", 0.0);
+      sl.wy = e.num("wy", 0.0);
+      sl.wz = e.num("wz", 0.0);
+      if (e.has("case")) sl.loadCase = label_of(e.at("case"));
+      if (e.has("panel")) {
+        const std::string pl = label_of(e.at("panel"));
+        auto pi = panelIx.find(pl);
+        if (pi == panelIx.end())
+          throw std::runtime_error("model_io: shell_load references unknown panel '" + pl + "'");
+        const Panel& p = doc.panels[pi->second];
+        for (int k = 0; k < p.nx * p.ny; ++k) {
+          sl.shell = p.first + k;
+          doc.model.shellLoads.push_back(sl);
+        }
+        continue;
+      }
+      const std::string lab = label_of(e.at("shell"));
+      auto it = shellIx.find(lab);
+      if (it == shellIx.end() && lab != "all")
+        throw std::runtime_error("model_io: shell_load references unknown shell '" + lab + "'");
+      for (const Shell& sh : doc.model.shells) {
+        if (it != shellIx.end() && sh.id != it->second) continue;
+        sl.shell = sh.id;
+        doc.model.shellLoads.push_back(sl);
+      }
     }
   }
 
@@ -641,18 +793,14 @@ inline ModelDoc parseModel(const std::string& text,
 
   // ---- member (uniform span) loads ---------------------------------------
   if (root.has("member_loads") && root.at("member_loads").isSeq()) {
-    std::unordered_map<std::string, MemberId> memIx;
-    for (std::size_t i = 0; i < doc.memberLabel.size(); ++i)
-      memIx[doc.memberLabel[i]] = static_cast<MemberId>(i);
     for (const yaml::Node& e : root.at("member_loads").seq()) {
       MemberLoad ml;
       const std::string lab = label_of(e.at("member"));
-      auto it = memIx.find(lab);
-      if (it == memIx.end())
+      auto it = pieces.find(lab);
+      if (it == pieces.end())
         throw std::runtime_error(
             "model_io: member_load references unknown member '" + lab + "'");
-      ml.member = it->second;
-      ml.wx = e.num("wx", 0.0);
+            ml.wx = e.num("wx", 0.0);
       ml.wy = e.num("wy", 0.0);
       ml.wz = e.num("wz", 0.0);
       ml.a = e.num("a", 0.0);
@@ -671,29 +819,34 @@ inline ModelDoc parseModel(const std::string& text,
         }
       }
       if (e.has("case")) ml.loadCase = label_of(e.at("case"));
-      doc.model.memberLoads.push_back(ml);
+      if (it->second.second > 1 && (ml.a != 0.0 || ml.b.has_value() || ml.w2.has_value()))
+        throw std::runtime_error("model_io: member '" + lab +
+                                 "' was split along a panel edge, so its load must be uniform and full length");
+      for (int k = 0; k < it->second.second; ++k) {
+        ml.member = it->second.first + k;
+        doc.model.memberLoads.push_back(ml);
+      }
     }
   }
 
   // ---- member initial strains (thermal / prestrain) -----------------------
   if (root.has("member_strains") && root.at("member_strains").isSeq()) {
-    std::unordered_map<std::string, MemberId> memIx;
-    for (std::size_t i = 0; i < doc.memberLabel.size(); ++i)
-      memIx[doc.memberLabel[i]] = static_cast<MemberId>(i);
     for (const yaml::Node& e : root.at("member_strains").seq()) {
       MemberStrain ms;
       const std::string lab = label_of(e.at("member"));
-      auto it = memIx.find(lab);
-      if (it == memIx.end())
+      auto it = pieces.find(lab);
+      if (it == pieces.end())
         throw std::runtime_error(
             "model_io: member_strain references unknown member '" + lab + "'");
-      ms.member = it->second;
-      ms.eps = e.num("eps", 0.0);
+            ms.eps = e.num("eps", 0.0);
       ms.dT = e.num("dT", 0.0);
       ms.kappaY = e.num("kappa_y", 0.0);
       ms.kappaZ = e.num("kappa_z", 0.0);
       if (e.has("case")) ms.loadCase = label_of(e.at("case"));
-      doc.model.memberStrains.push_back(ms);
+      for (int k = 0; k < it->second.second; ++k) {
+        ms.member = it->second.first + k;
+        doc.model.memberStrains.push_back(ms);
+      }
     }
   }
 
@@ -924,6 +1077,9 @@ inline std::string serializeModel(const ModelDoc& doc) {
       << ", material: " << doc.materialLabel[mem.material];
     if (mem.roll.has_value())
       o << ", roll_deg: " << fnum(*mem.roll * 180.0 / units::pi);
+    if (mem.offset.has_value())
+      o << ", offset_mm: [" << fnum((*mem.offset)[0]) << ", " << fnum((*mem.offset)[1]) << ", "
+        << fnum((*mem.offset)[2]) << "]";
     if (mem.sectionEnd.has_value()) {
       auto var = [&](int n) -> const char* {
         if (n == 1) return "linear";
@@ -950,6 +1106,23 @@ inline std::string serializeModel(const ModelDoc& doc) {
     }
     o << detail_io::role_tags_flow(doc.memberRole, doc.memberTags, mem.id);
     o << "}\n";
+  }
+  if (!m.shells.empty()) {
+    o << "\nshells:\n";
+    for (const Shell& sh : m.shells) {
+      o << "  - {id: " << doc.shellLabel[sh.id] << ", nodes: [";
+      for (std::size_t i = 0; i < 4; ++i) o << (i ? ", " : "") << doc.nodeLabel[sh.nodes[i]];
+      o << "], t_mm: " << fnum(sh.t) << ", material: " << doc.materialLabel[sh.material] << "}\n";
+    }
+  }
+  if (!m.shellLoads.empty()) {
+    o << "\nshell_loads:\n";
+    for (const ShellLoad& sl : m.shellLoads) {
+      o << "  - {shell: " << doc.shellLabel[sl.shell] << ", pressure: " << fnum(sl.pressure)
+        << ", wx: " << fnum(sl.wx) << ", wy: " << fnum(sl.wy) << ", wz: " << fnum(sl.wz);
+      if (!sl.loadCase.empty()) o << ", case: " << sl.loadCase;
+      o << "}\n";
+    }
   }
   if (!m.bcs.empty()) {
     o << "\nsupports:\n";

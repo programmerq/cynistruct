@@ -71,6 +71,15 @@ std::string panel(const ModelDoc& doc, const std::vector<MemberLoadPath>& lps,
   o << "<text x=\"10\" y=\"18\" font-family=\"sans-serif\" font-size=\"13\" "
        "font-weight=\"bold\" fill=\"#333\">" << title << "</text>\n";
 
+  // sheets, under the members
+  for (const Shell& sh : m.shells) {
+    o << "<polygon points=\"";
+    for (NodeId n : sh.nodes) {
+      const P2 p = projFn(nodeById(m, n));
+      o << fmt(sx(p.x), 6) << "," << fmt(sy(p.y), 6) << " ";
+    }
+    o << "\" fill=\"#8aa4c0\" fill-opacity=\"0.12\" stroke=\"#9fb0c3\" stroke-width=\"0.6\"/>\n";
+  }
   // members
   for (const MemberLoadPath& lp : lps) {
     const Member& mem = m.members[lp.id];
@@ -88,6 +97,7 @@ std::string panel(const ModelDoc& doc, const std::vector<MemberLoadPath>& lps,
   }
   // nodes
   for (const Node& n : m.nodes) {
+    if (!m.shells.empty()) break;  // a mesh of dots hides the sheet
     P2 p = projFn(n);
     o << "<circle cx=\"" << fmt(sx(p.x), 6) << "\" cy=\"" << fmt(sy(p.y), 6)
       << "\" r=\"2.6\" fill=\"#2b2b2b\"/>\n";
@@ -191,7 +201,10 @@ inline std::string htmlReport(const ModelDoc& docIn, const CaseResult& cr) {
       << "</td><td>" << fmt(lp.length, 5) << "</td></tr>\n";
   }
   o << "</tbody></table>\n";
-  o << "<p class=\"note\">Peak stress anywhere (axial + bending + torsion): "
+  if (!doc.model.shells.empty())
+    o << "<p class=\"note\">Peak sheet stress (either face): "
+      << peakSheetLine(shellLoadPaths(doc, cr.result)) << ".</p>\n";
+  o << "<p class=\"note\">Peak member stress (axial + bending + torsion): "
     << peakStressLine(lps) << ". Yielding only; buckling, welds and holes are not checked.</p>\n";
   o << "<p class=\"note\">This visualization <b>informs and checks</b> load-path "
        "faithfulness; it does <b>not certify</b>. Joints are modelled rigid in v0 — "

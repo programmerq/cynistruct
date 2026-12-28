@@ -96,6 +96,44 @@ inline std::vector<MemberLoadPath> memberLoadPaths(const ModelDoc& doc,
   return out;
 }
 
+// One shell's solved state for a report. Local x, y as shell_element.hpp.
+struct ShellLoadPath {
+  std::string label;
+  ShellResultants mean;     // average over the element
+  double vonMises = 0.0;    // MPa, largest on either face
+  double yield = -1.0;      // MPa, <=0 if unknown
+  double utilization() const { return yield > 0.0 ? vonMises / yield : -1.0; }
+};
+
+inline std::vector<ShellLoadPath> shellLoadPaths(const ModelDoc& doc, const Result& res) {
+  std::vector<ShellLoadPath> out;
+  out.reserve(res.shellForces.size());
+  for (std::size_t i = 0; i < res.shellForces.size(); ++i) {
+    const Shell& sh = doc.model.shells[i];
+    ShellLoadPath p;
+    p.label = i < doc.shellLabel.size() ? doc.shellLabel[i] : std::to_string(sh.id);
+    p.mean = res.shellForces[i].mean();
+    p.vonMises = res.shellForces[i].peakVonMises(sh.t);
+    const std::size_t mat = static_cast<std::size_t>(sh.material);
+    if (mat < doc.materialYield.size()) p.yield = doc.materialYield[mat];
+    out.push_back(p);
+  }
+  return out;
+}
+
+// One line on the most highly stressed sheet element.
+inline std::string peakSheetLine(const std::vector<ShellLoadPath>& sps) {
+  const ShellLoadPath* w = nullptr;
+  for (const ShellLoadPath& s : sps)
+    if (!w || s.vonMises > w->vonMises) w = &s;
+  if (!w) return "no sheets";
+  std::ostringstream o;
+  o.precision(4);
+  o << w->vonMises << " MPa in " << w->label;
+  if (w->yield > 0.0) o << ", " << w->utilization() * 100.0 << "% of yield";
+  return o.str();
+}
+
 // One line on the most highly stressed member, saying how many it covers.
 inline std::string peakStressLine(const std::vector<MemberLoadPath>& lps) {
   const MemberLoadPath* worst = nullptr;
@@ -162,7 +200,9 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
   o << "loadpath solver — result report\n";
   o << "units: N, mm, MPa, rad; model datum frame\n";
   o << "joint class in effect: " << dominantJointClass(doc) << "\n";
-  o << "nodes: " << nNodes << "  members: " << m.members.size() << "\n\n";
+  o << "nodes: " << nNodes << "  members: " << m.members.size();
+  if (!m.shells.empty()) o << "  shells: " << m.shells.size();
+  o << "\n\n";
 
   o << "== Node displacements (ux uy uz [mm], rx ry rz [rad]) ==\n";
   for (std::size_t n = 0; n < nNodes; ++n) {
@@ -223,6 +263,22 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
   o.precision(3);
   o << "\n  peak |axial| = " << maxAxial << " N  (member " << maxAxialMember << ")\n";
   o << "  peak stress (axial + bending + torsion) = " << peakStressLine(lps) << "\n";
+  if (!m.shells.empty()) {
+    const std::vector<ShellLoadPath> sps = shellLoadPaths(doc, res);
+    o << "\n== Sheets — force [N/mm] and moment [N.mm/mm] per length, element average ==\n";
+    for (const ShellLoadPath& s : sps) {
+      o.precision(3);
+      o << "  " << s.label << ":  Nx=" << s.mean.N[0] << " Ny=" << s.mean.N[1] << " Nxy=" << s.mean.N[2]
+        << "  Mx=" << s.mean.M[0] << " My=" << s.mean.M[1] << " Mxy=" << s.mean.M[2]
+        << "  vM_max=" << s.vonMises << " MPa";
+      if (s.yield > 0.0) {
+        o.precision(1);
+        o << "  util=" << s.utilization() * 100.0 << "%";
+      }
+      o << "\n";
+    }
+    o << "  peak sheet stress = " << peakSheetLine(sps) << "\n";
+  }
   o << "  yielding only: buckling, welds and holes are not checked\n";
   return o.str();
 }
@@ -319,6 +375,20 @@ inline std::string jsonReport(const ModelDoc& doc, const Result& res) {
     maxAxial = std::max(maxAxial, std::fabs(lp.axialTension));
   }
   o << "],";
+  if (!m.shells.empty()) {
+    o << "\"shells\":[";
+    const std::vector<ShellLoadPath> sps = shellLoadPaths(doc, res);
+    for (std::size_t i = 0; i < sps.size(); ++i) {
+      const ShellLoadPath& s = sps[i];
+      auto three = [&](const std::array<double, 3>& v) {
+        return "[" + jnum(v[0]) + "," + jnum(v[1]) + "," + jnum(v[2]) + "]";
+      };
+      o << (i ? "," : "") << "{\"id\":\"" << jesc(s.label) << "\",\"N\":" << three(s.mean.N)
+        << ",\"M\":" << three(s.mean.M) << ",\"von_mises\":" << jnum(s.vonMises)
+        << ",\"utilization\":" << (s.yield > 0.0 ? jnum(s.utilization()) : std::string("null")) << "}";
+    }
+    o << "],";
+  }
   o << "\"peak_abs_axial\":" << jnum(maxAxial);
   o << "}";
   return o.str();

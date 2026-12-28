@@ -28,6 +28,7 @@ what had to be supplied here. Nothing was adjusted to improve agreement.
 | NASA TM-4371, 8-bay truss | load per unit deflection | 451 to 471 lbf/in, theirs 446 | 445 lbf/in: 1 to 6% too stiff |
 | | sideways drift from the lacing | -0.0172 to -0.0180 in, theirs -0.0178 | not reported |
 | NACA TN 872 / 953, monocoque box | twist rate in three bays | within 1.1% | torsional stiffness 10% too high |
+| the same box, skin as sheet | centre-bay skin shear stress | cover 1% low, web 1% high | torsional stiffness 0.4% high |
 | Vieira & Silva, two frames | all displacements, five nodes | every printed digit | no test exists |
 
 The CR-4461 authors report mean errors of 5.7% and 7.61% for their own model
@@ -92,7 +93,8 @@ stringers and bulkheads, carrying torsion in its skin. It is an aircraft box, no
 a car body. A search for a car body with published geometry and measured
 stiffness found none.
 
-This solver has no shear panel. The deck replaces each skin panel with crossed
+Two decks model it. `naca_tn872_monocoque_box.yaml` came first and has no sheet
+in it: it replaces each skin panel with crossed
 diagonals of the same shear stiffness, derived in its header.
 
 - The substitution works for overall twist: within 1.1% of the authors' theory
@@ -104,6 +106,20 @@ diagonals of the same shear stiffness, derived in its header.
   (TN 872, p. 5), with little effect at first. Above about 100,000 in-lbf the
   measured stiffness fell to 3.70e8 (TN 953, p. 4).
 - Forces in the diagonals are not skin stresses.
+
+`naca_tn872_monocoque_box_sheet.yaml` models the skin, webs and bulkheads as
+sheet (`shell_element.hpp`), from the dimensions in TN 872 Figure 1.
+
+- Torsional stiffness between bulkheads 1 and 4 is 5.42e8 lbf-in², against
+  5.40e8 measured. **Read that as "within about 7%", not 0.4%:** leaving out the
+  extra 1/8 in end covers gives 5.01e8. They are on the drawing, so they are in
+  the deck, but one detail moves the answer by more than the error.
+- Four times the elements changes it by 0.4%, ten times the bulkhead thickness
+  by 1.2%.
+- Shear stress in the centre bay is 0.0644 psi per in-lbf in the cover and 0.0332
+  in the web. The report's theory gives 0.0651 and 0.0329 (pp. 20, 22) and it
+  calls the measured stresses in close agreement.
+- It is still linear, so the buckling limit above applies to it too.
 
 ### Vieira & Silva: two frames from another code
 

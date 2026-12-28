@@ -12,7 +12,7 @@ Read it once, then work from `README.md`, `CONTRIBUTING.md` and
 A **matrix structural analysis (direct-stiffness) solver for 3D space frames**,
 C++17, header-only under `include/loadpath/`, standard library only. No
 third-party dependency, no network, no build step beyond CMake. `make test`
-builds it and runs 45 tests in under a second; the four cross-solver ones
+builds it and runs 46 tests in under a second; the four cross-solver ones
 skip unless PyNite or a Frame3DD binary is installed.
 
 You give it a frame — nodes, beam-column members, sections, materials, supports,
@@ -59,7 +59,7 @@ precision. Every one of those seven is an **idealised textbook frame** — a por
 gable bent, a pin-jointed truss. That idealisation is exactly what makes the
 published answer exact, and exactly what makes it silent about reality.
 
-**Six decks are of structures that were built, loaded and measured**: five NASA
+**Six structures here were built, loaded and measured**: five NASA
 trusses and a riveted NACA box, in
 [`published_structures.md`](published_structures.md). The solver lands within
 about 12% of measured deflection and 10% of measured torsional stiffness, close
