@@ -33,6 +33,9 @@ struct Panel {
   std::string label;
   std::array<NodeId, 4> corners{};
   int nx = 1, ny = 1;
+  // Distance between real supports along corners 1-2 and 1-4, mm, for the
+  // buckling estimate only (panel_buckling.hpp). Zero means the panel's own size.
+  std::array<double, 2> bay{};
   ShellId first = 0;
 };
 

@@ -121,6 +121,23 @@ sheet (`shell_element.hpp`), from the dimensions in TN 872 Figure 1.
   calls the measured stresses in close agreement.
 - It is still linear, so the buckling limit above applies to it too.
 
+The estimate in `panel_buckling.hpp` puts buckling at these torques, in in-lbf:
+
+| | Estimate | Report's theory | Seen in the test |
+|---|---|---|---|
+| Middle-bay covers | 30,900 to 34,800 | 34,700 with supported edges, 58,200 clamped (TN 872 p. 22) | 40,800, near the middle of the box |
+| Webs | 274,000 | 239,000 (TN 953 p. 17) | 250,000 (TN 953 p. 5) |
+| Any panel | 22,700, a cover beside the far end | not given | not reported |
+
+- The covers come out low, as they should: rivets and stringers partly clamp the
+  edges, and the estimate gives no credit for that.
+- **The webs come out 10% high.** The covers have buckled long before and passed
+  load to the webs, which a linear solve cannot see. The report's theory allows
+  for it. Only the first buckle in an estimate like this can be on the safe side.
+- The lowest panel is near the end, not in the middle where buckling was seen.
+  The worst stress in a panel is used for all of it, which is harsh where the
+  stress changes quickly, as it does beside the end plates.
+
 ### Vieira & Silva: two frames from another code
 
 Vieira and Silva, *Elastoplastic analysis of reinforced concrete space frames

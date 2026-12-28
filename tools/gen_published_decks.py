@@ -51,9 +51,10 @@ class Deck:
         self.members.append("{id: %s, from: %s, to: %s, section: %s, material: %s%s}"
                             % (name, a, b, sec, mat, extra))
 
-    def panel(self, name, corners, mesh, t, mat):
-        self.panels.append("{id: %s, corners: [%s], mesh: [%d, %d], t_mm: %s, material: %s}"
-                           % (name, ", ".join(corners), mesh[0], mesh[1], g(t), mat))
+    def panel(self, name, corners, mesh, t, mat, bay=None):
+        self.panels.append("{id: %s, corners: [%s], mesh: [%d, %d], t_mm: %s, material: %s%s}"
+                           % (name, ", ".join(corners), mesh[0], mesh[1], g(t), mat,
+                              ", bay_mm: [%s, %s]" % (g(bay[0] * IN), g(bay[1] * IN)) if bay else ""))
 
     def support(self, node, fix=FIXED):
         self.supports.append("{node: %s, fix: %s}" % (node, fix))
@@ -318,6 +319,8 @@ Inferred here:
   - bulkheads as plain sheet: their two 6 in holes, edge angles and the outside
     antiroll members are left out. Making them ten times thicker changes the
     stiffness by about 1%;
+  - bay_mm, used only to estimate buckling, is the report's: covers 4 x 19 in,
+    webs 6.62 x 9.5 in (TN 953 p. 17), the web stiffeners not being modelled;
   - rivets as perfect joints; steel at 30e6 psi.
 Nothing is fitted to the measured twist. It holds only below skin buckling, first
 seen at 40,800 in-lb.
@@ -348,7 +351,7 @@ X runs along the box, held at the four corners of its x = 0 end plate.
                 t = 0.026 + (0.125 if doubler and i in (0, 6) else 0)
                 d.panel("cover%d_%d_%d" % (i, a, z > 0),
                         [nm(i, ys[a], z), nm(i + 1, ys[a], z), nm(i + 1, ys[a + 1], z), nm(i, ys[a + 1], z)],
-                        (nx, k), t * IN, "skin")
+                        (nx, k), t * IN, "skin", (9.5 if t > 0.1 else 19, 4))
             for a in range(1, 6):
                 d.member("str%d_%d_%d" % (i, a, z > 0), nm(i, ys[a], z), nm(i + 1, ys[a], z), "stringer", "skin",
                          ", offset_mm: [0, 0, %s]" % g(math.copysign(0.45, z) * -1 * IN))
@@ -356,7 +359,8 @@ X runs along the box, held at the four corners of its x = 0 end plate.
             for b in range(3):
                 d.panel("web%d_%d_%d" % (i, b, y > 0),
                         [nm(i, y, zs[b]), nm(i + 1, y, zs[b]), nm(i + 1, y, zs[b + 1]), nm(i, y, zs[b + 1])],
-                        (nx, mz[b]), (0.075 if b == 1 else 0.325) * IN, "skin")
+                        (nx, mz[b]), (0.075 if b == 1 else 0.325) * IN, "skin",
+                        (9.5, 6.62 if b == 1 else lap))
             for z in (-5, 5):
                 d.member("post%d_%d_%d" % (i, y > 0, z > 0), nm(i, y, z), nm(i + 1, y, z), "post", "skin")
     for i, x in enumerate(xs):
@@ -367,7 +371,7 @@ X runs along the box, held at the four corners of its x = 0 end plate.
             for b in range(3):
                 d.panel("frame%d_%d_%d" % (i, a, b),
                         [nm(i, ys[a], zs[b]), nm(i, ys[a + 1], zs[b]), nm(i, ys[a + 1], zs[b + 1]), nm(i, ys[a], zs[b + 1])],
-                        (k, mz[b]), (1.0 if end else bulkhead) * IN, "steel" if end else "skin")
+                        (k, mz[b]), (1.0 if end else bulkhead) * IN, "steel" if end else "skin", (24, 10))
     for y in (-12, 12):
         for z in (-5, 5):
             d.support(nm(0, y, z))

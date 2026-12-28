@@ -53,13 +53,16 @@
 //   shells:    [ {id, nodes: [a, b, c, d], t_mm, material} ]
 //              # OPTIONAL flat four-node sheets, nodes round the edge in order;
 //              # that order sets the normal by the right hand (shell_element.hpp).
-//   panels:    [ {id, corners: [a, b, c, d], mesh: [nx, ny], t_mm, material} ]
+//   panels:    [ {id, corners: [a, b, c, d], mesh: [nx, ny], t_mm, material,
+//                bay_mm?: [along a-b, along a-d]} ]
 //              # OPTIONAL sheets meshed into shells for you: nx elements along
 //              # a-b, ny along a-d. Panels sharing two corners are joined along
 //              # that edge. A member between two corners of a meshed edge is
 //              # split to follow it, as <member>.1, <member>.2, ... New nodes
 //              # are <a>-<b>.<k> on an edge, <panel>.<i>.<j> inside; shells are
-//              # <panel>.<i>.<j>, from 1 (panel_mesh.hpp).
+//              # <panel>.<i>.<j>, from 1 (panel_mesh.hpp). bay_mm: distance
+//              # between real supports, for the buckling estimate only, where
+//              # that is not the panel's own size (panel_buckling.hpp).
 //   shell_loads: [ {shell: <id> | all  (or panel: <id>), pressure?, wx?, wy?, wz?, case?} ]
 //              # per unit area [MPa]: pressure along the normal, w* along global.
 //   supports:  [ {node, fix: [ux,uy,uz,rx,ry,rz]} | {node, prescribed:{dof:val}} ]
@@ -545,6 +548,13 @@ inline ModelDoc parseModel(const std::string& text,
         throw std::runtime_error("model_io: " + who + " needs mesh: [nx, ny], whole numbers");
       p.nx = static_cast<int>(e.at("mesh").seq()[0].asInt());
       p.ny = static_cast<int>(e.at("mesh").seq()[1].asInt());
+      if (e.has("bay_mm")) {
+        const yaml::Node& bay = e.at("bay_mm");
+        if (!bay.isSeq() || bay.seq().size() != 2 || !bay.seq()[0].isNumber() || !bay.seq()[1].isNumber() ||
+            !(bay.seq()[0].asDouble() > 0) || !(bay.seq()[1].asDouble() > 0))
+          throw std::runtime_error("model_io: " + who + " needs bay_mm: [along a-b, along a-d], both above zero");
+        p.bay = {bay.seq()[0].asDouble(), bay.seq()[1].asDouble()};
+      }
       auto mi = matIx.find(label_of(e.at("material")));
       if (mi == matIx.end())
         throw std::runtime_error("model_io: " + who + " references unknown material '" +

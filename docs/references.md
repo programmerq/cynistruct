@@ -112,6 +112,17 @@ statements are **not** reproduced here.
 | **Hughes, T. J. R. & Brezzi, F.** (1989). *On drilling degrees of freedom.* Comput. Methods Appl. Mech. Eng. **72**, 105-121. https://doi.org/10.1016/0045-7825(89)90124-2 | The drilling penalty. Not opened, as above | paywalled |
 | **MacNeal, R. H. & Harder, R. L.** (1985). *A proposed standard set of problems to test finite element accuracy.* Finite Elements in Analysis and Design **1**(1), 3-20. https://doi.org/10.1016/0168-874X(85)90003-4 | Every problem in `tests/test_shell_element.cpp` (C) and its patch tests (Table 2). Read from excerpts of a third-party copy, with the answers checked against a second document that restates them | paywalled |
 
+### Plate buckling
+
+| Source | Where it is used | Access |
+|---|---|---|
+| **Gerard, G. & Becker, H.** (1957). *Handbook of Structural Stability, Part I: Buckling of Flat Plates.* NACA TN 3781. https://ntrs.nasa.gov/citations/19930084505 | Compression with shear, eq. (55), p. 38 | **open** |
+
+The single-stress coefficients in `panel_buckling.hpp` (4, 5.34 + 4(b/a)², 23.9)
+are the standard textbook ones. They are checked by the energy solution in
+`tests/test_panel_buckling.cpp` rather than taken on a page reference: **could not
+determine** the page each first appears on.
+
 ### Section properties
 
 | Source | Where it is used | Access |

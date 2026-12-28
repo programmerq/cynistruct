@@ -26,6 +26,7 @@
 #include <initializer_list>
 #include <string>
 
+#include "loadpath/panel_buckling.hpp"
 #include "loadpath/combinations.hpp"
 #include "loadpath/model_io.hpp"
 #include "test_util.hpp"
@@ -204,6 +205,22 @@ void tn872Sheet() {
   std::printf("  NACA TN 872, centre bay shear, psi per in-lbf: cover %.4f (0.0651), web %.4f (0.0329)\n", cover, web);
   check_rel(cover, 0.0651, 0.02, "TN 872 cover shear stress");
   check_rel(web, 0.0329, 0.02, "TN 872 web shear stress");
+  // Buckling torque. Covers: TN 872 p. 22, 34,700 in-lbf with simply supported
+  // edges, 58,200 clamped, seen at 40,800 near the middle of the box. Webs: TN 953
+  // p. 17, 9100 psi, and p. 5, seen at 250,000 in-lbf.
+  double box = 1e30, coverT = 1e30, webT = 1e30;
+  for (const PanelCheck& c : checkPanels(s.doc, s.r)) {
+    const double T = 1000 * c.factor;
+    box = std::min(box, T);
+    if (c.label.rfind("cover3_", 0) == 0) coverT = std::min(coverT, T);
+    if (c.label.rfind("web3_1", 0) == 0) webT = std::min(webT, T);
+    if (c.label == "cover3_2_1") check_rel(T, 34700, 0.02, "TN 872 cover buckling, supported edges");
+    if (c.label == "web3_1_1") check_rel(T * web, 9100, 0.02, "TN 953 web buckling stress");
+  }
+  std::printf("  NACA box, estimated buckling, in-lbf: any panel %.0f, middle covers %.0f (seen 40,800), webs %.0f (seen 250,000)\n",
+              box, coverT, webT);
+  check_true(coverT < 40800 && coverT > 0.7 * 40800, "covers: estimate is below the test, within 30%");
+  check_true(webT > 250000 && webT < 1.15 * 250000, "webs: a linear answer is high once the covers have buckled");
 }
 
 // ---- (D) Vieira & Silva, Tables 13, 14, 16 --------------------------------

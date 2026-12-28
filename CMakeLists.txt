@@ -136,6 +136,11 @@ target_link_libraries(test_shell_element PRIVATE loadpath)
 target_include_directories(test_shell_element PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 add_test(NAME test_shell_element COMMAND test_shell_element)
 
+add_executable(test_panel_buckling tests/test_panel_buckling.cpp)
+target_link_libraries(test_panel_buckling PRIVATE loadpath)
+target_include_directories(test_panel_buckling PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+add_test(NAME test_panel_buckling COMMAND test_panel_buckling)
+
 add_executable(test_section_shape tests/test_section_shape.cpp)
 target_link_libraries(test_section_shape PRIVATE loadpath)
 target_include_directories(test_section_shape PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)

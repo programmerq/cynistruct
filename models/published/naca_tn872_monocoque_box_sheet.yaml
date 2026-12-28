@@ -20,6 +20,8 @@
 #   - bulkheads as plain sheet: their two 6 in holes, edge angles and the outside
 #     antiroll members are left out. Making them ten times thicker changes the
 #     stiffness by about 1%;
+#   - bay_mm, used only to estimate buckling, is the report's: covers 4 x 19 in,
+#     webs 6.62 x 9.5 in (TN 953 p. 17), the web stiffeners not being modelled;
 #   - rivets as perfect joints; steel at 30e6 psi.
 # Nothing is fitted to the measured twist. It holds only below skin buckling, first
 # seen at 40,800 in-lb.
@@ -247,240 +249,240 @@ nodes:
   - {id: n7_6_3, x: 2413, y: 304.8, z: 127}
 
 panels:
-  - {id: cover0_0_0, corners: [n0_0_0, n1_0_0, n1_1_0, n0_1_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_1_0, corners: [n0_1_0, n1_1_0, n1_2_0, n0_2_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_2_0, corners: [n0_2_0, n1_2_0, n1_3_0, n0_3_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_3_0, corners: [n0_3_0, n1_3_0, n1_4_0, n0_4_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_4_0, corners: [n0_4_0, n1_4_0, n1_5_0, n0_5_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_5_0, corners: [n0_5_0, n1_5_0, n1_6_0, n0_6_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_0_1, corners: [n0_0_3, n1_0_3, n1_1_3, n0_1_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_1_1, corners: [n0_1_3, n1_1_3, n1_2_3, n0_2_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_2_1, corners: [n0_2_3, n1_2_3, n1_3_3, n0_3_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_3_1, corners: [n0_3_3, n1_3_3, n1_4_3, n0_4_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_4_1, corners: [n0_4_3, n1_4_3, n1_5_3, n0_5_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover0_5_1, corners: [n0_5_3, n1_5_3, n1_6_3, n0_6_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: web0_0_0, corners: [n0_0_0, n1_0_0, n1_0_1, n0_0_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web0_1_0, corners: [n0_0_1, n1_0_1, n1_0_2, n0_0_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web0_2_0, corners: [n0_0_2, n1_0_2, n1_0_3, n0_0_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web0_0_1, corners: [n0_6_0, n1_6_0, n1_6_1, n0_6_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web0_1_1, corners: [n0_6_1, n1_6_1, n1_6_2, n0_6_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web0_2_1, corners: [n0_6_2, n1_6_2, n1_6_3, n0_6_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: cover1_0_0, corners: [n1_0_0, n2_0_0, n2_1_0, n1_1_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_1_0, corners: [n1_1_0, n2_1_0, n2_2_0, n1_2_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_2_0, corners: [n1_2_0, n2_2_0, n2_3_0, n1_3_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_3_0, corners: [n1_3_0, n2_3_0, n2_4_0, n1_4_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_4_0, corners: [n1_4_0, n2_4_0, n2_5_0, n1_5_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_5_0, corners: [n1_5_0, n2_5_0, n2_6_0, n1_6_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_0_1, corners: [n1_0_3, n2_0_3, n2_1_3, n1_1_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_1_1, corners: [n1_1_3, n2_1_3, n2_2_3, n1_2_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_2_1, corners: [n1_2_3, n2_2_3, n2_3_3, n1_3_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_3_1, corners: [n1_3_3, n2_3_3, n2_4_3, n1_4_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_4_1, corners: [n1_4_3, n2_4_3, n2_5_3, n1_5_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover1_5_1, corners: [n1_5_3, n2_5_3, n2_6_3, n1_6_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: web1_0_0, corners: [n1_0_0, n2_0_0, n2_0_1, n1_0_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web1_1_0, corners: [n1_0_1, n2_0_1, n2_0_2, n1_0_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web1_2_0, corners: [n1_0_2, n2_0_2, n2_0_3, n1_0_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web1_0_1, corners: [n1_6_0, n2_6_0, n2_6_1, n1_6_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web1_1_1, corners: [n1_6_1, n2_6_1, n2_6_2, n1_6_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web1_2_1, corners: [n1_6_2, n2_6_2, n2_6_3, n1_6_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: cover2_0_0, corners: [n2_0_0, n3_0_0, n3_1_0, n2_1_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_1_0, corners: [n2_1_0, n3_1_0, n3_2_0, n2_2_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_2_0, corners: [n2_2_0, n3_2_0, n3_3_0, n2_3_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_3_0, corners: [n2_3_0, n3_3_0, n3_4_0, n2_4_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_4_0, corners: [n2_4_0, n3_4_0, n3_5_0, n2_5_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_5_0, corners: [n2_5_0, n3_5_0, n3_6_0, n2_6_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_0_1, corners: [n2_0_3, n3_0_3, n3_1_3, n2_1_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_1_1, corners: [n2_1_3, n3_1_3, n3_2_3, n2_2_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_2_1, corners: [n2_2_3, n3_2_3, n3_3_3, n2_3_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_3_1, corners: [n2_3_3, n3_3_3, n3_4_3, n2_4_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_4_1, corners: [n2_4_3, n3_4_3, n3_5_3, n2_5_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover2_5_1, corners: [n2_5_3, n3_5_3, n3_6_3, n2_6_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: web2_0_0, corners: [n2_0_0, n3_0_0, n3_0_1, n2_0_1], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web2_1_0, corners: [n2_0_1, n3_0_1, n3_0_2, n2_0_2], mesh: [4, 3], t_mm: 1.905, material: skin}
-  - {id: web2_2_0, corners: [n2_0_2, n3_0_2, n3_0_3, n2_0_3], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web2_0_1, corners: [n2_6_0, n3_6_0, n3_6_1, n2_6_1], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web2_1_1, corners: [n2_6_1, n3_6_1, n3_6_2, n2_6_2], mesh: [4, 3], t_mm: 1.905, material: skin}
-  - {id: web2_2_1, corners: [n2_6_2, n3_6_2, n3_6_3, n2_6_3], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: cover3_0_0, corners: [n3_0_0, n4_0_0, n4_1_0, n3_1_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_1_0, corners: [n3_1_0, n4_1_0, n4_2_0, n3_2_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_2_0, corners: [n3_2_0, n4_2_0, n4_3_0, n3_3_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_3_0, corners: [n3_3_0, n4_3_0, n4_4_0, n3_4_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_4_0, corners: [n3_4_0, n4_4_0, n4_5_0, n3_5_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_5_0, corners: [n3_5_0, n4_5_0, n4_6_0, n3_6_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_0_1, corners: [n3_0_3, n4_0_3, n4_1_3, n3_1_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_1_1, corners: [n3_1_3, n4_1_3, n4_2_3, n3_2_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_2_1, corners: [n3_2_3, n4_2_3, n4_3_3, n3_3_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_3_1, corners: [n3_3_3, n4_3_3, n4_4_3, n3_4_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_4_1, corners: [n3_4_3, n4_4_3, n4_5_3, n3_5_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover3_5_1, corners: [n3_5_3, n4_5_3, n4_6_3, n3_6_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: web3_0_0, corners: [n3_0_0, n4_0_0, n4_0_1, n3_0_1], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web3_1_0, corners: [n3_0_1, n4_0_1, n4_0_2, n3_0_2], mesh: [4, 3], t_mm: 1.905, material: skin}
-  - {id: web3_2_0, corners: [n3_0_2, n4_0_2, n4_0_3, n3_0_3], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web3_0_1, corners: [n3_6_0, n4_6_0, n4_6_1, n3_6_1], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web3_1_1, corners: [n3_6_1, n4_6_1, n4_6_2, n3_6_2], mesh: [4, 3], t_mm: 1.905, material: skin}
-  - {id: web3_2_1, corners: [n3_6_2, n4_6_2, n4_6_3, n3_6_3], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: cover4_0_0, corners: [n4_0_0, n5_0_0, n5_1_0, n4_1_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_1_0, corners: [n4_1_0, n5_1_0, n5_2_0, n4_2_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_2_0, corners: [n4_2_0, n5_2_0, n5_3_0, n4_3_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_3_0, corners: [n4_3_0, n5_3_0, n5_4_0, n4_4_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_4_0, corners: [n4_4_0, n5_4_0, n5_5_0, n4_5_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_5_0, corners: [n4_5_0, n5_5_0, n5_6_0, n4_6_0], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_0_1, corners: [n4_0_3, n5_0_3, n5_1_3, n4_1_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_1_1, corners: [n4_1_3, n5_1_3, n5_2_3, n4_2_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_2_1, corners: [n4_2_3, n5_2_3, n5_3_3, n4_3_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_3_1, corners: [n4_3_3, n5_3_3, n5_4_3, n4_4_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_4_1, corners: [n4_4_3, n5_4_3, n5_5_3, n4_5_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: cover4_5_1, corners: [n4_5_3, n5_5_3, n5_6_3, n4_6_3], mesh: [4, 2], t_mm: 0.6604, material: skin}
-  - {id: web4_0_0, corners: [n4_0_0, n5_0_0, n5_0_1, n4_0_1], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web4_1_0, corners: [n4_0_1, n5_0_1, n5_0_2, n4_0_2], mesh: [4, 3], t_mm: 1.905, material: skin}
-  - {id: web4_2_0, corners: [n4_0_2, n5_0_2, n5_0_3, n4_0_3], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web4_0_1, corners: [n4_6_0, n5_6_0, n5_6_1, n4_6_1], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: web4_1_1, corners: [n4_6_1, n5_6_1, n5_6_2, n4_6_2], mesh: [4, 3], t_mm: 1.905, material: skin}
-  - {id: web4_2_1, corners: [n4_6_2, n5_6_2, n5_6_3, n4_6_3], mesh: [4, 1], t_mm: 8.255, material: skin}
-  - {id: cover5_0_0, corners: [n5_0_0, n6_0_0, n6_1_0, n5_1_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_1_0, corners: [n5_1_0, n6_1_0, n6_2_0, n5_2_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_2_0, corners: [n5_2_0, n6_2_0, n6_3_0, n5_3_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_3_0, corners: [n5_3_0, n6_3_0, n6_4_0, n5_4_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_4_0, corners: [n5_4_0, n6_4_0, n6_5_0, n5_5_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_5_0, corners: [n5_5_0, n6_5_0, n6_6_0, n5_6_0], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_0_1, corners: [n5_0_3, n6_0_3, n6_1_3, n5_1_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_1_1, corners: [n5_1_3, n6_1_3, n6_2_3, n5_2_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_2_1, corners: [n5_2_3, n6_2_3, n6_3_3, n5_3_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_3_1, corners: [n5_3_3, n6_3_3, n6_4_3, n5_4_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_4_1, corners: [n5_4_3, n6_4_3, n6_5_3, n5_5_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: cover5_5_1, corners: [n5_5_3, n6_5_3, n6_6_3, n5_6_3], mesh: [2, 2], t_mm: 0.6604, material: skin}
-  - {id: web5_0_0, corners: [n5_0_0, n6_0_0, n6_0_1, n5_0_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web5_1_0, corners: [n5_0_1, n6_0_1, n6_0_2, n5_0_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web5_2_0, corners: [n5_0_2, n6_0_2, n6_0_3, n5_0_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web5_0_1, corners: [n5_6_0, n6_6_0, n6_6_1, n5_6_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web5_1_1, corners: [n5_6_1, n6_6_1, n6_6_2, n5_6_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web5_2_1, corners: [n5_6_2, n6_6_2, n6_6_3, n5_6_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: cover6_0_0, corners: [n6_0_0, n7_0_0, n7_1_0, n6_1_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_1_0, corners: [n6_1_0, n7_1_0, n7_2_0, n6_2_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_2_0, corners: [n6_2_0, n7_2_0, n7_3_0, n6_3_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_3_0, corners: [n6_3_0, n7_3_0, n7_4_0, n6_4_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_4_0, corners: [n6_4_0, n7_4_0, n7_5_0, n6_5_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_5_0, corners: [n6_5_0, n7_5_0, n7_6_0, n6_6_0], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_0_1, corners: [n6_0_3, n7_0_3, n7_1_3, n6_1_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_1_1, corners: [n6_1_3, n7_1_3, n7_2_3, n6_2_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_2_1, corners: [n6_2_3, n7_2_3, n7_3_3, n6_3_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_3_1, corners: [n6_3_3, n7_3_3, n7_4_3, n6_4_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_4_1, corners: [n6_4_3, n7_4_3, n7_5_3, n6_5_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: cover6_5_1, corners: [n6_5_3, n7_5_3, n7_6_3, n6_6_3], mesh: [2, 2], t_mm: 3.8354, material: skin}
-  - {id: web6_0_0, corners: [n6_0_0, n7_0_0, n7_0_1, n6_0_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web6_1_0, corners: [n6_0_1, n7_0_1, n7_0_2, n6_0_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web6_2_0, corners: [n6_0_2, n7_0_2, n7_0_3, n6_0_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web6_0_1, corners: [n6_6_0, n7_6_0, n7_6_1, n6_6_1], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: web6_1_1, corners: [n6_6_1, n7_6_1, n7_6_2, n6_6_2], mesh: [2, 3], t_mm: 1.905, material: skin}
-  - {id: web6_2_1, corners: [n6_6_2, n7_6_2, n7_6_3, n6_6_3], mesh: [2, 1], t_mm: 8.255, material: skin}
-  - {id: frame0_0_0, corners: [n0_0_0, n0_1_0, n0_1_1, n0_0_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_0_1, corners: [n0_0_1, n0_1_1, n0_1_2, n0_0_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame0_0_2, corners: [n0_0_2, n0_1_2, n0_1_3, n0_0_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_1_0, corners: [n0_1_0, n0_2_0, n0_2_1, n0_1_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_1_1, corners: [n0_1_1, n0_2_1, n0_2_2, n0_1_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame0_1_2, corners: [n0_1_2, n0_2_2, n0_2_3, n0_1_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_2_0, corners: [n0_2_0, n0_3_0, n0_3_1, n0_2_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_2_1, corners: [n0_2_1, n0_3_1, n0_3_2, n0_2_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame0_2_2, corners: [n0_2_2, n0_3_2, n0_3_3, n0_2_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_3_0, corners: [n0_3_0, n0_4_0, n0_4_1, n0_3_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_3_1, corners: [n0_3_1, n0_4_1, n0_4_2, n0_3_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame0_3_2, corners: [n0_3_2, n0_4_2, n0_4_3, n0_3_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_4_0, corners: [n0_4_0, n0_5_0, n0_5_1, n0_4_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_4_1, corners: [n0_4_1, n0_5_1, n0_5_2, n0_4_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame0_4_2, corners: [n0_4_2, n0_5_2, n0_5_3, n0_4_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_5_0, corners: [n0_5_0, n0_6_0, n0_6_1, n0_5_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame0_5_1, corners: [n0_5_1, n0_6_1, n0_6_2, n0_5_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame0_5_2, corners: [n0_5_2, n0_6_2, n0_6_3, n0_5_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame2_0_0, corners: [n2_0_0, n2_1_0, n2_1_1, n2_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_0_1, corners: [n2_0_1, n2_1_1, n2_1_2, n2_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame2_0_2, corners: [n2_0_2, n2_1_2, n2_1_3, n2_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_1_0, corners: [n2_1_0, n2_2_0, n2_2_1, n2_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_1_1, corners: [n2_1_1, n2_2_1, n2_2_2, n2_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame2_1_2, corners: [n2_1_2, n2_2_2, n2_2_3, n2_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_2_0, corners: [n2_2_0, n2_3_0, n2_3_1, n2_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_2_1, corners: [n2_2_1, n2_3_1, n2_3_2, n2_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame2_2_2, corners: [n2_2_2, n2_3_2, n2_3_3, n2_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_3_0, corners: [n2_3_0, n2_4_0, n2_4_1, n2_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_3_1, corners: [n2_3_1, n2_4_1, n2_4_2, n2_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame2_3_2, corners: [n2_3_2, n2_4_2, n2_4_3, n2_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_4_0, corners: [n2_4_0, n2_5_0, n2_5_1, n2_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_4_1, corners: [n2_4_1, n2_5_1, n2_5_2, n2_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame2_4_2, corners: [n2_4_2, n2_5_2, n2_5_3, n2_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_5_0, corners: [n2_5_0, n2_6_0, n2_6_1, n2_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame2_5_1, corners: [n2_5_1, n2_6_1, n2_6_2, n2_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame2_5_2, corners: [n2_5_2, n2_6_2, n2_6_3, n2_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_0_0, corners: [n3_0_0, n3_1_0, n3_1_1, n3_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_0_1, corners: [n3_0_1, n3_1_1, n3_1_2, n3_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame3_0_2, corners: [n3_0_2, n3_1_2, n3_1_3, n3_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_1_0, corners: [n3_1_0, n3_2_0, n3_2_1, n3_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_1_1, corners: [n3_1_1, n3_2_1, n3_2_2, n3_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame3_1_2, corners: [n3_1_2, n3_2_2, n3_2_3, n3_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_2_0, corners: [n3_2_0, n3_3_0, n3_3_1, n3_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_2_1, corners: [n3_2_1, n3_3_1, n3_3_2, n3_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame3_2_2, corners: [n3_2_2, n3_3_2, n3_3_3, n3_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_3_0, corners: [n3_3_0, n3_4_0, n3_4_1, n3_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_3_1, corners: [n3_3_1, n3_4_1, n3_4_2, n3_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame3_3_2, corners: [n3_3_2, n3_4_2, n3_4_3, n3_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_4_0, corners: [n3_4_0, n3_5_0, n3_5_1, n3_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_4_1, corners: [n3_4_1, n3_5_1, n3_5_2, n3_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame3_4_2, corners: [n3_4_2, n3_5_2, n3_5_3, n3_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_5_0, corners: [n3_5_0, n3_6_0, n3_6_1, n3_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame3_5_1, corners: [n3_5_1, n3_6_1, n3_6_2, n3_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame3_5_2, corners: [n3_5_2, n3_6_2, n3_6_3, n3_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_0_0, corners: [n4_0_0, n4_1_0, n4_1_1, n4_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_0_1, corners: [n4_0_1, n4_1_1, n4_1_2, n4_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame4_0_2, corners: [n4_0_2, n4_1_2, n4_1_3, n4_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_1_0, corners: [n4_1_0, n4_2_0, n4_2_1, n4_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_1_1, corners: [n4_1_1, n4_2_1, n4_2_2, n4_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame4_1_2, corners: [n4_1_2, n4_2_2, n4_2_3, n4_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_2_0, corners: [n4_2_0, n4_3_0, n4_3_1, n4_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_2_1, corners: [n4_2_1, n4_3_1, n4_3_2, n4_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame4_2_2, corners: [n4_2_2, n4_3_2, n4_3_3, n4_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_3_0, corners: [n4_3_0, n4_4_0, n4_4_1, n4_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_3_1, corners: [n4_3_1, n4_4_1, n4_4_2, n4_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame4_3_2, corners: [n4_3_2, n4_4_2, n4_4_3, n4_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_4_0, corners: [n4_4_0, n4_5_0, n4_5_1, n4_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_4_1, corners: [n4_4_1, n4_5_1, n4_5_2, n4_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame4_4_2, corners: [n4_4_2, n4_5_2, n4_5_3, n4_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_5_0, corners: [n4_5_0, n4_6_0, n4_6_1, n4_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame4_5_1, corners: [n4_5_1, n4_6_1, n4_6_2, n4_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame4_5_2, corners: [n4_5_2, n4_6_2, n4_6_3, n4_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_0_0, corners: [n5_0_0, n5_1_0, n5_1_1, n5_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_0_1, corners: [n5_0_1, n5_1_1, n5_1_2, n5_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame5_0_2, corners: [n5_0_2, n5_1_2, n5_1_3, n5_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_1_0, corners: [n5_1_0, n5_2_0, n5_2_1, n5_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_1_1, corners: [n5_1_1, n5_2_1, n5_2_2, n5_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame5_1_2, corners: [n5_1_2, n5_2_2, n5_2_3, n5_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_2_0, corners: [n5_2_0, n5_3_0, n5_3_1, n5_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_2_1, corners: [n5_2_1, n5_3_1, n5_3_2, n5_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame5_2_2, corners: [n5_2_2, n5_3_2, n5_3_3, n5_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_3_0, corners: [n5_3_0, n5_4_0, n5_4_1, n5_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_3_1, corners: [n5_3_1, n5_4_1, n5_4_2, n5_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame5_3_2, corners: [n5_3_2, n5_4_2, n5_4_3, n5_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_4_0, corners: [n5_4_0, n5_5_0, n5_5_1, n5_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_4_1, corners: [n5_4_1, n5_5_1, n5_5_2, n5_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame5_4_2, corners: [n5_4_2, n5_5_2, n5_5_3, n5_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_5_0, corners: [n5_5_0, n5_6_0, n5_6_1, n5_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame5_5_1, corners: [n5_5_1, n5_6_1, n5_6_2, n5_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin}
-  - {id: frame5_5_2, corners: [n5_5_2, n5_6_2, n5_6_3, n5_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin}
-  - {id: frame7_0_0, corners: [n7_0_0, n7_1_0, n7_1_1, n7_0_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_0_1, corners: [n7_0_1, n7_1_1, n7_1_2, n7_0_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame7_0_2, corners: [n7_0_2, n7_1_2, n7_1_3, n7_0_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_1_0, corners: [n7_1_0, n7_2_0, n7_2_1, n7_1_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_1_1, corners: [n7_1_1, n7_2_1, n7_2_2, n7_1_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame7_1_2, corners: [n7_1_2, n7_2_2, n7_2_3, n7_1_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_2_0, corners: [n7_2_0, n7_3_0, n7_3_1, n7_2_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_2_1, corners: [n7_2_1, n7_3_1, n7_3_2, n7_2_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame7_2_2, corners: [n7_2_2, n7_3_2, n7_3_3, n7_2_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_3_0, corners: [n7_3_0, n7_4_0, n7_4_1, n7_3_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_3_1, corners: [n7_3_1, n7_4_1, n7_4_2, n7_3_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame7_3_2, corners: [n7_3_2, n7_4_2, n7_4_3, n7_3_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_4_0, corners: [n7_4_0, n7_5_0, n7_5_1, n7_4_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_4_1, corners: [n7_4_1, n7_5_1, n7_5_2, n7_4_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame7_4_2, corners: [n7_4_2, n7_5_2, n7_5_3, n7_4_3], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_5_0, corners: [n7_5_0, n7_6_0, n7_6_1, n7_5_1], mesh: [2, 1], t_mm: 25.4, material: steel}
-  - {id: frame7_5_1, corners: [n7_5_1, n7_6_1, n7_6_2, n7_5_2], mesh: [2, 3], t_mm: 25.4, material: steel}
-  - {id: frame7_5_2, corners: [n7_5_2, n7_6_2, n7_6_3, n7_5_3], mesh: [2, 1], t_mm: 25.4, material: steel}
+  - {id: cover0_0_0, corners: [n0_0_0, n1_0_0, n1_1_0, n0_1_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_1_0, corners: [n0_1_0, n1_1_0, n1_2_0, n0_2_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_2_0, corners: [n0_2_0, n1_2_0, n1_3_0, n0_3_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_3_0, corners: [n0_3_0, n1_3_0, n1_4_0, n0_4_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_4_0, corners: [n0_4_0, n1_4_0, n1_5_0, n0_5_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_5_0, corners: [n0_5_0, n1_5_0, n1_6_0, n0_6_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_0_1, corners: [n0_0_3, n1_0_3, n1_1_3, n0_1_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_1_1, corners: [n0_1_3, n1_1_3, n1_2_3, n0_2_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_2_1, corners: [n0_2_3, n1_2_3, n1_3_3, n0_3_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_3_1, corners: [n0_3_3, n1_3_3, n1_4_3, n0_4_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_4_1, corners: [n0_4_3, n1_4_3, n1_5_3, n0_5_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover0_5_1, corners: [n0_5_3, n1_5_3, n1_6_3, n0_6_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: web0_0_0, corners: [n0_0_0, n1_0_0, n1_0_1, n0_0_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web0_1_0, corners: [n0_0_1, n1_0_1, n1_0_2, n0_0_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web0_2_0, corners: [n0_0_2, n1_0_2, n1_0_3, n0_0_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web0_0_1, corners: [n0_6_0, n1_6_0, n1_6_1, n0_6_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web0_1_1, corners: [n0_6_1, n1_6_1, n1_6_2, n0_6_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web0_2_1, corners: [n0_6_2, n1_6_2, n1_6_3, n0_6_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: cover1_0_0, corners: [n1_0_0, n2_0_0, n2_1_0, n1_1_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_1_0, corners: [n1_1_0, n2_1_0, n2_2_0, n1_2_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_2_0, corners: [n1_2_0, n2_2_0, n2_3_0, n1_3_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_3_0, corners: [n1_3_0, n2_3_0, n2_4_0, n1_4_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_4_0, corners: [n1_4_0, n2_4_0, n2_5_0, n1_5_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_5_0, corners: [n1_5_0, n2_5_0, n2_6_0, n1_6_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_0_1, corners: [n1_0_3, n2_0_3, n2_1_3, n1_1_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_1_1, corners: [n1_1_3, n2_1_3, n2_2_3, n1_2_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_2_1, corners: [n1_2_3, n2_2_3, n2_3_3, n1_3_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_3_1, corners: [n1_3_3, n2_3_3, n2_4_3, n1_4_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_4_1, corners: [n1_4_3, n2_4_3, n2_5_3, n1_5_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover1_5_1, corners: [n1_5_3, n2_5_3, n2_6_3, n1_6_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: web1_0_0, corners: [n1_0_0, n2_0_0, n2_0_1, n1_0_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web1_1_0, corners: [n1_0_1, n2_0_1, n2_0_2, n1_0_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web1_2_0, corners: [n1_0_2, n2_0_2, n2_0_3, n1_0_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web1_0_1, corners: [n1_6_0, n2_6_0, n2_6_1, n1_6_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web1_1_1, corners: [n1_6_1, n2_6_1, n2_6_2, n1_6_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web1_2_1, corners: [n1_6_2, n2_6_2, n2_6_3, n1_6_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: cover2_0_0, corners: [n2_0_0, n3_0_0, n3_1_0, n2_1_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_1_0, corners: [n2_1_0, n3_1_0, n3_2_0, n2_2_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_2_0, corners: [n2_2_0, n3_2_0, n3_3_0, n2_3_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_3_0, corners: [n2_3_0, n3_3_0, n3_4_0, n2_4_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_4_0, corners: [n2_4_0, n3_4_0, n3_5_0, n2_5_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_5_0, corners: [n2_5_0, n3_5_0, n3_6_0, n2_6_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_0_1, corners: [n2_0_3, n3_0_3, n3_1_3, n2_1_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_1_1, corners: [n2_1_3, n3_1_3, n3_2_3, n2_2_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_2_1, corners: [n2_2_3, n3_2_3, n3_3_3, n2_3_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_3_1, corners: [n2_3_3, n3_3_3, n3_4_3, n2_4_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_4_1, corners: [n2_4_3, n3_4_3, n3_5_3, n2_5_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover2_5_1, corners: [n2_5_3, n3_5_3, n3_6_3, n2_6_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: web2_0_0, corners: [n2_0_0, n3_0_0, n3_0_1, n2_0_1], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web2_1_0, corners: [n2_0_1, n3_0_1, n3_0_2, n2_0_2], mesh: [4, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web2_2_0, corners: [n2_0_2, n3_0_2, n3_0_3, n2_0_3], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web2_0_1, corners: [n2_6_0, n3_6_0, n3_6_1, n2_6_1], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web2_1_1, corners: [n2_6_1, n3_6_1, n3_6_2, n2_6_2], mesh: [4, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web2_2_1, corners: [n2_6_2, n3_6_2, n3_6_3, n2_6_3], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: cover3_0_0, corners: [n3_0_0, n4_0_0, n4_1_0, n3_1_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_1_0, corners: [n3_1_0, n4_1_0, n4_2_0, n3_2_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_2_0, corners: [n3_2_0, n4_2_0, n4_3_0, n3_3_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_3_0, corners: [n3_3_0, n4_3_0, n4_4_0, n3_4_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_4_0, corners: [n3_4_0, n4_4_0, n4_5_0, n3_5_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_5_0, corners: [n3_5_0, n4_5_0, n4_6_0, n3_6_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_0_1, corners: [n3_0_3, n4_0_3, n4_1_3, n3_1_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_1_1, corners: [n3_1_3, n4_1_3, n4_2_3, n3_2_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_2_1, corners: [n3_2_3, n4_2_3, n4_3_3, n3_3_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_3_1, corners: [n3_3_3, n4_3_3, n4_4_3, n3_4_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_4_1, corners: [n3_4_3, n4_4_3, n4_5_3, n3_5_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover3_5_1, corners: [n3_5_3, n4_5_3, n4_6_3, n3_6_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: web3_0_0, corners: [n3_0_0, n4_0_0, n4_0_1, n3_0_1], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web3_1_0, corners: [n3_0_1, n4_0_1, n4_0_2, n3_0_2], mesh: [4, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web3_2_0, corners: [n3_0_2, n4_0_2, n4_0_3, n3_0_3], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web3_0_1, corners: [n3_6_0, n4_6_0, n4_6_1, n3_6_1], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web3_1_1, corners: [n3_6_1, n4_6_1, n4_6_2, n3_6_2], mesh: [4, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web3_2_1, corners: [n3_6_2, n4_6_2, n4_6_3, n3_6_3], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: cover4_0_0, corners: [n4_0_0, n5_0_0, n5_1_0, n4_1_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_1_0, corners: [n4_1_0, n5_1_0, n5_2_0, n4_2_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_2_0, corners: [n4_2_0, n5_2_0, n5_3_0, n4_3_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_3_0, corners: [n4_3_0, n5_3_0, n5_4_0, n4_4_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_4_0, corners: [n4_4_0, n5_4_0, n5_5_0, n4_5_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_5_0, corners: [n4_5_0, n5_5_0, n5_6_0, n4_6_0], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_0_1, corners: [n4_0_3, n5_0_3, n5_1_3, n4_1_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_1_1, corners: [n4_1_3, n5_1_3, n5_2_3, n4_2_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_2_1, corners: [n4_2_3, n5_2_3, n5_3_3, n4_3_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_3_1, corners: [n4_3_3, n5_3_3, n5_4_3, n4_4_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_4_1, corners: [n4_4_3, n5_4_3, n5_5_3, n4_5_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover4_5_1, corners: [n4_5_3, n5_5_3, n5_6_3, n4_6_3], mesh: [4, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: web4_0_0, corners: [n4_0_0, n5_0_0, n5_0_1, n4_0_1], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web4_1_0, corners: [n4_0_1, n5_0_1, n5_0_2, n4_0_2], mesh: [4, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web4_2_0, corners: [n4_0_2, n5_0_2, n5_0_3, n4_0_3], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web4_0_1, corners: [n4_6_0, n5_6_0, n5_6_1, n4_6_1], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web4_1_1, corners: [n4_6_1, n5_6_1, n5_6_2, n4_6_2], mesh: [4, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web4_2_1, corners: [n4_6_2, n5_6_2, n5_6_3, n4_6_3], mesh: [4, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: cover5_0_0, corners: [n5_0_0, n6_0_0, n6_1_0, n5_1_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_1_0, corners: [n5_1_0, n6_1_0, n6_2_0, n5_2_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_2_0, corners: [n5_2_0, n6_2_0, n6_3_0, n5_3_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_3_0, corners: [n5_3_0, n6_3_0, n6_4_0, n5_4_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_4_0, corners: [n5_4_0, n6_4_0, n6_5_0, n5_5_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_5_0, corners: [n5_5_0, n6_5_0, n6_6_0, n5_6_0], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_0_1, corners: [n5_0_3, n6_0_3, n6_1_3, n5_1_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_1_1, corners: [n5_1_3, n6_1_3, n6_2_3, n5_2_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_2_1, corners: [n5_2_3, n6_2_3, n6_3_3, n5_3_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_3_1, corners: [n5_3_3, n6_3_3, n6_4_3, n5_4_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_4_1, corners: [n5_4_3, n6_4_3, n6_5_3, n5_5_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: cover5_5_1, corners: [n5_5_3, n6_5_3, n6_6_3, n5_6_3], mesh: [2, 2], t_mm: 0.6604, material: skin, bay_mm: [482.6, 101.6]}
+  - {id: web5_0_0, corners: [n5_0_0, n6_0_0, n6_0_1, n5_0_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web5_1_0, corners: [n5_0_1, n6_0_1, n6_0_2, n5_0_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web5_2_0, corners: [n5_0_2, n6_0_2, n6_0_3, n5_0_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web5_0_1, corners: [n5_6_0, n6_6_0, n6_6_1, n5_6_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web5_1_1, corners: [n5_6_1, n6_6_1, n6_6_2, n5_6_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web5_2_1, corners: [n5_6_2, n6_6_2, n6_6_3, n5_6_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: cover6_0_0, corners: [n6_0_0, n7_0_0, n7_1_0, n6_1_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_1_0, corners: [n6_1_0, n7_1_0, n7_2_0, n6_2_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_2_0, corners: [n6_2_0, n7_2_0, n7_3_0, n6_3_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_3_0, corners: [n6_3_0, n7_3_0, n7_4_0, n6_4_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_4_0, corners: [n6_4_0, n7_4_0, n7_5_0, n6_5_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_5_0, corners: [n6_5_0, n7_5_0, n7_6_0, n6_6_0], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_0_1, corners: [n6_0_3, n7_0_3, n7_1_3, n6_1_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_1_1, corners: [n6_1_3, n7_1_3, n7_2_3, n6_2_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_2_1, corners: [n6_2_3, n7_2_3, n7_3_3, n6_3_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_3_1, corners: [n6_3_3, n7_3_3, n7_4_3, n6_4_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_4_1, corners: [n6_4_3, n7_4_3, n7_5_3, n6_5_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: cover6_5_1, corners: [n6_5_3, n7_5_3, n7_6_3, n6_6_3], mesh: [2, 2], t_mm: 3.8354, material: skin, bay_mm: [241.3, 101.6]}
+  - {id: web6_0_0, corners: [n6_0_0, n7_0_0, n7_0_1, n6_0_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web6_1_0, corners: [n6_0_1, n7_0_1, n7_0_2, n6_0_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web6_2_0, corners: [n6_0_2, n7_0_2, n7_0_3, n6_0_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web6_0_1, corners: [n6_6_0, n7_6_0, n7_6_1, n6_6_1], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: web6_1_1, corners: [n6_6_1, n7_6_1, n7_6_2, n6_6_2], mesh: [2, 3], t_mm: 1.905, material: skin, bay_mm: [241.3, 168.148]}
+  - {id: web6_2_1, corners: [n6_6_2, n7_6_2, n7_6_3, n6_6_3], mesh: [2, 1], t_mm: 8.255, material: skin, bay_mm: [241.3, 36.83]}
+  - {id: frame0_0_0, corners: [n0_0_0, n0_1_0, n0_1_1, n0_0_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_0_1, corners: [n0_0_1, n0_1_1, n0_1_2, n0_0_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_0_2, corners: [n0_0_2, n0_1_2, n0_1_3, n0_0_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_1_0, corners: [n0_1_0, n0_2_0, n0_2_1, n0_1_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_1_1, corners: [n0_1_1, n0_2_1, n0_2_2, n0_1_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_1_2, corners: [n0_1_2, n0_2_2, n0_2_3, n0_1_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_2_0, corners: [n0_2_0, n0_3_0, n0_3_1, n0_2_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_2_1, corners: [n0_2_1, n0_3_1, n0_3_2, n0_2_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_2_2, corners: [n0_2_2, n0_3_2, n0_3_3, n0_2_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_3_0, corners: [n0_3_0, n0_4_0, n0_4_1, n0_3_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_3_1, corners: [n0_3_1, n0_4_1, n0_4_2, n0_3_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_3_2, corners: [n0_3_2, n0_4_2, n0_4_3, n0_3_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_4_0, corners: [n0_4_0, n0_5_0, n0_5_1, n0_4_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_4_1, corners: [n0_4_1, n0_5_1, n0_5_2, n0_4_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_4_2, corners: [n0_4_2, n0_5_2, n0_5_3, n0_4_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_5_0, corners: [n0_5_0, n0_6_0, n0_6_1, n0_5_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_5_1, corners: [n0_5_1, n0_6_1, n0_6_2, n0_5_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame0_5_2, corners: [n0_5_2, n0_6_2, n0_6_3, n0_5_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame2_0_0, corners: [n2_0_0, n2_1_0, n2_1_1, n2_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_0_1, corners: [n2_0_1, n2_1_1, n2_1_2, n2_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_0_2, corners: [n2_0_2, n2_1_2, n2_1_3, n2_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_1_0, corners: [n2_1_0, n2_2_0, n2_2_1, n2_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_1_1, corners: [n2_1_1, n2_2_1, n2_2_2, n2_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_1_2, corners: [n2_1_2, n2_2_2, n2_2_3, n2_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_2_0, corners: [n2_2_0, n2_3_0, n2_3_1, n2_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_2_1, corners: [n2_2_1, n2_3_1, n2_3_2, n2_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_2_2, corners: [n2_2_2, n2_3_2, n2_3_3, n2_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_3_0, corners: [n2_3_0, n2_4_0, n2_4_1, n2_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_3_1, corners: [n2_3_1, n2_4_1, n2_4_2, n2_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_3_2, corners: [n2_3_2, n2_4_2, n2_4_3, n2_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_4_0, corners: [n2_4_0, n2_5_0, n2_5_1, n2_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_4_1, corners: [n2_4_1, n2_5_1, n2_5_2, n2_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_4_2, corners: [n2_4_2, n2_5_2, n2_5_3, n2_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_5_0, corners: [n2_5_0, n2_6_0, n2_6_1, n2_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_5_1, corners: [n2_5_1, n2_6_1, n2_6_2, n2_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame2_5_2, corners: [n2_5_2, n2_6_2, n2_6_3, n2_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_0_0, corners: [n3_0_0, n3_1_0, n3_1_1, n3_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_0_1, corners: [n3_0_1, n3_1_1, n3_1_2, n3_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_0_2, corners: [n3_0_2, n3_1_2, n3_1_3, n3_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_1_0, corners: [n3_1_0, n3_2_0, n3_2_1, n3_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_1_1, corners: [n3_1_1, n3_2_1, n3_2_2, n3_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_1_2, corners: [n3_1_2, n3_2_2, n3_2_3, n3_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_2_0, corners: [n3_2_0, n3_3_0, n3_3_1, n3_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_2_1, corners: [n3_2_1, n3_3_1, n3_3_2, n3_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_2_2, corners: [n3_2_2, n3_3_2, n3_3_3, n3_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_3_0, corners: [n3_3_0, n3_4_0, n3_4_1, n3_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_3_1, corners: [n3_3_1, n3_4_1, n3_4_2, n3_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_3_2, corners: [n3_3_2, n3_4_2, n3_4_3, n3_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_4_0, corners: [n3_4_0, n3_5_0, n3_5_1, n3_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_4_1, corners: [n3_4_1, n3_5_1, n3_5_2, n3_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_4_2, corners: [n3_4_2, n3_5_2, n3_5_3, n3_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_5_0, corners: [n3_5_0, n3_6_0, n3_6_1, n3_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_5_1, corners: [n3_5_1, n3_6_1, n3_6_2, n3_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame3_5_2, corners: [n3_5_2, n3_6_2, n3_6_3, n3_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_0_0, corners: [n4_0_0, n4_1_0, n4_1_1, n4_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_0_1, corners: [n4_0_1, n4_1_1, n4_1_2, n4_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_0_2, corners: [n4_0_2, n4_1_2, n4_1_3, n4_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_1_0, corners: [n4_1_0, n4_2_0, n4_2_1, n4_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_1_1, corners: [n4_1_1, n4_2_1, n4_2_2, n4_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_1_2, corners: [n4_1_2, n4_2_2, n4_2_3, n4_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_2_0, corners: [n4_2_0, n4_3_0, n4_3_1, n4_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_2_1, corners: [n4_2_1, n4_3_1, n4_3_2, n4_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_2_2, corners: [n4_2_2, n4_3_2, n4_3_3, n4_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_3_0, corners: [n4_3_0, n4_4_0, n4_4_1, n4_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_3_1, corners: [n4_3_1, n4_4_1, n4_4_2, n4_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_3_2, corners: [n4_3_2, n4_4_2, n4_4_3, n4_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_4_0, corners: [n4_4_0, n4_5_0, n4_5_1, n4_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_4_1, corners: [n4_4_1, n4_5_1, n4_5_2, n4_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_4_2, corners: [n4_4_2, n4_5_2, n4_5_3, n4_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_5_0, corners: [n4_5_0, n4_6_0, n4_6_1, n4_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_5_1, corners: [n4_5_1, n4_6_1, n4_6_2, n4_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame4_5_2, corners: [n4_5_2, n4_6_2, n4_6_3, n4_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_0_0, corners: [n5_0_0, n5_1_0, n5_1_1, n5_0_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_0_1, corners: [n5_0_1, n5_1_1, n5_1_2, n5_0_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_0_2, corners: [n5_0_2, n5_1_2, n5_1_3, n5_0_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_1_0, corners: [n5_1_0, n5_2_0, n5_2_1, n5_1_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_1_1, corners: [n5_1_1, n5_2_1, n5_2_2, n5_1_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_1_2, corners: [n5_1_2, n5_2_2, n5_2_3, n5_1_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_2_0, corners: [n5_2_0, n5_3_0, n5_3_1, n5_2_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_2_1, corners: [n5_2_1, n5_3_1, n5_3_2, n5_2_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_2_2, corners: [n5_2_2, n5_3_2, n5_3_3, n5_2_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_3_0, corners: [n5_3_0, n5_4_0, n5_4_1, n5_3_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_3_1, corners: [n5_3_1, n5_4_1, n5_4_2, n5_3_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_3_2, corners: [n5_3_2, n5_4_2, n5_4_3, n5_3_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_4_0, corners: [n5_4_0, n5_5_0, n5_5_1, n5_4_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_4_1, corners: [n5_4_1, n5_5_1, n5_5_2, n5_4_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_4_2, corners: [n5_4_2, n5_5_2, n5_5_3, n5_4_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_5_0, corners: [n5_5_0, n5_6_0, n5_6_1, n5_5_1], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_5_1, corners: [n5_5_1, n5_6_1, n5_6_2, n5_5_2], mesh: [2, 3], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame5_5_2, corners: [n5_5_2, n5_6_2, n5_6_3, n5_5_3], mesh: [2, 1], t_mm: 1.6256, material: skin, bay_mm: [609.6, 254]}
+  - {id: frame7_0_0, corners: [n7_0_0, n7_1_0, n7_1_1, n7_0_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_0_1, corners: [n7_0_1, n7_1_1, n7_1_2, n7_0_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_0_2, corners: [n7_0_2, n7_1_2, n7_1_3, n7_0_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_1_0, corners: [n7_1_0, n7_2_0, n7_2_1, n7_1_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_1_1, corners: [n7_1_1, n7_2_1, n7_2_2, n7_1_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_1_2, corners: [n7_1_2, n7_2_2, n7_2_3, n7_1_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_2_0, corners: [n7_2_0, n7_3_0, n7_3_1, n7_2_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_2_1, corners: [n7_2_1, n7_3_1, n7_3_2, n7_2_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_2_2, corners: [n7_2_2, n7_3_2, n7_3_3, n7_2_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_3_0, corners: [n7_3_0, n7_4_0, n7_4_1, n7_3_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_3_1, corners: [n7_3_1, n7_4_1, n7_4_2, n7_3_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_3_2, corners: [n7_3_2, n7_4_2, n7_4_3, n7_3_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_4_0, corners: [n7_4_0, n7_5_0, n7_5_1, n7_4_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_4_1, corners: [n7_4_1, n7_5_1, n7_5_2, n7_4_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_4_2, corners: [n7_4_2, n7_5_2, n7_5_3, n7_4_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_5_0, corners: [n7_5_0, n7_6_0, n7_6_1, n7_5_1], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_5_1, corners: [n7_5_1, n7_6_1, n7_6_2, n7_5_2], mesh: [2, 3], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
+  - {id: frame7_5_2, corners: [n7_5_2, n7_6_2, n7_6_3, n7_5_3], mesh: [2, 1], t_mm: 25.4, material: steel, bay_mm: [609.6, 254]}
 
 members:
   - {id: str0_1_0, from: n0_1_0, to: n1_1_0, section: stringer, material: skin, offset_mm: [0, 0, 11.43]}

@@ -89,7 +89,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (46 tests, a second or so)
+make test                  # build + run the whole suite (47 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -272,7 +272,12 @@ members:
 Three things to know (`include/loadpath/shell_element.hpp`,
 `include/loadpath/panel_mesh.hpp`):
 
-- **Buckling is not modelled.** Once thin sheet buckles, the real thing is softer.
+- **The solve does not know about buckling.** Once thin sheet buckles, the real
+  thing is softer. Reports estimate the load that buckles each panel, and past
+  it they say `SHEET BUCKLED` and that the stiffness is an upper bound. The
+  estimate treats each panel as simply supported on all four edges and names any
+  edge nothing holds. `bay_mm: [along a-b, along a-d]` gives the distance between
+  real supports where the model leaves some out. Loose `shells:` are not checked.
 - **Do not end a beam at one node of a sheet if it carries a moment in the
   sheet's plane.** That joint has no size and softens without limit as the mesh
   is refined. Run the beam into the sheet through several nodes.
@@ -404,6 +409,7 @@ the most useful thing you can send.
 | `include/loadpath/member_stress.hpp` | peak axial + bending + torsion stress in a member |
 | `include/loadpath/shell_element.hpp` | four-node shell for sheet metal |
 | `include/loadpath/panel_mesh.hpp` | a panel between four nodes → a mesh of shells |
+| `include/loadpath/panel_buckling.hpp` | the load that buckles each panel, estimated |
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |

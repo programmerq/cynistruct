@@ -36,7 +36,9 @@ extend this code, and nothing in this repository refers to it.
 - Sheets count in mass, self-weight, combinations, diagnostics, reports and
   pictures. The JSON gains `shells` when a deck has any.
 - The NACA box is rebuilt with its skins as sheet and compared with its test.
-- Linear only: nothing yet warns when a sheet is past its buckling load.
+- Reports estimate the load that buckles each panel, and call the stiffness an
+  upper bound once any panel is past it. `bay_mm` sets the distance between supports.
+- The solve itself is still linear.
 
 ## 2026-12-25 — section shapes and combined stress
 
