@@ -103,6 +103,19 @@ statements are **not** reproduced here.
 | **NASTRAN-95** demonstration problems | None — the paired `.out` is NASTRAN's own output, so agreement would be code-to-code | **open** (NASA Open Source Agreement v1.3); **not used** for exactly that reason |
 | **Cast3M** case classification | The `VALID EXAC` / `VALID REFE` / `VERIF` reference-strength taxonomy used throughout this repository is Cast3M's, from its published classification document | free for teaching and public research only; the taxonomy is credited wherever used |
 
+### Published structures
+
+Used by [`published_structures.md`](published_structures.md), with page and table
+numbers there. NTRS marks the four NASA and NACA reports "public use permitted".
+
+| Source | Access |
+|---|---|
+| **Gronet, M. J., Davis, D. A., Kintis, D. H., Brillhart, R. D. & Atkins, E. M.** *Design, Analysis, and Testing of the Phase 1 CSI Evolutionary Model Erectable Truss.* NASA CR-4461 (LMSC/P024859), August 1992. https://ntrs.nasa.gov/citations/19920022856 | **open** |
+| **Sutter, T. R., Wu, K. C., Riutort, K. T., Laufer, J. B. & Phelps, J. E.** *Structural Characterization of a First-Generation Articulated-Truss Joint for Space Crane Application.* NASA TM-4371, May 1992. https://ntrs.nasa.gov/citations/19920015962 | **open** |
+| **Levy, S., McPherson, A. E. & Ramberg, W.** *Torsion Test of a Monocoque Box.* NACA TN 872, November 1942. https://ntrs.nasa.gov/citations/19930081651 | **open** |
+| **McPherson, A. E., Goldenberg, D. & Zibritosky, G.** *Torsion Test to Failure of a Monocoque Box.* NACA TN 953, October 1944. https://ntrs.nasa.gov/citations/19930081727 | **open** |
+| **Vieira & Silva.** *Elastoplastic analysis of reinforced concrete space frames using the uniaxial and biaxial bending method.* Acta Scientiarum. Technology **45**, e60188. https://doi.org/10.4025/actascitechnol.v45i1.60188. It attributes its frames to Harrison and to Gere & Weaver; neither original was consulted | **open**, CC BY 4.0 |
+
 ## 6. The independent oracle
 
 | Source | Where it is used | Access |
@@ -137,14 +150,14 @@ the 60–70 % band quoted in
 | **Johnson, N. L. & Kardomateas, G. A.** (1988). *Structural Adhesive Joints for Application to a Composite Space Frame — Analysis and Testing.* SAE 880892. https://doi.org/10.4271/880892 — bonded joints reduced to a single direction-dependent rotational stiffness, obtained three consistent ways; reported 2–5× anisotropy | paywalled (SAE) |
 | **Komatsu, K. et al.** (1991). *Application of All Aluminum Automotive Body for HONDA NSX.* SAE 910548. https://doi.org/10.4271/910548 — the contrasting "stiffen the junction directly in detailed shell FE" idiom | paywalled (SAE) |
 | **Mundo, D., Hadjit, R., Donders, S., Brughmans, M., Mas, P. & Desmet, W.** (2009). *Simplified modelling of joints and beam-like structures for BIW optimization in a concept phase of the vehicle design process.* Finite Elements in Analysis and Design **45**(6–7), 456–462. https://doi.org/10.1016/j.finel.2008.12.003 — condensing a detailed joint FE into a reduced joint stiffness matrix | paywalled |
-| **Loureiro, A., Lopez, M., Reinosa, J. M., Gutierrez, R. & Bayo, E.** (2019). *Metamodelling of stiffness matrices for 2D welded asymmetric steel joints.* J. Constructional Steel Research **162**, 105703. https://doi.org/10.1016/j.jcsr.2019.105703 — the full coupled condensed joint block, the thing §1.4's diagonal rates cannot express | paywalled |
+| **Loureiro, A., Lopez, M., Reinosa, J. M., Gutierrez, R. & Bayo, E.** (2019). *Metamodelling of stiffness matrices for 2D welded asymmetric steel joints.* J. Constructional Steel Research **162**, 105703. https://doi.org/10.1016/j.jcsr.2019.105703 — the full coupled condensed joint block that §1.4's `block` form takes as input | paywalled |
 
 ## 9. Other solvers named in this repository
 
 | Project | Licence | Note |
 |---|---|---|
-| **Frame3DD** (H. P. Gavin, Duke) — https://github.com/hpgavin/frame3dd | GNU GPL v3 or later | Its `examples/` directory holds **62 files**, of which **17 are `.3dd` input decks** with matching CSV variants and 10 reference `.out` outputs. A count of "62 examples" would be wrong: 62 is the file count |
-| **PyNite** — https://github.com/JWock82/Pynite | MIT | Already this repository's oracle; see §6 |
+| **Frame3DD** (H. P. Gavin, Duke) — https://github.com/hpgavin/frame3dd | GNU GPL v3 or later | Its `examples/` directory holds **62 files**, of which **17 are `.3dd` input decks** with matching CSV variants and 10 reference `.out` outputs. A count of "62 examples" would be wrong: 62 is the file count. `tools/frame3dd_compare.py` runs against a local build (checked at commit `58d66510c120785dcf0ea1ffe67d2eccd545c348`); see `validation.md` |
+| **PyNite** — https://github.com/JWock82/Pynite | MIT | Already this repository's oracle; see §6 and `tools/pynite_compare.py` |
 | **CalculiX** via **FreeCAD** | GPL | FreeCAD's own solver documentation, listing what its internal fcFEM solver was written to overcome, says verbatim: *"Improved beam and shell elements, as CalculiX's beam elements seem to give wrong results"* ([FreeCAD wiki, FEM Solver, fcFEM section](https://wiki.freecad.org/FEM_Solver)). FreeCAD's meshing guidance adds that CalculiX's beam, shell, plane and axisymmetric elements *"are not true elements of this kind (they don't use the classic element formulations known from literature and other software) — they are internally expanded to solids."* **The obvious hobbyist route to a second opinion on 1-D beam work is therefore questionable**, and this is published here so nobody spends a weekend finding it out |
 
 ---

@@ -12,11 +12,12 @@ Read it once, then work from `README.md`, `CONTRIBUTING.md` and
 A **matrix structural analysis (direct-stiffness) solver for 3D space frames**,
 C++17, header-only under `include/loadpath/`, standard library only. No
 third-party dependency, no network, no build step beyond CMake. `make test`
-builds it and runs 27 tests in under half a second.
+builds it and runs 43 tests in under a second; the four cross-solver ones
+skip unless PyNite or a Frame3DD binary is installed.
 
 You give it a frame — nodes, beam-column members, sections, materials, supports,
 loads — as a YAML deck. It assembles the global stiffness matrix, solves the
-partitioned system by `LDLᵀ`, and recovers per-member internal forces: the
+partitioned system by a skyline `LDLᵀ`, and recovers per-member internal forces: the
 **load path**. Outputs are a text report, a JSON report, and a self-contained
 HTML page with SVG views coloured by load path.
 
@@ -54,15 +55,16 @@ runtime checking. The contract is the enforcement (`units.hpp`,
 
 Seven answers published by other people before this code existed are asserted by
 `tests/test_validation_reference_cases.cpp`, several reproduced to floating-point
-precision. Every one of them is an **idealised textbook frame** — a portal, a
+precision. Every one of those seven is an **idealised textbook frame** — a portal, a
 gable bent, a pin-jointed truss. That idealisation is exactly what makes the
 published answer exact, and exactly what makes it silent about reality.
 
-**No reference case anywhere in this repository is a real structure that was
-built, loaded and measured.** Not one. A three-sweep survey of the literature
-failed to find a usable one; the pattern was that publications give the measured
-result and withhold the geometry. The mathematics is checked. The modelling of
-any physical object is not.
+**Six decks are of structures that were built, loaded and measured**: five NASA
+trusses and a riveted NACA box, in
+[`published_structures.md`](published_structures.md). The solver lands within
+about 12% of measured deflection and 10% of measured torsional stiffness, close
+to the authors' own models. They are bolted, axially loaded struts and an
+aircraft box. **No welded frame and no vehicle has been compared.**
 
 Never write "validated" about this solver. If you find yourself softening that
 sentence, you have found the thing this project most needs you not to do.
@@ -122,11 +124,9 @@ this solver can honestly claim. The short version:
 
 | | Item | Why it ranks there |
 |---|---|---|
-| **0** | A structure with **both** a published node table and a measured stiffness | The only thing that would move this project from verified to validated. Any structure — a frame, a gantry, a bike, a bookshelf |
-| **1** | Widen the publicly reproducible set | 3 of 7 rows are reader-checkable. Code_Aster **SSLL10** and **SSLL12** are the specific next cases, already surveyed |
-| **2** | Capability gaps | Partial-span and trapezoidal loads; thermal/prestrain; grounded-mechanism detection in B2; self-weight lumped without its `±qL²/12` end moments |
-| **3** | CI depth | One compiler (GCC), no sanitiser job, no `-Werror` |
-| **4** | Cross-solver comparison | The PyNite cross-check is a *transcript*, not a test — nothing re-runs it. A Frame3DD `.3dd` reader is the obvious second opinion |
+| **0** | A **welded** frame with both published geometry and a measured stiffness | The measured cases so far are bolted trusses and an aircraft box; none tests a welded joint or a vehicle |
+| **1** | Widen the publicly reproducible set | 6 of 10 reference cases are reader-checkable, all Code_Aster; about 90 `SSLL` cases exist |
+| **2** | Capability gaps | Curved elements and warping (7th DOF), both new element formulations |
 
 Two findings recorded so nobody re-derives them: **NASTRAN-95** looked like it
 would double the open set and does not (no clean linear-static pure-beam

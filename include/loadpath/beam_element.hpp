@@ -64,6 +64,18 @@ struct ElementProps {
   double Asz;  // effective shear area along local z; <=0 => no shear (EB)
 };
 
+// Timoshenko shear parameters (spec §3). As<=0 is the "shear off" sentinel
+// => phi=0 => Euler-Bernoulli recovered exactly.
+//   phi_y uses Iz and As_y (x-y plane); phi_z uses Iy and As_z (x-z plane).
+// span_load.hpp reads the same two numbers, so the load vector and the
+// stiffness can never disagree about which plane is shear-flexible.
+inline double shearPhiY(const ElementProps& p) {
+  return p.Asy > 0.0 ? 12.0 * p.E * p.Iz / (p.G * p.Asy * p.L * p.L) : 0.0;
+}
+inline double shearPhiZ(const ElementProps& p) {
+  return p.Asz > 0.0 ? 12.0 * p.E * p.Iy / (p.G * p.Asz * p.L * p.L) : 0.0;
+}
+
 // Build the 12x12 local elastic stiffness (spec §2.1 assignment list, with the
 // optional Timoshenko scaling of §3 applied only to the bending blocks).
 inline Matrix localStiffness(const ElementProps& p) {
@@ -74,12 +86,8 @@ inline Matrix localStiffness(const ElementProps& p) {
   const double EA_L = E * p.A / L;
   const double GJ_L = G * p.J / L;
 
-  // Timoshenko shear parameters (spec §3). As<=0 is the "shear off" sentinel
-  // => phi=0 => Euler-Bernoulli recovered exactly.
-  //   phi_y uses Iz and As_y (x-y plane); phi_z uses Iy and As_z (x-z plane).
-  double phi_y = 0.0, phi_z = 0.0;
-  if (p.Asy > 0.0) phi_y = 12.0 * E * p.Iz / (G * p.Asy * L2);
-  if (p.Asz > 0.0) phi_z = 12.0 * E * p.Iy / (G * p.Asz * L2);
+  const double phi_y = shearPhiY(p);
+  const double phi_z = shearPhiZ(p);
 
   // x-y plane bending groups (Iz), scaled by (1+phi_y).
   const double dy = (1.0 + phi_y);

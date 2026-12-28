@@ -21,18 +21,21 @@
 //
 // B2 (rigid-body vs mechanism eigen-analysis — null-space extraction, the cyclic
 // Jacobi eigensolver, the R-projection RBM classifier, the spectral/inertia
-// cross-check) HAS LANDED for support-free decks (spec Part B, §B2). When B2
-// runs, `diagnose()` fills `zero_energy_modes` and the `n_rigid_body_modes` /
-// `n_mechanisms` counts and can refine the verdict to "Mechanism" — see
-// `diagnoseModes()` below. B2 is entered ONLY for a support-FREE deck that B1
-// flagged rank-deficient with no negative pivot (exactly when the reduced free
-// block IS the whole unconstrained K). For a GROUNDED deck — INCLUDING the spec
-// §B2 flagship grounded-hinge mechanism case — B2 is deliberately SKIPPED today:
-// the model is classified at the B1 level (FloatingOk / UnderConstrained /
-// Indefinite) and the mode counts keep the -1 sentinel, which here means
-// "deliberately skipped", NOT "not yet computed". That grounded leftover-support
-// analysis is a known, documented gap (docs/validation.md, "Model-completeness
-// diagnostics"), not a silent deferral.
+// cross-check) runs on every deck B1 flags rank-deficient with no negative
+// pivot, supported or not (`diagnoseModes()` below). It analyses the null space
+// of the block the solve actually factors — the free block, in support-frame
+// coordinates — so on a GROUNDED deck it separates the rigid motions the
+// supports leave free (UnderConstrained) from internal mechanisms such as an
+// unintended hinge (Mechanism). The rigid-body generators are built per
+// connected body (members joining nodes), so a disconnected second body counts
+// as six more rigid-body modes, not six mechanisms, and is reported by name.
+//
+// What this deliberately does NOT do: treat a member whose joint releases all
+// six DOFs at one end as a disconnection (it is topologically connected, so its
+// free motion reads as mechanisms), or judge whether a second body is intended
+// (that is `expected_rbm`, and the `disconnected_bodies` finding is info-level).
+// The -1 mode-count sentinel means B2 was not entered: no zero pivots, a
+// negative pivot, or a failed GROUNDCHECK.
 //
 // Threshold discipline: every threshold is either a `const` multiplier of a
 // COMPUTED scale = max_i |K_ii| (never an absolute literal — a frame in N/mm vs
@@ -116,7 +119,7 @@ struct PivotFinding {
 };
 
 // A zero-energy mode shape (B2 output; populated when B2 runs on a support-free
-// deck, empty when B2 is deliberately skipped for a grounded/indefinite deck).
+// or a grounded deck, empty when B2 is not entered).
 struct Mode {
   double eigenvalue;
   bool is_rigid_body;
@@ -138,11 +141,12 @@ struct DiagnosticsReport {
   double worst_max_ratio = 0.0;   // max |K_ii|/|D_i| over the free DOFs (MAXRATIO)
   std::vector<PivotFinding> pivots;
   std::vector<DofRef> zero_stiffness_dofs;  // B3a
-  std::vector<Mode> zero_energy_modes;      // B2 (empty when B2 is skipped)
-  int n_rigid_body_modes = -1;              // -1 = B2 deliberately skipped (grounded/
-                                            //      indefinite deck); else the RBM count
-  int n_mechanisms = -1;                    // -1 = B2 deliberately skipped; else the
+  std::vector<Mode> zero_energy_modes;      // B2 (empty when B2 is not entered)
+  int n_rigid_body_modes = -1;              // -1 = B2 not entered; else the rigid
+                                            //      motions the supports leave free
+  int n_mechanisms = -1;                    // -1 = B2 not entered; else the
                                             //      mechanism count
+  int n_bodies = 0;                         // connected bodies (members joining nodes)
   std::vector<ValidationFinding> validation;  // B4
   double epsilon = std::nan("");  // B5; NaN when no solved Result supplied
   // GROUNDCHECK (NASTRAN practice, spec-companion): the largest strain energy a
@@ -277,60 +281,126 @@ inline loadpath::Matrix buildRigidBodyGenerators(const Model& m) {
   return R;
 }
 
+// Connected bodies: nodes joined by members, by union-find. `body[k]` is the
+// body index of the node at insertion index k (m.nodes order); bodies are
+// numbered in order of their first node. A node no member touches is a body of
+// its own.
+inline std::vector<std::size_t> bodiesOf(const Model& m, std::size_t& nBodies) {
+  const std::size_t N = m.nodes.size();
+  std::vector<std::size_t> parent(N);
+  for (std::size_t k = 0; k < N; ++k) parent[k] = k;
+  auto find = [&](std::size_t k) {
+    while (parent[k] != k) k = parent[k] = parent[parent[k]];
+    return k;
+  };
+  std::vector<std::pair<loadpath::NodeId, std::size_t>> ix;
+  ix.reserve(N);
+  for (std::size_t k = 0; k < N; ++k) ix.emplace_back(m.nodes[k].id, k);
+  std::sort(ix.begin(), ix.end());
+  auto indexOf = [&](loadpath::NodeId id) -> std::size_t {
+    auto it = std::lower_bound(ix.begin(), ix.end(), std::make_pair(id, std::size_t(0)));
+    return (it != ix.end() && it->first == id) ? it->second : N;
+  };
+  for (const loadpath::Member& mem : m.members) {
+    const std::size_t a = indexOf(mem.fromNode), b = indexOf(mem.toNode);
+    if (a < N && b < N) parent[find(a)] = find(b);
+  }
+  std::vector<std::size_t> body(N), label(N, N);
+  nBodies = 0;
+  for (std::size_t k = 0; k < N; ++k) {
+    const std::size_t r = find(k);
+    if (label[r] == N) label[r] = nBodies++;
+    body[k] = label[r];
+  }
+  return body;
+}
+
+// The rigid-body generators of every connected body: six columns per body,
+// each zero outside its own body and built about that body's centroid exactly
+// as buildRigidBodyGenerators builds them for the whole structure.
+inline loadpath::Matrix buildBodyGenerators(const Model& m, const std::vector<std::size_t>& body,
+                                            std::size_t nBodies) {
+  const std::size_t N = m.nodes.size();
+  loadpath::Matrix R(6 * N, 6 * nBodies, 0.0);
+  std::vector<double> cx(nBodies, 0.0), cy(nBodies, 0.0), cz(nBodies, 0.0), cnt(nBodies, 0.0);
+  for (std::size_t k = 0; k < N; ++k) {
+    cx[body[k]] += m.nodes[k].x;
+    cy[body[k]] += m.nodes[k].y;
+    cz[body[k]] += m.nodes[k].z;
+    cnt[body[k]] += 1.0;
+  }
+  for (std::size_t b = 0; b < nBodies; ++b) { cx[b] /= cnt[b]; cy[b] /= cnt[b]; cz[b] /= cnt[b]; }
+  for (std::size_t k = 0; k < N; ++k) {
+    const std::size_t c0 = 6 * body[k];
+    const double rx = m.nodes[k].x - cx[body[k]];
+    const double ry = m.nodes[k].y - cy[body[k]];
+    const double rz = m.nodes[k].z - cz[body[k]];
+    const std::size_t r = 6 * k;
+    R(r + 0, c0 + 0) = 1.0; R(r + 1, c0 + 1) = 1.0; R(r + 2, c0 + 2) = 1.0;
+    R(r + 1, c0 + 3) = -rz; R(r + 2, c0 + 3) = ry;  R(r + 3, c0 + 3) = 1.0;
+    R(r + 0, c0 + 4) = rz;  R(r + 2, c0 + 4) = -rx; R(r + 4, c0 + 4) = 1.0;
+    R(r + 0, c0 + 5) = -ry; R(r + 1, c0 + 5) = rx;  R(r + 5, c0 + 5) = 1.0;
+  }
+  return R;
+}
+
 }  // namespace detail
 
 // ---------------------------------------------------------------------------
-// B2 — rigid-body / zero-energy-mode classification (null-space of the
-// UNCONSTRAINED assembled K).  [MATRIX] — Tier 3.
+// B2 — rigid-body / zero-energy-mode classification (null space of the block
+// the solve factors).  [MATRIX] — Tier 3.
 //
-// Analyzes the FULL global K (all 6*N DOF, NO boundary conditions) — its null
-// space is the structure's rigid-body modes (exactly 6 for a single connected
-// 3-D body) plus any MECHANISMS (extra zero-energy motions from a missing member
-// / unintended hinge). This is support-INDEPENDENT: it answers "is the STRUCTURE
-// itself a mechanism", distinct from B1 which surveys the CONSTRAINED solve's
-// pivots. Method (spec §B2, CHOSEN):
+// Analyzes `Kred`, the free block of K in support-frame coordinates (the whole
+// unconstrained K when the deck has no supports). Any null vector u_f of Kred,
+// extended by zeros on the constrained DOFs and mapped back to global axes, is
+// a zero-energy motion of the whole structure that the supports permit: K is
+// positive semi-definite, so u^T K u = u_f^T Kred u_f = 0 implies K u = 0. Such
+// a motion is either a RIGID motion of one or more bodies that the supports
+// leave free, or contains a MECHANISM (deformation at zero energy: a missing
+// member, an unintended hinge). Method (spec §B2, CHOSEN):
 //   1. cyclic-Jacobi eigensolver (eigensolver.hpp; Golub & Van Loan §8.5, Bathe
-//      §11.3.3) — all eigenpairs of the dense symmetric K, resolving the tiny
+//      §11.3.3) — all eigenpairs of the dense symmetric Kred, resolving the tiny
 //      null eigenvalues to high relative accuracy;
 //   2. near-zero extraction: |lambda| < kZeroEigRel * lambda_max;
 //   3. Sturm/Sylvester inertia CROSS-CHECK: the near-zero eigen count and the
-//      unconstrained-K zero-pivot count are compared within ONE shared near-zero
-//      band (|x| < kZeroEigRel*lambda_max) so the two are commensurate. The eigen
+//      Kred zero-pivot count are compared within ONE shared near-zero band
+//      (|x| < kZeroEigRel*lambda_max) so the two are commensurate. The eigen
 //      count is the AUTHORITATIVE modal count; the pivot inertia is the check. A
 //      residual disagreement means the model is genuinely near-singular (a
 //      soft-but-real near-mechanism has a small eigenvalue while its LDL^T pivot
 //      need not be as small) — it is RECORDED as a validation finding and the
 //      eigen count is used, NOT a throw (spec §B2 count-first, §D.6; honors this
 //      file's non-throwing "classify rather than fail" contract);
-//   4. classification by projection onto the analytic rigid-body generators R:
-//      the null-space content that is ORTHOGONAL to span(R) is the mechanism
-//      subspace. We deflate R from the null space and count the dimension of the
-//      residual (Gram-Schmidt), rather than classifying each eigenvector alone —
-//      because the RBM and mechanism modes are numerically DEGENERATE (all
-//      lambda≈0), so cyclic Jacobi returns an arbitrary orthonormal basis of the
-//      null space that freely MIXES them; only the subspace dimension is
-//      basis-invariant. The deflated residuals are clean, localized mechanism
-//      shapes (participation fingers the floppy region — spec §B2 "Localization").
+//   4. classification against the rigid-body generators of every connected
+//      body, R (six columns per body). With U the extended null vectors and
+//      P the projector onto span(R), the columns of (I - P) U are the null
+//      space's deformation content. The eigenvectors c of G = U^T (I-P)^T (I-P) U
+//      split it basis-invariantly: c with c^T G c above kRbmProjRel^2 is a
+//      mechanism, whose localized shape is (I - P) U c; the rest are rigid
+//      motions U c the supports leave free. Classifying each eigenvector alone
+//      would not do: the modes are DEGENERATE (all lambda ~ 0), so Jacobi
+//      returns an arbitrary basis that freely mixes the two kinds.
 //
 // @design 2026-07-21 — spectral tier of the completeness spec (§B2). Cites Golub &
 // Van Loan §8.2/§8.5 (Jacobi, inertia) and Bathe §11.2/§11.3 (subspace, Jacobi).
-inline void diagnoseModes(const Model& m, const ModelDoc* doc,
-                          const loadpath::Matrix& Kfull, DiagnosticsReport& report) {
+// @design 2026-10-18 — extended from the whole unconstrained K to the free
+// block, so a grounded deck is classified too, and from one generator set about
+// the structure's centroid to one per connected body.
+inline void diagnoseModes(const Model& m, const ModelDoc* doc, const loadpath::Matrix& Kfull,
+                          const loadpath::Matrix& Kred, const std::vector<std::size_t>& dofs,
+                          const loadpath::Matrix* T, DiagnosticsReport& report) {
   using loadpath::LDLT;
   using loadpath::Matrix;
   using loadpath::Vector;
   const std::size_t n = Kfull.rows();
-  if (n == 0) { report.n_rigid_body_modes = 0; report.n_mechanisms = 0; return; }
+  const std::size_t nr = Kred.rows();
+  if (nr == 0) { report.n_rigid_body_modes = 0; report.n_mechanisms = 0; return; }
 
-  // (0) GROUNDCHECK gate. The RBM/mechanism split (mRbm = mCount - mMech, below)
-  //     deflates span(R) from the null space, which is only meaningful when the
-  //     analytic generators R are true null vectors of K — span(R) ⊆ ker(K).
-  //     GROUNDCHECK (already computed by diagnose()) measures exactly that
-  //     residual. If it FAILED, the deflation residuals are meaningless, so leave
-  //     the counts at the -1 "not-trustworthy" sentinel and record why, rather
-  //     than reporting a confident-looking but invalid split. (Audit minor,
-  //     2026-07-21.) In practice this never fires for a well-assembled free deck
-  //     (which passes GROUNDCHECK); it guards the pathological assembly-bug case.
+  // (0) GROUNDCHECK gate. The split below deflates span(R), which is only
+  //     meaningful when the generators are true null vectors of K. GROUNDCHECK
+  //     (already computed by diagnose()) measures exactly that residual; if it
+  //     FAILED, leave the counts at the -1 sentinel and record why rather than
+  //     report a confident-looking but invalid split. (Audit minor, 2026-07-21.)
   if (report.grounding_energy > kGroundEnergyRel) {
     report.validation.push_back(ValidationFinding{
         "modes_ungrounded_generators",
@@ -342,7 +412,7 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc,
   }
 
   // (1) all eigenpairs via cyclic Jacobi.
-  loadpath::SymEig eig = loadpath::jacobiEigenSymmetric(Kfull);
+  loadpath::SymEig eig = loadpath::jacobiEigenSymmetric(Kred);
   if (!eig.converged) {
     report.validation.push_back(ValidationFinding{
         "eigensolver_unconverged",
@@ -356,25 +426,16 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc,
   // (2) near-zero extraction.
   const double zeroEig = kZeroEigRel * (lamMax > 0.0 ? lamMax : 1.0);
   std::vector<std::size_t> nz;
-  for (std::size_t i = 0; i < n; ++i)
+  for (std::size_t i = 0; i < nr; ++i)
     if (std::fabs(eig.values[i]) < zeroEig) nz.push_back(i);
   const int mCount = static_cast<int>(nz.size());
 
-  // (3) Sturm/Sylvester inertia CROSS-CHECK against the unconstrained-K zero
-  //     pivots. Both counts are measured within ONE shared near-zero band
-  //     (|x| < zeroEig = kZeroEigRel*lambda_max) so they are commensurate — the
-  //     eigen count is the AUTHORITATIVE modal count, the pivot inertia is the
-  //     independent cross-check. `factorizeDiagnostic`'s scale argument only sets
-  //     the internal substitution floor (an elimination device), so we keep it at
-  //     the diagonal scale `dscale`; the COUNTING band is the shared `zeroEig`.
-  //     A residual disagreement means the model is genuinely near-singular (a
-  //     soft-but-real near-mechanism has a small eigenvalue while its LDL^T pivot
-  //     need not be as small) — we RECORD it and proceed on the eigen count,
-  //     never throw (spec §B2/§D.6; honors the file's "classify rather than fail"
-  //     contract). (Audit major, 2026-07-21.)
+  // (3) inertia cross-check (see the method note above). `factorizeDiagnostic`'s
+  //     scale only sets its substitution floor, so it stays the diagonal scale;
+  //     the COUNTING band is the shared `zeroEig`. (Audit major, 2026-07-21.)
   double dscale = 0.0;
-  for (std::size_t i = 0; i < n; ++i) dscale = std::max(dscale, std::fabs(Kfull(i, i)));
-  std::vector<detail::PivotRecord> recs = detail::factorizeDiagnostic(Kfull, dscale);
+  for (std::size_t i = 0; i < nr; ++i) dscale = std::max(dscale, std::fabs(Kred(i, i)));
+  std::vector<detail::PivotRecord> recs = detail::factorizeDiagnostic(Kred, dscale);
   int zeroPiv = 0;
   for (const detail::PivotRecord& r : recs)
     if (std::fabs(r.pivot) < zeroEig) ++zeroPiv;
@@ -382,7 +443,7 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc,
     std::ostringstream os;
     os << "modal-count vs pivot-inertia disagreement at the near-zero threshold "
           "(cyclic-Jacobi near-zero eigenvalue count "
-       << mCount << " != unconstrained-K zero-pivot count " << zeroPiv
+       << mCount << " != zero-pivot count " << zeroPiv
        << ", shared band |x| < " << kZeroEigRel
        << "*lambda_max) — model is near-singular; proceeding with the eigen-based "
           "modal count (authoritative).";
@@ -390,64 +451,70 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc,
         "spectral_inertia_disagreement", os.str(), std::nullopt, "error"});
   }
 
-  // (4) rigid-body generators + projector onto span(R). RtR is 6x6 SPD when R has
-  //     full column rank (>=2 distinct nodes), which every real frame satisfies.
-  Matrix R = detail::buildRigidBodyGenerators(m);
-  const std::size_t nc = 6;
+  // (4) per-body generators + projector onto span(R). RtR is SPD: every body,
+  //     even a single node, contributes six independent columns.
+  std::size_t nBodies = 0;
+  const std::vector<std::size_t> body = detail::bodiesOf(m, nBodies);
+  Matrix R = detail::buildBodyGenerators(m, body, nBodies);
+  const std::size_t nc = R.cols();
   Matrix RtR(nc, nc, 0.0);
   for (std::size_t a = 0; a < nc; ++a)
-    for (std::size_t b = 0; b < nc; ++b) {
+    for (std::size_t b = a; b < nc; ++b) {
       double s = 0.0;
       for (std::size_t k = 0; k < n; ++k) s += R(k, a) * R(k, b);
-      RtR(a, b) = s;
+      RtR(a, b) = RtR(b, a) = s;
     }
-  LDLT RtRf(RtR);  // factor once; reused for every projection
-  auto projectOntoR = [&](const Vector& phi) -> Vector {
-    Vector Rtp(nc, 0.0);
+  LDLT RtRf(RtR);
+  auto deflate = [&](const Vector& u) -> Vector {
+    Vector Rtu(nc, 0.0);
     for (std::size_t a = 0; a < nc; ++a) {
       double s = 0.0;
-      for (std::size_t k = 0; k < n; ++k) s += R(k, a) * phi[k];
-      Rtp[a] = s;
+      for (std::size_t k = 0; k < n; ++k) s += R(k, a) * u[k];
+      Rtu[a] = s;
     }
-    Vector coeff = RtRf.solve(Rtp);
-    Vector proj(n, 0.0);
+    const Vector coeff = RtRf.solve(Rtu);
+    Vector rho = u;
     for (std::size_t k = 0; k < n; ++k) {
       double s = 0.0;
       for (std::size_t c = 0; c < nc; ++c) s += R(k, c) * coeff[c];
-      proj[k] = s;
+      rho[k] -= s;
     }
-    return proj;
+    return rho;
   };
 
-  // Deflate R from each near-zero eigenvector; the residuals span the MECHANISM
-  // subspace (null ∩ R^perp). Orthonormalize them (Gram-Schmidt) and count the
-  // significant directions => the basis-invariant mechanism count.
-  std::vector<Vector> mechBasis;
+  // Extended null vectors U (global axes, unit length: T is orthogonal) and
+  // their deformation content Rho = (I - P) U.
+  std::vector<Vector> U, Rho;
   for (std::size_t idx : nz) {
-    Vector phi(n, 0.0);
-    for (std::size_t k = 0; k < n; ++k) phi[k] = eig.vectors(k, idx);
-    const Vector proj = projectOntoR(phi);
-    Vector rho(n, 0.0);
-    for (std::size_t k = 0; k < n; ++k) rho[k] = phi[k] - proj[k];
-    for (const Vector& w : mechBasis) {
-      const double d = loadpath::dot(rho, w);
-      for (std::size_t k = 0; k < n; ++k) rho[k] -= d * w[k];
-    }
-    const double rn = loadpath::norm2(rho);  // phi is unit; residual norm in [0,1]
-    if (rn > kRbmProjRel) {                   // real deformation content beyond RBM
-      for (std::size_t k = 0; k < n; ++k) rho[k] /= rn;
-      mechBasis.push_back(std::move(rho));
-    }
+    Vector u(n, 0.0);
+    for (std::size_t a = 0; a < nr; ++a) u[dofs[a]] = eig.vectors(a, idx);
+    if (T != nullptr) u = (*T) * u;
+    Rho.push_back(deflate(u));
+    U.push_back(std::move(u));
   }
-  const int mMech = static_cast<int>(mechBasis.size());
-  const int mRbm = mCount - mMech;
-  report.n_rigid_body_modes = mRbm;
-  report.n_mechanisms = mMech;
+  const std::size_t mc = U.size();
+  Matrix G(mc, mc, 0.0);
+  for (std::size_t a = 0; a < mc; ++a)
+    for (std::size_t b = a; b < mc; ++b) G(a, b) = G(b, a) = loadpath::dot(Rho[a], Rho[b]);
+  loadpath::SymEig gs = loadpath::jacobiEigenSymmetric(G);
+  auto combine = [&](const std::vector<Vector>& V, std::size_t col) {
+    Vector d(n, 0.0);
+    for (std::size_t a = 0; a < mc; ++a)
+      for (std::size_t k = 0; k < n; ++k) d[k] += gs.vectors(a, col) * V[a][k];
+    const double nrm = loadpath::norm2(d);
+    if (nrm > 0.0) for (double& x : d) x /= nrm;
+    return d;
+  };
+  std::vector<Vector> mechShapes, rigidShapes;
+  for (std::size_t c = 0; c < mc; ++c) {
+    if (gs.values[c] > kRbmProjRel * kRbmProjRel) mechShapes.push_back(combine(Rho, c));
+    else rigidShapes.push_back(combine(U, c));
+  }
+  report.n_mechanisms = static_cast<int>(mechShapes.size());
+  report.n_rigid_body_modes = mCount - report.n_mechanisms;
 
-  // (5) per-mode report: mechanisms (localized deflated shapes) first, then the
-  //     analytic rigid generators. `eigenvalue` is the honest Rayleigh quotient
-  //     dᵀKd/dᵀd of the reported shape (~0 for a true zero-energy mode — which
-  //     for the generators independently confirms they are null vectors of K).
+  // (5) per-mode report, mechanisms first. `eigenvalue` is the Rayleigh quotient
+  //     d^T K d / d^T d of the reported shape (~0 for a true zero-energy mode).
   auto rayleigh = [&](const Vector& d) -> double {
     const Vector Kd = Kfull * d;
     return loadpath::dot(d, Kd) / std::max(loadpath::dot(d, d), 1e-300);
@@ -466,15 +533,10 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc,
                  const std::pair<std::string, double>& B) { return A.second > B.second; });
     return out;
   };
-  for (const Vector& w : mechBasis)
+  for (const Vector& w : mechShapes)
     report.zero_energy_modes.push_back(Mode{rayleigh(w), false, participationOf(w)});
-  for (std::size_t c = 0; c < nc && static_cast<int>(report.zero_energy_modes.size()) < mCount; ++c) {
-    Vector d(n, 0.0);
-    for (std::size_t k = 0; k < n; ++k) d[k] = R(k, c);
-    const double nrm = loadpath::norm2(d);
-    if (nrm > 0.0) for (double& x : d) x /= nrm;
-    report.zero_energy_modes.push_back(Mode{rayleigh(d), true, participationOf(d)});
-  }
+  for (const Vector& w : rigidShapes)
+    report.zero_energy_modes.push_back(Mode{rayleigh(w), true, participationOf(w)});
 }
 
 // GROUNDCHECK — apply each UNIT rigid-body generator to the UNCONSTRAINED K; a
@@ -547,12 +609,26 @@ inline DiagnosticsReport diagnose(const Model& model,
   // stiffens. Runs on the FULL K (pre-partition) so a genuinely dead DOF shows
   // up regardless of supports. Flagged separately from mechanism modes (the fix
   // differs). We also remember them for the B4 load-on-floppy cross-reference.
+  //
+  // A skew support (support_frame.hpp) constrains rotated DOFs, so B3a, B1 and
+  // B4 all read K in support-frame coordinates, Kp = T^T K T, exactly as solve()
+  // does, and B4 rotates the load vector the same way: the masks and the loads
+  // they are checked against are always in one coordinate system. With no skew
+  // support T is the identity and Kp is K. At a skew-supported node the DOF
+  // labels name the frame's axes, not the global ones.
+  const bool skew = hasSkewSupport(model);
+  Matrix Tskew, Kframe;
+  if (skew) {
+    Tskew = supportFrameTransform(model, dm);
+    Kframe = Tskew.transpose() * (K * Tskew);
+  }
+  const Matrix& Kp = skew ? Kframe : K;
   std::vector<char> zeroStiff(ndof, 0);
   for (std::size_t i = 0; i < ndof; ++i) {
-    if (std::fabs(K(i, i)) >= zeroDiag) continue;
+    if (std::fabs(Kp(i, i)) >= zeroDiag) continue;
     double rowMax = 0.0;
     for (std::size_t k = 0; k < ndof; ++k)
-      if (k != i) rowMax = std::max(rowMax, std::fabs(K(i, k)));
+      if (k != i) rowMax = std::max(rowMax, std::fabs(Kp(i, k)));
     if (rowMax < zeroDiag) {
       zeroStiff[i] = 1;
       report.zero_stiffness_dofs.push_back(detail::refOf(i, model, doc));
@@ -574,10 +650,11 @@ inline DiagnosticsReport diagnose(const Model& model,
   // ---- B1: NON-throwing factorization of the reduced free block Kff ---------
   const std::size_t nf = freeDofs.size();
   std::vector<char> pivotSingular(ndof, 0);  // free DOF -> its pivot is zero/neg
+  // Kp: support-frame coordinates where there is a skew support (see B3a).
+  Matrix Kff(nf, nf, 0.0);
+  for (std::size_t a = 0; a < nf; ++a)
+    for (std::size_t b = 0; b < nf; ++b) Kff(a, b) = Kp(freeDofs[a], freeDofs[b]);
   if (nf > 0) {
-    Matrix Kff(nf, nf, 0.0);
-    for (std::size_t a = 0; a < nf; ++a)
-      for (std::size_t b = 0; b < nf; ++b) Kff(a, b) = K(freeDofs[a], freeDofs[b]);
 
     std::vector<detail::PivotRecord> recs = detail::factorizeDiagnostic(Kff, scale);
     const double pivFloor = kZeroPivotRel * (scale > 0.0 ? scale : 1.0);
@@ -597,55 +674,61 @@ inline DiagnosticsReport diagnose(const Model& model,
 
   }
 
-  // ---- B2 (spectral tier): rigid-body vs mechanism classification of the null
-  // space. Runs on the FULL UNCONSTRAINED K (support-independent, spec §B2) — and
-  // only for a support-FREE deck that B1 flagged rank-deficient with no negative
-  // pivot. That is exactly the case where the reduced free block IS the whole K,
-  // so "analyze the unconstrained K" holds precisely. A grounded-but-under-
-  // constrained deck keeps the B1-level UnderConstrained verdict and leaves the
-  // mode counts at the -1 "deliberately-skipped" sentinel; an indefinite deck is
-  // handled by B1. The grounded case INCLUDES the spec §B2 flagship grounded-hinge
-  // mechanism scenario, which is therefore NOT reachable today — a known,
-  // deliberately-deferred gap (leftover-support / grounded-mechanism analysis),
-  // documented in docs/validation.md "Model-completeness diagnostics". @design
-  // 2026-07-21 claude — deferred here; that doc's tracked follow-up revives it.
-  const bool runModes =
-      !hasSupport && report.n_negative_pivots == 0 && report.n_zero_pivots > 0;
-  if (runModes) diagnoseModes(model, doc, K, report);
+  // ---- Connected bodies. Topological, so it runs on every deck: a second body
+  // is usually a node meant to be shared that was defined twice, but can be
+  // intended (a body-on-frame deck), so the finding is info-level.
+  {
+    std::size_t nBodies = 0;
+    const std::vector<std::size_t> body = detail::bodiesOf(model, nBodies);
+    report.n_bodies = static_cast<int>(nBodies);
+    if (nBodies > 1) {
+      std::vector<std::size_t> size(nBodies, 0);
+      std::vector<std::string> first(nBodies);
+      for (std::size_t k = 0; k < body.size(); ++k)
+        if (size[body[k]]++ == 0) first[body[k]] = detail::nodeLabelOf(k, model, doc);
+      std::ostringstream os;
+      os << nBodies << " bodies no member joins:";
+      for (std::size_t b = 0; b < nBodies; ++b)
+        os << (b ? "," : "") << " " << size[b] << " node" << (size[b] == 1 ? "" : "s")
+           << " from " << first[b];
+      report.validation.push_back(
+          ValidationFinding{"disconnected_bodies", os.str(), std::nullopt, "info"});
+    }
+  }
+
+  // ---- B2 (spectral tier): rigid-body vs mechanism classification of the
+  // null space of the free block, supported deck or not (diagnoseModes). Runs
+  // only when B1 found a zero pivot and no negative one: a well-posed deck has
+  // no null space to classify, and an indefinite one is B1's.
+  const bool runModes = report.n_negative_pivots == 0 && report.n_zero_pivots > 0;
+  if (runModes) diagnoseModes(model, doc, K, Kff, freeDofs, skew ? &Tskew : nullptr, report);
+  const bool modesRan = runModes && report.n_rigid_body_modes >= 0;
 
   // ---- Verdict.
   if (report.n_negative_pivots > 0) {
     report.verdict = Verdict::Indefinite;
   } else if (report.n_zero_pivots > 0) {
-    if (runModes) {
-      // Advisory verdict gated on `expected_rbm` (default 6). A mechanism is a
-      // near-zero mode ORTHOGONAL to the rigid-body generators — an INTERNAL
-      // defect supports cannot fix. We only escalate to Mechanism when such modes
-      // push the total zero-energy count PAST what's expected, so a legitimately
-      // multi-body / body-on-frame model (with more than 6 intended free modes,
-      // declared via expected_rbm) is not false-flagged; its extra rigid modes are
-      // the analyzer's to interpret topologically. Otherwise the model is a clean
-      // (if unsupported) floating structure.
-      //
-      // TWO honest caveats a consumer must know (do NOT read the verdict alone):
-      //  * A nonzero `n_mechanisms` can be MASKED under a FloatingOk verdict when
-      //    mTotal <= expected_rbm (e.g. a generous expected_rbm on a deck that
-      //    also has a real hinge). The mechanism is still reported in the
-      //    `n_mechanisms` field and the mode list — inspect them, not just the
-      //    top-line verdict.
-      //  * The classifier deflates a SINGLE global-centroid generator set R (6
-      //    columns), so a genuinely DISCONNECTED second body and one body with 6
-      //    internal hinges are INDISTINGUISHABLE here — both read as 6
-      //    "mechanisms". That is the analyzer's to disambiguate topologically via
-      //    expected_rbm (a declared two-body deck sets expected_rbm=12); this
-      //    layer honestly reports the count without asserting a body count.
+    if (modesRan && hasSupport) {
+      // On supports, any mechanism is a defect: the solve cannot proceed, and
+      // the name says why. Rigid motions alone are a support problem.
+      report.verdict =
+          report.n_mechanisms > 0 ? Verdict::Mechanism : Verdict::UnderConstrained;
+    } else if (modesRan) {
+      // Support-free: advisory verdict gated on `expected_rbm` (default 6). A
+      // mechanism escalates only when it pushes the total zero-energy count past
+      // what the caller declared, so an intended free hinge (a door, say) can be
+      // declared rather than false-flagged. A second body is already counted as
+      // rigid-body modes, not mechanisms. Caveat for consumers: a mechanism can
+      // be MASKED under FloatingOk by a generous expected_rbm; it is still in
+      // `n_mechanisms` and the mode list.
       const int mTotal = report.n_rigid_body_modes + report.n_mechanisms;
       if (report.n_mechanisms > 0 && mTotal > expected_rbm)
         report.verdict = Verdict::Mechanism;
       else
         report.verdict = Verdict::FloatingOk;
     } else {
-      // No B2: distinguish only by whether the deck grounds the structure at all.
+      // B2 could not run (GROUNDCHECK failed): supports present or not is all
+      // there is to go on.
       report.verdict = hasSupport ? Verdict::UnderConstrained : Verdict::FloatingOk;
     }
   } else {
@@ -656,7 +739,7 @@ inline DiagnosticsReport diagnose(const Model& model,
   // The one Tier-0-shaped check only K reveals — closes the silent-load-loss
   // hole. A loaded DOF that is either a dead (B3a) or a rank-deficient (B1) DOF
   // means the applied load has no stiffness to react it. NON-fatal, DOF-keyed.
-  auto floppyCheck = [&](std::size_t gdof, const char* comp) {
+  auto floppyCheck = [&](std::size_t gdof, const std::string& comp) {
     if (gdof < ndof && (zeroStiff[gdof] || pivotSingular[gdof])) {
       report.validation.push_back(ValidationFinding{
           "load_on_floppy_dof",
@@ -665,24 +748,41 @@ inline DiagnosticsReport diagnose(const Model& model,
           detail::refOf(gdof, model, doc), "error"});
     }
   };
-  for (const NodalLoad& ld : model.loads) {
-    if (ld.Fx != 0.0) floppyCheck(dm.dof(ld.node, 0), "Fx");
-    if (ld.Fy != 0.0) floppyCheck(dm.dof(ld.node, 1), "Fy");
-    if (ld.Fz != 0.0) floppyCheck(dm.dof(ld.node, 2), "Fz");
-    if (ld.Mx != 0.0) floppyCheck(dm.dof(ld.node, 3), "Mx");
-    if (ld.My != 0.0) floppyCheck(dm.dof(ld.node, 4), "My");
-    if (ld.Mz != 0.0) floppyCheck(dm.dof(ld.node, 5), "Mz");
+  static const char* const kComp[6] = {"Fx", "Fy", "Fz", "Mx", "My", "Mz"};
+  if (skew) {
+    // Every load, nodal and member-equivalent, rotated into the support frames
+    // the masks were computed in. Entries below a relative 1e-12 are rotation
+    // round-off, not load.
+    Vector f = assembleLoads(model, dm);
+    f = Tskew.transpose() * f;
+    double fMax = 0.0;
+    for (double v : f) fMax = std::max(fMax, std::fabs(v));
+    std::vector<char> framed(dm.nNodes(), 0);
+    for (const BoundaryCondition& bc : model.bcs)
+      if (bc.frame.has_value()) framed[dm.nodeIndex(bc.node)] = 1;
+    for (std::size_t g = 0; g < ndof && g < f.size(); ++g)
+      if (std::fabs(f[g]) > 1e-12 * fMax)
+        floppyCheck(g, std::string(kComp[g % 6]) +
+                           (framed[g / 6] ? " (support-frame axis)" : ""));
+  } else {
+    for (const NodalLoad& ld : model.loads) {
+      if (ld.Fx != 0.0) floppyCheck(dm.dof(ld.node, 0), "Fx");
+      if (ld.Fy != 0.0) floppyCheck(dm.dof(ld.node, 1), "Fy");
+      if (ld.Fz != 0.0) floppyCheck(dm.dof(ld.node, 2), "Fz");
+      if (ld.Mx != 0.0) floppyCheck(dm.dof(ld.node, 3), "Mx");
+      if (ld.My != 0.0) floppyCheck(dm.dof(ld.node, 4), "My");
+      if (ld.Mz != 0.0) floppyCheck(dm.dof(ld.node, 5), "Mz");
+    }
   }
-  // Span loads reach their nodes through T^T, so which DOFs they touch is not
+  // Span loads (and initial strains) reach their nodes through T^T, so which DOFs they touch is not
   // readable off the intensity. Assemble the span-load contribution on its own
   // and check whatever it actually lands on. Without this a distributed load
   // could vanish into a floppy DOF unreported, which is the exact hole B4
   // exists to close. @design 2026-07-29.
-  if (!model.memberLoads.empty()) {
+  if (!skew && (!model.memberLoads.empty() || !model.memberStrains.empty())) {
     Model spanOnly = model;
     spanOnly.loads.clear();
     const Vector fSpan = assembleLoads(spanOnly, dm);
-    static const char* const kComp[6] = {"Fx", "Fy", "Fz", "Mx", "My", "Mz"};
     for (std::size_t g = 0; g < ndof && g < fSpan.size(); ++g)
       if (fSpan[g] != 0.0) floppyCheck(g, kComp[g % 6]);
   }
@@ -756,12 +856,13 @@ inline std::string diagnosticsJson(const DiagnosticsReport& r) {
   o << "\"worst_max_ratio\":" << jnum(r.worst_max_ratio) << ",";
   o << "\"epsilon\":" << jnum(r.epsilon) << ",";
   o << "\"grounding_energy\":" << jnum(r.grounding_energy) << ",";
-  // `modes_computed` is the machine-readable signal that B2 ran: false means the
-  // deck was grounded/indefinite (B2 deliberately skipped) so the -1 mode-count
-  // sentinels below mean "not computed here", not a real count of zero.
+  // `modes_computed` is the machine-readable signal that B2 ran: false means it
+  // was not entered (no zero pivot, a negative one, or a failed GROUNDCHECK), so
+  // the -1 mode-count sentinels below mean "not computed", not a count of zero.
   o << "\"modes_computed\":" << (r.n_rigid_body_modes >= 0 ? "true" : "false") << ",";
   o << "\"n_rigid_body_modes\":" << r.n_rigid_body_modes << ",";
   o << "\"n_mechanisms\":" << r.n_mechanisms << ",";
+  o << "\"n_bodies\":" << r.n_bodies << ",";
   o << "\"pivots\":[";
   for (std::size_t i = 0; i < r.pivots.size(); ++i) {
     const PivotFinding& p = r.pivots[i];
@@ -778,7 +879,7 @@ inline std::string diagnosticsJson(const DiagnosticsReport& r) {
     o << dofJson(r.zero_stiffness_dofs[i]);
   }
   o << "],";
-  o << "\"zero_energy_modes\":[";  // empty when B2 is skipped (grounded/indefinite)
+  o << "\"zero_energy_modes\":[";  // empty when B2 is not entered
   for (std::size_t i = 0; i < r.zero_energy_modes.size(); ++i) {
     const Mode& m = r.zero_energy_modes[i];
     if (i) o << ",";
@@ -873,8 +974,8 @@ inline std::string diagnosticsText(const DiagnosticsReport& r) {
     o << ": " << v.detail << "\n";
   }
   if (r.n_zero_pivots > 0 && r.n_rigid_body_modes < 0)
-    o << "  note: rigid-body-vs-mechanism classification (B2) is entered only for "
-         "a support-free deck; this grounded deck is classified at the B1 level.\n";
+    o << "  note: rigid-body-vs-mechanism classification (B2) could not run; this "
+         "deck is classified at the B1 level.\n";
   return o.str();
 }
 

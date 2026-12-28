@@ -1,0 +1,146 @@
+# Welded steel tube frame: a single-seat, open-cockpit car chassis. Schema in README.md.
+# Units: N, mm, MPa, rad. Axes: X fore/aft (+ rear), Y cross-car (+ right), Z up.
+#
+# An original demonstration design with round dimensions. It is not a copy or a
+# measurement of any real chassis. It is laid out the way such a frame normally
+# is: six stations, a triangulated floor and sides, and a cockpit left open on
+# top between the dash and the main hoop.
+#
+# Sections are thin round tube, closed form from the outside diameter D and wall
+# t: A = pi/4 (D^2 - d^2), I = pi/64 (D^4 - d^4), J = 2I, d = D - 2t. The test
+# recomputes them. Material is S235 structural steel: E and Poisson's ratio from
+# EN 1993-1-1:2005 cl. 3.2.6(1), yield from its Table 3.1 (t <= 40 mm); density
+# is the usual 7850 kg/m^3.
+#
+# Joints are rigid, meaning fully welded node to node.
+#
+# case_points names the axles. Without it a load case would take the nose, 600 mm
+# ahead of the front axle, as the axle line.
+archetype: tube_frame
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: s235, E_MPa: 210000, poisson: 0.3, density_kg_m3: 7850, yield_MPa: 235}
+
+sections:
+  - {id: main, A_mm2: 147.026536, Iy_mm4: 10136.7445, Iz_mm4: 10136.7445, J_mm4: 20273.4891}  # 25.4 x 2.0
+  - {id: brace, A_mm2: 82.466807, Iy_mm4: 3180.1263, Iz_mm4: 3180.1263, J_mm4: 6360.2525}  # 19.0 x 1.5
+  - {id: hoop, A_mm2: 325.092008, Iy_mm4: 64644.5457, Iz_mm4: 64644.5457, J_mm4: 129289.0915}  # 42.4 x 2.6
+
+nodes:
+  - {id: nose_BL, x: 0, y: -180, z: 120}
+  - {id: nose_TL, x: 0, y: -180, z: 400}
+  - {id: nose_BR, x: 0, y: 180, z: 120}
+  - {id: nose_TR, x: 0, y: 180, z: 400}
+  - {id: axleF_BL, x: 600, y: -260, z: 120}
+  - {id: axleF_TL, x: 600, y: -240, z: 450}
+  - {id: axleF_BR, x: 600, y: 260, z: 120}
+  - {id: axleF_TR, x: 600, y: 240, z: 450}
+  - {id: dash_BL, x: 1100, y: -320, z: 120}
+  - {id: dash_TL, x: 1100, y: -300, z: 560}
+  - {id: dash_BR, x: 1100, y: 320, z: 120}
+  - {id: dash_TR, x: 1100, y: 300, z: 560}
+  - {id: hoop_BL, x: 1900, y: -320, z: 120}
+  - {id: hoop_TL, x: 1900, y: -300, z: 560}
+  - {id: hoop_BR, x: 1900, y: 320, z: 120}
+  - {id: hoop_TR, x: 1900, y: 300, z: 560}
+  - {id: axleR_BL, x: 2500, y: -260, z: 120}
+  - {id: axleR_TL, x: 2500, y: -240, z: 480}
+  - {id: axleR_BR, x: 2500, y: 260, z: 120}
+  - {id: axleR_TR, x: 2500, y: 240, z: 480}
+  - {id: seat_BL, x: 1500, y: -320, z: 120}
+  - {id: hoop_HL, x: 1900, y: -200, z: 1100}
+  - {id: seat_BR, x: 1500, y: 320, z: 120}
+  - {id: hoop_HR, x: 1900, y: 200, z: 1100}
+
+members:
+  - {id: lower_nose_axleF_L, from: nose_BL, to: axleF_BL, section: main, material: s235, role: lower_rail}
+  - {id: lower_axleF_dash_L, from: axleF_BL, to: dash_BL, section: main, material: s235, role: lower_rail}
+  - {id: lower_dash_seat_L, from: dash_BL, to: seat_BL, section: main, material: s235, role: lower_rail}
+  - {id: lower_seat_hoop_L, from: seat_BL, to: hoop_BL, section: main, material: s235, role: lower_rail}
+  - {id: lower_hoop_axleR_L, from: hoop_BL, to: axleR_BL, section: main, material: s235, role: lower_rail}
+  - {id: upper_nose_axleF_L, from: nose_TL, to: axleF_TL, section: main, material: s235, role: upper_rail}
+  - {id: upper_axleF_dash_L, from: axleF_TL, to: dash_TL, section: main, material: s235, role: upper_rail}
+  - {id: upper_dash_hoop_L, from: dash_TL, to: hoop_TL, section: main, material: s235, role: upper_rail}
+  - {id: upper_hoop_axleR_L, from: hoop_TL, to: axleR_TL, section: main, material: s235, role: upper_rail}
+  - {id: post_nose_L, from: nose_BL, to: nose_TL, section: main, material: s235, role: post}
+  - {id: post_axleF_L, from: axleF_BL, to: axleF_TL, section: main, material: s235, role: post}
+  - {id: post_dash_L, from: dash_BL, to: dash_TL, section: main, material: s235, role: post}
+  - {id: post_hoop_L, from: hoop_BL, to: hoop_TL, section: hoop, material: s235, role: post}
+  - {id: post_axleR_L, from: axleR_BL, to: axleR_TL, section: main, material: s235, role: post}
+  - {id: hoop_leg_L, from: hoop_TL, to: hoop_HL, section: hoop, material: s235, role: roll_hoop}
+  - {id: hoop_stay_L, from: hoop_HL, to: axleR_TL, section: brace, material: s235, role: roll_hoop}
+  - {id: side_nose_L, from: nose_BL, to: axleF_TL, section: brace, material: s235, role: side_diagonal}
+  - {id: side_front_L, from: axleF_BL, to: dash_TL, section: brace, material: s235, role: side_diagonal}
+  - {id: side_door1_L, from: dash_TL, to: seat_BL, section: brace, material: s235, role: side_diagonal}
+  - {id: side_door2_L, from: seat_BL, to: hoop_TL, section: brace, material: s235, role: side_diagonal}
+  - {id: side_rear_L, from: hoop_BL, to: axleR_TL, section: brace, material: s235, role: side_diagonal}
+  - {id: lower_nose_axleF_R, from: nose_BR, to: axleF_BR, section: main, material: s235, role: lower_rail}
+  - {id: lower_axleF_dash_R, from: axleF_BR, to: dash_BR, section: main, material: s235, role: lower_rail}
+  - {id: lower_dash_seat_R, from: dash_BR, to: seat_BR, section: main, material: s235, role: lower_rail}
+  - {id: lower_seat_hoop_R, from: seat_BR, to: hoop_BR, section: main, material: s235, role: lower_rail}
+  - {id: lower_hoop_axleR_R, from: hoop_BR, to: axleR_BR, section: main, material: s235, role: lower_rail}
+  - {id: upper_nose_axleF_R, from: nose_TR, to: axleF_TR, section: main, material: s235, role: upper_rail}
+  - {id: upper_axleF_dash_R, from: axleF_TR, to: dash_TR, section: main, material: s235, role: upper_rail}
+  - {id: upper_dash_hoop_R, from: dash_TR, to: hoop_TR, section: main, material: s235, role: upper_rail}
+  - {id: upper_hoop_axleR_R, from: hoop_TR, to: axleR_TR, section: main, material: s235, role: upper_rail}
+  - {id: post_nose_R, from: nose_BR, to: nose_TR, section: main, material: s235, role: post}
+  - {id: post_axleF_R, from: axleF_BR, to: axleF_TR, section: main, material: s235, role: post}
+  - {id: post_dash_R, from: dash_BR, to: dash_TR, section: main, material: s235, role: post}
+  - {id: post_hoop_R, from: hoop_BR, to: hoop_TR, section: hoop, material: s235, role: post}
+  - {id: post_axleR_R, from: axleR_BR, to: axleR_TR, section: main, material: s235, role: post}
+  - {id: hoop_leg_R, from: hoop_TR, to: hoop_HR, section: hoop, material: s235, role: roll_hoop}
+  - {id: hoop_stay_R, from: hoop_HR, to: axleR_TR, section: brace, material: s235, role: roll_hoop}
+  - {id: side_nose_R, from: nose_BR, to: axleF_TR, section: brace, material: s235, role: side_diagonal}
+  - {id: side_front_R, from: axleF_BR, to: dash_TR, section: brace, material: s235, role: side_diagonal}
+  - {id: side_door1_R, from: dash_TR, to: seat_BR, section: brace, material: s235, role: side_diagonal}
+  - {id: side_door2_R, from: seat_BR, to: hoop_TR, section: brace, material: s235, role: side_diagonal}
+  - {id: side_rear_R, from: hoop_BR, to: axleR_TR, section: brace, material: s235, role: side_diagonal}
+  - {id: cross_lower_nose, from: nose_BL, to: nose_BR, section: main, material: s235, role: cross_member}
+  - {id: cross_upper_nose, from: nose_TL, to: nose_TR, section: main, material: s235, role: cross_member}
+  - {id: cross_lower_axleF, from: axleF_BL, to: axleF_BR, section: main, material: s235, role: cross_member}
+  - {id: cross_upper_axleF, from: axleF_TL, to: axleF_TR, section: main, material: s235, role: cross_member}
+  - {id: cross_lower_dash, from: dash_BL, to: dash_BR, section: main, material: s235, role: cross_member}
+  - {id: cross_upper_dash, from: dash_TL, to: dash_TR, section: main, material: s235, role: cross_member}
+  - {id: cross_lower_seat, from: seat_BL, to: seat_BR, section: main, material: s235, role: cross_member}
+  - {id: cross_lower_hoop, from: hoop_BL, to: hoop_BR, section: main, material: s235, role: cross_member}
+  - {id: cross_upper_hoop, from: hoop_TL, to: hoop_TR, section: main, material: s235, role: cross_member}
+  - {id: cross_lower_axleR, from: axleR_BL, to: axleR_BR, section: main, material: s235, role: cross_member}
+  - {id: cross_upper_axleR, from: axleR_TL, to: axleR_TR, section: main, material: s235, role: cross_member}
+  - {id: hoop_top, from: hoop_HL, to: hoop_HR, section: hoop, material: s235, role: roll_hoop}
+  - {id: floor_nose_axleF, from: nose_BL, to: axleF_BR, section: brace, material: s235, role: floor_diagonal}
+  - {id: floor_axleF_dash, from: axleF_BR, to: dash_BL, section: brace, material: s235, role: floor_diagonal}
+  - {id: floor_dash_seat, from: dash_BL, to: seat_BR, section: brace, material: s235, role: floor_diagonal}
+  - {id: floor_seat_hoop, from: seat_BR, to: hoop_BL, section: brace, material: s235, role: floor_diagonal}
+  - {id: floor_hoop_axleR, from: hoop_BL, to: axleR_BR, section: brace, material: s235, role: floor_diagonal}
+  - {id: top_nose, from: nose_TL, to: axleF_TR, section: brace, material: s235, role: top_diagonal}
+  - {id: top_front, from: axleF_TR, to: dash_TL, section: brace, material: s235, role: top_diagonal}
+  - {id: top_rear, from: hoop_TL, to: axleR_TR, section: brace, material: s235, role: top_diagonal}
+  - {id: bulkhead_nose, from: nose_BL, to: nose_TR, section: brace, material: s235, role: bulkhead_diagonal}
+  - {id: bulkhead_hoop, from: hoop_BL, to: hoop_TR, section: brace, material: s235, role: bulkhead_diagonal}
+  - {id: bulkhead_axleR, from: axleR_BL, to: axleR_TR, section: brace, material: s235, role: bulkhead_diagonal}
+
+case_points:
+  front_left: axleF_BL
+  front_right: axleF_BR
+  rear_left: axleR_BL
+  rear_right: axleR_BR
+  mid_left: seat_BL
+  mid_right: seat_BR
+  jack: seat_BL
+  roof_left: hoop_HL
+  roof_right: hoop_HR
+
+# Round figures: an 80 kg driver on the seat rail, a 100 kg drive unit shared by
+# the hoop and rear axle stations, and 25 kg of wheel and upright per corner.
+masses:
+  - {node: seat_BL, mass_kg: 40, label: driver_L}
+  - {node: seat_BR, mass_kg: 40, label: driver_R}
+  - {node: hoop_BL, mass_kg: 25, label: drive_fl}
+  - {node: hoop_BR, mass_kg: 25, label: drive_fr}
+  - {node: axleR_BL, mass_kg: 25, label: drive_rl}
+  - {node: axleR_BR, mass_kg: 25, label: drive_rr}
+  - {node: axleF_BL, mass_kg: 25, label: corner_fl}
+  - {node: axleF_BR, mass_kg: 25, label: corner_fr}
+  - {node: axleR_BL, mass_kg: 25, label: corner_rl}
+  - {node: axleR_BR, mass_kg: 25, label: corner_rr}

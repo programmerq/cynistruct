@@ -20,6 +20,7 @@
 
 #include <cmath>
 #include <optional>
+#include <stdexcept>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -32,11 +33,31 @@
 
 namespace loadpath {
 
-// The five headline payoff load cases (spec + task): two stiffness cases, an
-// inertial g-field case, and two crash analogs.
+// The five default payoff load cases: two stiffness cases, an inertial g-field
+// case, and two crash analogs. `--payoff --cases a,b,...` replaces them.
 inline std::vector<LoadCase> payoffCases() {
   return {LoadCase::Bending, LoadCase::Torsion, LoadCase::Accel,
           LoadCase::Frontal, LoadCase::RoofCrush};
+}
+
+// A comma-separated case list ("bending,torsion,bump") as LoadCases, in the
+// order given. Throws on an empty list, an unknown name or a repeated case.
+inline std::vector<LoadCase> parsePayoffCases(const std::string& csv) {
+  std::vector<LoadCase> out;
+  std::size_t start = 0;
+  while (start <= csv.size()) {
+    std::size_t comma = csv.find(',', start);
+    if (comma == std::string::npos) comma = csv.size();
+    const std::string tok = csv.substr(start, comma - start);
+    LoadCase c;
+    if (!parseLoadCaseName(tok, c))
+      throw std::runtime_error("payoff: unknown load case '" + tok + "'");
+    for (LoadCase seen : out)
+      if (seen == c) throw std::runtime_error("payoff: load case '" + tok + "' listed twice");
+    out.push_back(c);
+    start = comma + 1;
+  }
+  return out;
 }
 
 namespace detail_payoff {
@@ -88,6 +109,9 @@ inline MemberJoint scaleJoint(const MemberJoint& base, double lambda) {
     e->ka = scaleRate(e->ka, lambda);   e->ksy = scaleRate(e->ksy, lambda);
     e->ksz = scaleRate(e->ksz, lambda); e->krx = scaleRate(e->krx, lambda);
     e->kry = scaleRate(e->kry, lambda); e->krz = scaleRate(e->krz, lambda);
+    if (e->block.has_value())
+      for (auto& row : *e->block)
+        for (double& v : row) v *= lambda;
   }
   return j;
 }
@@ -128,12 +152,13 @@ inline std::string payoffMetric(LoadCase c) {
   }
 }
 
-// Run the full rigid-vs-weld_bond payoff over the five cases.
-inline PayoffReport runPayoff(const ModelDoc& baseDoc, const JointLibrary* lib = nullptr) {
+// Run the rigid-vs-weld_bond payoff over `cases` (default: payoffCases()).
+inline PayoffReport runPayoff(const ModelDoc& baseDoc, const JointLibrary* lib = nullptr,
+                              const std::vector<LoadCase>& cases = payoffCases()) {
   using namespace detail_payoff;
   const MemberJoint wb = resolveWeldBond(lib);
   PayoffReport rep;
-  for (LoadCase which : payoffCases()) {
+  for (LoadCase which : cases) {
     ModelDoc rd = baseDoc, wd = baseDoc;
     setAllJoints(rd, std::nullopt, "rigid");
     setAllJoints(wd, wb, "weld_bond");

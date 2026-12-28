@@ -59,6 +59,10 @@ constexpr double tonne       = 1.0;      // base mass unit
 constexpr double kg_to_tonne = 1.0e-3;   // multiply kg by this to get tonne
 constexpr double g0          = 9810.0;   // standard gravity, mm/s^2 (9.81 m/s^2)
 
+// pi, spelled out: M_PI is POSIX, not standard C++17, and MSVC's <cmath> hides
+// it unless _USE_MATH_DEFINES is set before the first include.
+constexpr double pi = 3.14159265358979323846;
+
 // Shear modulus from Young's modulus and Poisson's ratio (isotropic):
 //   G = E / (2 (1 + nu))                                   [spec §6]
 inline double shear_modulus(double E, double nu) {

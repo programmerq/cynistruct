@@ -10,7 +10,7 @@ a faithful quasi-static representation and which are elastic-analog-only.**
 ## Read this first: the honesty ladder
 
 Every case here turns a **mass distribution** and an **acceleration field** into
-equivalent-static **nodal forces** and solves the *same linear-elastic* frame the
+equivalent-static **nodal and member loads** and solves the *same linear-elastic* frame the
 stiffness cases use. That buys a **load path** — where force flows and which
 members carry it — and nothing more. In particular **none of these is a crash
 simulation.** There is no plasticity, no material failure, no energy absorption,
@@ -32,9 +32,16 @@ static g-field needs):
 1. **Explicit point masses** — `masses:` in the model YAML, `{node, mass_kg,
    label}`. Battery pack, occupants, powertrain, wheels. Human-friendly **kg** in
    the file, converted to **tonne** at parse.
-2. **Structural self-weight** — each member's `density × A × L`, lumped **half to
-   each end node**. Density rides on the material (`density_tonne_mm3`, or
-   `density_kg_m3` auto-converted).
+2. **Structural self-weight** — each member's `density × A × L`, booked **half to
+   each end node** in the mass totals. Density rides on the material
+   (`density_tonne_mm3`, or `density_kg_m3` auto-converted).
+
+The lumped vector is the bookkeeping. Under a g-field, point masses load as
+nodal forces, but each member's self-weight loads as a uniform span load
+`w = density × A × a` along the member (`selfWeightMemberLoads`), so the
+consistent `±qL²/12` end moments reach the frame. On a pin-ended bar the two are
+identical; on a cantilever the half-and-half lump would overstate the tip
+deflection by 4/3 (`test_mass_model` (5) and (6)).
 
 ### Units — the N·mm·MPa·**tonne**·s system
 
@@ -47,8 +54,9 @@ g0 = 9.81 m/s²     =  9810 mm/s²
 density: 2700 kg/m³ = 2.700e-9 tonne/mm³
 ```
 
-A g-field of magnitude `g_mag` (in g) gives a nodal force
-`F_i [N] = m_i [tonne] × (g_mag × 9810) [mm/s²]` in the field's unit direction.
+A g-field of magnitude `g_mag` (in g) gives each point mass a nodal force
+`F_i [N] = m_i [tonne] × (g_mag × 9810) [mm/s²]` in the field's unit direction,
+and each member a span load of `density × A × g_mag × 9810` N/mm.
 
 Frame (`model.hpp`): **X** fore/aft **(+ rearward, so forward = −X)**, **Y** +right,
 **Z** +up, mm.
@@ -57,7 +65,7 @@ Frame (`model.hpp`): **X** fore/aft **(+ rearward, so forward = −X)**, **Y** +
 
 **Formulation.** For each case, a uniform acceleration field of magnitude
 `g_mag·g0` and unit direction **d** produces the d'Alembert (felt) inertial force
-`F_i = m_i · g_mag · g0 · d` at every mass-bearing node. The four **tire-patch**
+`F_i = m_i · g_mag · g0 · d` at every point-mass node, plus member self-weight as span loads. The four **tire-patch**
 (floor-corner) nodes are pinned in translation (rotations free); the reaction sum
 equals the total inertial force by global equilibrium (verified in all six wrench
 components in `test_scenario_cases`).

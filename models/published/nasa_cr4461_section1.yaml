@@ -1,0 +1,232 @@
+# NASA CSI Evolutionary Model erectable truss, Section 1: ten 10-inch bays, 44 nodes,
+# bolted aluminium struts, cantilevered. Built and load tested.
+#
+# Source: Gronet, Davis, Kintis, Brillhart, Atkins, "Design, Analysis, and Testing
+# of the Phase 1 CSI Evolutionary Model Erectable Truss", NASA CR-4461, August
+# 1992, https://ntrs.nasa.gov/citations/19920022856.
+#
+# From the source: 10.0 in longerons and battens, 14.142 in diagonals (p. 2-1);
+# MEASURED strut stiffness, node to node (Table 3-7, p. 3-25), entered as
+# EA = k L; tube diameters and areas (Fig. 2-2, p. 2-6); lacing (App. B maps,
+# pp. B-2 to B-5); bending load 3.35 in beyond the tip node plane (p. 5-3).
+#
+# Not in the source, supplied here: strut bending stiffness, from the tube with
+# E = 10.5e6 psi, and torsional stiffness GJ = 0.75 EI; a rigid tip plate; a rigid
+# base. The report's own model is one uniform bar per strut (p. 4-7), as here.
+#
+# X runs from the fixed base to the tip, Z is the vertical (bending) direction.
+# Unit loads: 1 lbf up in `bending`, 1 in-lbf in `torsion`.
+#
+# Written by tools/gen_published_decks.py; edit that, not this.
+
+archetype: truss_boom
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: strut, E_MPa: 72394.95158, poisson: 0.33, G_MPa: 27148.10684}
+  - {id: rigid, E_MPa: 72394951.58, poisson: 0.33}
+
+sections:
+  - {id: longeron, A_mm2: 204.3307741, Iy_mm4: 11573.572, Iz_mm4: 11573.572, J_mm4: 23147.144}
+  - {id: batten, A_mm2: 59.82107851, Iy_mm4: 969.0944281, Iz_mm4: 969.0944281, J_mm4: 1938.188856}
+  - {id: diagonal, A_mm2: 51.08624471, Iy_mm4: 1019.941854, Iz_mm4: 1019.941854, J_mm4: 2039.883707}
+  - {id: plate, A_mm2: 645.16, Iy_mm4: 416231.4256, Iz_mm4: 416231.4256, J_mm4: 416231.4256}
+
+nodes:
+  - {id: TL1, x: 0, y: 0, z: 254}
+  - {id: TR1, x: 0, y: 254, z: 254}
+  - {id: BL1, x: 0, y: 0, z: 0}
+  - {id: BR1, x: 0, y: 254, z: 0}
+  - {id: TL2, x: 254, y: 0, z: 254}
+  - {id: TR2, x: 254, y: 254, z: 254}
+  - {id: BL2, x: 254, y: 0, z: 0}
+  - {id: BR2, x: 254, y: 254, z: 0}
+  - {id: TL3, x: 508, y: 0, z: 254}
+  - {id: TR3, x: 508, y: 254, z: 254}
+  - {id: BL3, x: 508, y: 0, z: 0}
+  - {id: BR3, x: 508, y: 254, z: 0}
+  - {id: TL4, x: 762, y: 0, z: 254}
+  - {id: TR4, x: 762, y: 254, z: 254}
+  - {id: BL4, x: 762, y: 0, z: 0}
+  - {id: BR4, x: 762, y: 254, z: 0}
+  - {id: TL5, x: 1016, y: 0, z: 254}
+  - {id: TR5, x: 1016, y: 254, z: 254}
+  - {id: BL5, x: 1016, y: 0, z: 0}
+  - {id: BR5, x: 1016, y: 254, z: 0}
+  - {id: TL6, x: 1270, y: 0, z: 254}
+  - {id: TR6, x: 1270, y: 254, z: 254}
+  - {id: BL6, x: 1270, y: 0, z: 0}
+  - {id: BR6, x: 1270, y: 254, z: 0}
+  - {id: TL7, x: 1524, y: 0, z: 254}
+  - {id: TR7, x: 1524, y: 254, z: 254}
+  - {id: BL7, x: 1524, y: 0, z: 0}
+  - {id: BR7, x: 1524, y: 254, z: 0}
+  - {id: TL8, x: 1778, y: 0, z: 254}
+  - {id: TR8, x: 1778, y: 254, z: 254}
+  - {id: BL8, x: 1778, y: 0, z: 0}
+  - {id: BR8, x: 1778, y: 254, z: 0}
+  - {id: TL9, x: 2032, y: 0, z: 254}
+  - {id: TR9, x: 2032, y: 254, z: 254}
+  - {id: BL9, x: 2032, y: 0, z: 0}
+  - {id: BR9, x: 2032, y: 254, z: 0}
+  - {id: TL10, x: 2286, y: 0, z: 254}
+  - {id: TR10, x: 2286, y: 254, z: 254}
+  - {id: BL10, x: 2286, y: 0, z: 0}
+  - {id: BR10, x: 2286, y: 254, z: 0}
+  - {id: TL11, x: 2540, y: 0, z: 254}
+  - {id: TR11, x: 2540, y: 254, z: 254}
+  - {id: BL11, x: 2540, y: 0, z: 0}
+  - {id: BR11, x: 2540, y: 254, z: 0}
+  - {id: hub, x: 2540, y: 127, z: 127}
+  - {id: clevis, x: 2625.09, y: 127, z: 127}
+
+members:
+  - {id: lon_TL1, from: TL1, to: TL2, section: longeron, material: strut}
+  - {id: lon_TR1, from: TR1, to: TR2, section: longeron, material: strut}
+  - {id: lon_BL1, from: BL1, to: BL2, section: longeron, material: strut}
+  - {id: lon_BR1, from: BR1, to: BR2, section: longeron, material: strut}
+  - {id: dia_bot1, from: BL1, to: BR2, section: diagonal, material: strut}
+  - {id: dia_top1, from: TR1, to: TL2, section: diagonal, material: strut}
+  - {id: dia_left1, from: TL1, to: BL2, section: diagonal, material: strut}
+  - {id: dia_right1, from: BR1, to: TR2, section: diagonal, material: strut}
+  - {id: bat_TLTR2, from: TL2, to: TR2, section: batten, material: strut}
+  - {id: bat_TRBR2, from: TR2, to: BR2, section: batten, material: strut}
+  - {id: bat_BRBL2, from: BR2, to: BL2, section: batten, material: strut}
+  - {id: bat_BLTL2, from: BL2, to: TL2, section: batten, material: strut}
+  - {id: cross2, from: TL2, to: BR2, section: diagonal, material: strut}
+  - {id: lon_TL2, from: TL2, to: TL3, section: longeron, material: strut}
+  - {id: lon_TR2, from: TR2, to: TR3, section: longeron, material: strut}
+  - {id: lon_BL2, from: BL2, to: BL3, section: longeron, material: strut}
+  - {id: lon_BR2, from: BR2, to: BR3, section: longeron, material: strut}
+  - {id: dia_bot2, from: BR2, to: BL3, section: diagonal, material: strut}
+  - {id: dia_top2, from: TL2, to: TR3, section: diagonal, material: strut}
+  - {id: dia_left2, from: BL2, to: TL3, section: diagonal, material: strut}
+  - {id: dia_right2, from: TR2, to: BR3, section: diagonal, material: strut}
+  - {id: bat_TLTR3, from: TL3, to: TR3, section: batten, material: strut}
+  - {id: bat_TRBR3, from: TR3, to: BR3, section: batten, material: strut}
+  - {id: bat_BRBL3, from: BR3, to: BL3, section: batten, material: strut}
+  - {id: bat_BLTL3, from: BL3, to: TL3, section: batten, material: strut}
+  - {id: cross3, from: TR3, to: BL3, section: diagonal, material: strut}
+  - {id: lon_TL3, from: TL3, to: TL4, section: longeron, material: strut}
+  - {id: lon_TR3, from: TR3, to: TR4, section: longeron, material: strut}
+  - {id: lon_BL3, from: BL3, to: BL4, section: longeron, material: strut}
+  - {id: lon_BR3, from: BR3, to: BR4, section: longeron, material: strut}
+  - {id: dia_bot3, from: BL3, to: BR4, section: diagonal, material: strut}
+  - {id: dia_top3, from: TR3, to: TL4, section: diagonal, material: strut}
+  - {id: dia_left3, from: TL3, to: BL4, section: diagonal, material: strut}
+  - {id: dia_right3, from: BR3, to: TR4, section: diagonal, material: strut}
+  - {id: bat_TLTR4, from: TL4, to: TR4, section: batten, material: strut}
+  - {id: bat_TRBR4, from: TR4, to: BR4, section: batten, material: strut}
+  - {id: bat_BRBL4, from: BR4, to: BL4, section: batten, material: strut}
+  - {id: bat_BLTL4, from: BL4, to: TL4, section: batten, material: strut}
+  - {id: cross4, from: TL4, to: BR4, section: diagonal, material: strut}
+  - {id: lon_TL4, from: TL4, to: TL5, section: longeron, material: strut}
+  - {id: lon_TR4, from: TR4, to: TR5, section: longeron, material: strut}
+  - {id: lon_BL4, from: BL4, to: BL5, section: longeron, material: strut}
+  - {id: lon_BR4, from: BR4, to: BR5, section: longeron, material: strut}
+  - {id: dia_bot4, from: BR4, to: BL5, section: diagonal, material: strut}
+  - {id: dia_top4, from: TL4, to: TR5, section: diagonal, material: strut}
+  - {id: dia_left4, from: BL4, to: TL5, section: diagonal, material: strut}
+  - {id: dia_right4, from: TR4, to: BR5, section: diagonal, material: strut}
+  - {id: bat_TLTR5, from: TL5, to: TR5, section: batten, material: strut}
+  - {id: bat_TRBR5, from: TR5, to: BR5, section: batten, material: strut}
+  - {id: bat_BRBL5, from: BR5, to: BL5, section: batten, material: strut}
+  - {id: bat_BLTL5, from: BL5, to: TL5, section: batten, material: strut}
+  - {id: cross5, from: TR5, to: BL5, section: diagonal, material: strut}
+  - {id: lon_TL5, from: TL5, to: TL6, section: longeron, material: strut}
+  - {id: lon_TR5, from: TR5, to: TR6, section: longeron, material: strut}
+  - {id: lon_BL5, from: BL5, to: BL6, section: longeron, material: strut}
+  - {id: lon_BR5, from: BR5, to: BR6, section: longeron, material: strut}
+  - {id: dia_bot5, from: BL5, to: BR6, section: diagonal, material: strut}
+  - {id: dia_top5, from: TR5, to: TL6, section: diagonal, material: strut}
+  - {id: dia_left5, from: TL5, to: BL6, section: diagonal, material: strut}
+  - {id: dia_right5, from: BR5, to: TR6, section: diagonal, material: strut}
+  - {id: bat_TLTR6, from: TL6, to: TR6, section: batten, material: strut}
+  - {id: bat_TRBR6, from: TR6, to: BR6, section: batten, material: strut}
+  - {id: bat_BRBL6, from: BR6, to: BL6, section: batten, material: strut}
+  - {id: bat_BLTL6, from: BL6, to: TL6, section: batten, material: strut}
+  - {id: cross6, from: TL6, to: BR6, section: diagonal, material: strut}
+  - {id: lon_TL6, from: TL6, to: TL7, section: longeron, material: strut}
+  - {id: lon_TR6, from: TR6, to: TR7, section: longeron, material: strut}
+  - {id: lon_BL6, from: BL6, to: BL7, section: longeron, material: strut}
+  - {id: lon_BR6, from: BR6, to: BR7, section: longeron, material: strut}
+  - {id: dia_bot6, from: BR6, to: BL7, section: diagonal, material: strut}
+  - {id: dia_top6, from: TL6, to: TR7, section: diagonal, material: strut}
+  - {id: dia_left6, from: BL6, to: TL7, section: diagonal, material: strut}
+  - {id: dia_right6, from: TR6, to: BR7, section: diagonal, material: strut}
+  - {id: bat_TLTR7, from: TL7, to: TR7, section: batten, material: strut}
+  - {id: bat_TRBR7, from: TR7, to: BR7, section: batten, material: strut}
+  - {id: bat_BRBL7, from: BR7, to: BL7, section: batten, material: strut}
+  - {id: bat_BLTL7, from: BL7, to: TL7, section: batten, material: strut}
+  - {id: cross7, from: TR7, to: BL7, section: diagonal, material: strut}
+  - {id: lon_TL7, from: TL7, to: TL8, section: longeron, material: strut}
+  - {id: lon_TR7, from: TR7, to: TR8, section: longeron, material: strut}
+  - {id: lon_BL7, from: BL7, to: BL8, section: longeron, material: strut}
+  - {id: lon_BR7, from: BR7, to: BR8, section: longeron, material: strut}
+  - {id: dia_bot7, from: BL7, to: BR8, section: diagonal, material: strut}
+  - {id: dia_top7, from: TR7, to: TL8, section: diagonal, material: strut}
+  - {id: dia_left7, from: TL7, to: BL8, section: diagonal, material: strut}
+  - {id: dia_right7, from: BR7, to: TR8, section: diagonal, material: strut}
+  - {id: bat_TLTR8, from: TL8, to: TR8, section: batten, material: strut}
+  - {id: bat_TRBR8, from: TR8, to: BR8, section: batten, material: strut}
+  - {id: bat_BRBL8, from: BR8, to: BL8, section: batten, material: strut}
+  - {id: bat_BLTL8, from: BL8, to: TL8, section: batten, material: strut}
+  - {id: cross8, from: TL8, to: BR8, section: diagonal, material: strut}
+  - {id: lon_TL8, from: TL8, to: TL9, section: longeron, material: strut}
+  - {id: lon_TR8, from: TR8, to: TR9, section: longeron, material: strut}
+  - {id: lon_BL8, from: BL8, to: BL9, section: longeron, material: strut}
+  - {id: lon_BR8, from: BR8, to: BR9, section: longeron, material: strut}
+  - {id: dia_bot8, from: BR8, to: BL9, section: diagonal, material: strut}
+  - {id: dia_top8, from: TL8, to: TR9, section: diagonal, material: strut}
+  - {id: dia_left8, from: BL8, to: TL9, section: diagonal, material: strut}
+  - {id: dia_right8, from: TR8, to: BR9, section: diagonal, material: strut}
+  - {id: bat_TLTR9, from: TL9, to: TR9, section: batten, material: strut}
+  - {id: bat_TRBR9, from: TR9, to: BR9, section: batten, material: strut}
+  - {id: bat_BRBL9, from: BR9, to: BL9, section: batten, material: strut}
+  - {id: bat_BLTL9, from: BL9, to: TL9, section: batten, material: strut}
+  - {id: cross9, from: TR9, to: BL9, section: diagonal, material: strut}
+  - {id: lon_TL9, from: TL9, to: TL10, section: longeron, material: strut}
+  - {id: lon_TR9, from: TR9, to: TR10, section: longeron, material: strut}
+  - {id: lon_BL9, from: BL9, to: BL10, section: longeron, material: strut}
+  - {id: lon_BR9, from: BR9, to: BR10, section: longeron, material: strut}
+  - {id: dia_bot9, from: BL9, to: BR10, section: diagonal, material: strut}
+  - {id: dia_top9, from: TR9, to: TL10, section: diagonal, material: strut}
+  - {id: dia_left9, from: TL9, to: BL10, section: diagonal, material: strut}
+  - {id: dia_right9, from: BR9, to: TR10, section: diagonal, material: strut}
+  - {id: bat_TLTR10, from: TL10, to: TR10, section: batten, material: strut}
+  - {id: bat_TRBR10, from: TR10, to: BR10, section: batten, material: strut}
+  - {id: bat_BRBL10, from: BR10, to: BL10, section: batten, material: strut}
+  - {id: bat_BLTL10, from: BL10, to: TL10, section: batten, material: strut}
+  - {id: cross10, from: TL10, to: BR10, section: diagonal, material: strut}
+  - {id: lon_TL10, from: TL10, to: TL11, section: longeron, material: strut}
+  - {id: lon_TR10, from: TR10, to: TR11, section: longeron, material: strut}
+  - {id: lon_BL10, from: BL10, to: BL11, section: longeron, material: strut}
+  - {id: lon_BR10, from: BR10, to: BR11, section: longeron, material: strut}
+  - {id: dia_bot10, from: BR10, to: BL11, section: diagonal, material: strut}
+  - {id: dia_top10, from: TL10, to: TR11, section: diagonal, material: strut}
+  - {id: dia_left10, from: BL10, to: TL11, section: diagonal, material: strut}
+  - {id: dia_right10, from: TR10, to: BR11, section: diagonal, material: strut}
+  - {id: bat_TLTR11, from: TL11, to: TR11, section: batten, material: strut}
+  - {id: bat_TRBR11, from: TR11, to: BR11, section: batten, material: strut}
+  - {id: bat_BRBL11, from: BR11, to: BL11, section: batten, material: strut}
+  - {id: bat_BLTL11, from: BL11, to: TL11, section: batten, material: strut}
+  - {id: cross11, from: TR11, to: BL11, section: diagonal, material: strut}
+  - {id: plate_TL, from: hub, to: TL11, section: plate, material: rigid}
+  - {id: plate_TR, from: hub, to: TR11, section: plate, material: rigid}
+  - {id: plate_BL, from: hub, to: BL11, section: plate, material: rigid}
+  - {id: plate_BR, from: hub, to: BR11, section: plate, material: rigid}
+  - {id: clevis_arm, from: hub, to: clevis, section: plate, material: rigid}
+
+supports:
+  - {node: TL1, fix: [true, true, true, true, true, true]}
+  - {node: TR1, fix: [true, true, true, true, true, true]}
+  - {node: BL1, fix: [true, true, true, true, true, true]}
+  - {node: BR1, fix: [true, true, true, true, true, true]}
+
+loads:
+  - {node: clevis, Fz: 4.448221615, case: bending}
+  - {node: hub, Mx: 112.984829, case: torsion}
+
+combinations:
+  - {id: bending, factors: {bending: 1}}
+  - {id: torsion, factors: {torsion: 1}}

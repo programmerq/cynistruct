@@ -1,0 +1,487 @@
+# NACA monocoque box in torsion: a riveted 24S-T aluminium box, 24 x 10 x 95 in, thin
+# stringer-stiffened covers, shear-web sides, four bulkheads. Built and tested.
+# This is stressed-skin (unibody-type) construction, but it is aircraft work.
+#
+# Source: Levy, McPherson, Ramberg, "Torsion Test of a Monocoque Box", NACA TN 872,
+# November 1942, https://ntrs.nasa.gov/citations/19930081651. Torsional stiffness
+# from the later test of the box to failure: McPherson, Goldenberg, Zibritosky, NACA TN 953, October
+# 1944, p. 4, https://ntrs.nasa.gov/citations/19930081727.
+#
+# From the source (pp. 18-19): half-widths 12 and 5 in, length 95 in in five 19 in
+# bays; I_t = 46.0, I_h = 64.3 in^4; A_t = 1.290, A_h = 2.94 in^2; shear constants
+# k_t = 2.063, k_h = 1.845; E = 10.6e6, G = 4.01e6 psi. Ends held against warping
+# and the section kept rectangular at the bulkheads, as its analysis assumes.
+#
+# This solver has no shear panel, so the skin is replaced by one that it has:
+#   - four corner flanges carrying the sides' printed bending inertia,
+#     area = I_h / (2 a_h^2) + I_t / (2 a_t^2);
+#   - each side's skin as pin-ended crossed diagonals with the same shear
+#     stiffness, EA = G A_s d^3 / (2 a h^2) for a panel of length a, depth h and
+#     diagonal d, where A_s = A / k. (Shearing the panel by v stretches each
+#     diagonal v h / d, so V = 2 (EA / d) (h / d)^2 v; set equal to G A_s v / a.)
+#   - near-rigid cross-bracing at the bulkheads and ends.
+# Nothing is fitted to the measured twist. It holds only below skin buckling,
+# which the test saw at 40,800 in-lb.
+#
+# X runs along the box. `torsion` is 1000 in-lbf, as shear forces around the end.
+#
+# Written by tools/gen_published_decks.py; edit that, not this.
+
+archetype: monocoque_box
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: skin, E_MPa: 73084.42731, poisson: 0.32, G_MPa: 27647.97675}
+
+sections:
+  - {id: flange, A_mm2: 932.7221489, Iy_mm4: 416.2314256, Iz_mm4: 416.2314256, J_mm4: 416.2314256}
+  - {id: cover_diag, A_mm2: 408.4271382, Iy_mm4: 416.2314256, Iz_mm4: 416.2314256, J_mm4: 416.2314256}
+  - {id: web_diag, A_mm2: 555.4816435, Iy_mm4: 416.2314256, Iz_mm4: 416.2314256, J_mm4: 416.2314256}
+  - {id: stiff, A_mm2: 64516, Iy_mm4: 416.2314256, Iz_mm4: 416.2314256, J_mm4: 416.2314256}
+
+nodes:
+  - {id: TL0, x: 0, y: -304.8, z: 127}
+  - {id: TR0, x: 0, y: 304.8, z: 127}
+  - {id: BL0, x: 0, y: -304.8, z: -127}
+  - {id: BR0, x: 0, y: 304.8, z: -127}
+  - {id: TL1, x: 120.65, y: -304.8, z: 127}
+  - {id: TR1, x: 120.65, y: 304.8, z: 127}
+  - {id: BL1, x: 120.65, y: -304.8, z: -127}
+  - {id: BR1, x: 120.65, y: 304.8, z: -127}
+  - {id: TL2, x: 241.3, y: -304.8, z: 127}
+  - {id: TR2, x: 241.3, y: 304.8, z: 127}
+  - {id: BL2, x: 241.3, y: -304.8, z: -127}
+  - {id: BR2, x: 241.3, y: 304.8, z: -127}
+  - {id: TL3, x: 361.95, y: -304.8, z: 127}
+  - {id: TR3, x: 361.95, y: 304.8, z: 127}
+  - {id: BL3, x: 361.95, y: -304.8, z: -127}
+  - {id: BR3, x: 361.95, y: 304.8, z: -127}
+  - {id: TL4, x: 482.6, y: -304.8, z: 127}
+  - {id: TR4, x: 482.6, y: 304.8, z: 127}
+  - {id: BL4, x: 482.6, y: -304.8, z: -127}
+  - {id: BR4, x: 482.6, y: 304.8, z: -127}
+  - {id: TL5, x: 603.25, y: -304.8, z: 127}
+  - {id: TR5, x: 603.25, y: 304.8, z: 127}
+  - {id: BL5, x: 603.25, y: -304.8, z: -127}
+  - {id: BR5, x: 603.25, y: 304.8, z: -127}
+  - {id: TL6, x: 723.9, y: -304.8, z: 127}
+  - {id: TR6, x: 723.9, y: 304.8, z: 127}
+  - {id: BL6, x: 723.9, y: -304.8, z: -127}
+  - {id: BR6, x: 723.9, y: 304.8, z: -127}
+  - {id: TL7, x: 844.55, y: -304.8, z: 127}
+  - {id: TR7, x: 844.55, y: 304.8, z: 127}
+  - {id: BL7, x: 844.55, y: -304.8, z: -127}
+  - {id: BR7, x: 844.55, y: 304.8, z: -127}
+  - {id: TL8, x: 965.2, y: -304.8, z: 127}
+  - {id: TR8, x: 965.2, y: 304.8, z: 127}
+  - {id: BL8, x: 965.2, y: -304.8, z: -127}
+  - {id: BR8, x: 965.2, y: 304.8, z: -127}
+  - {id: TL9, x: 1085.85, y: -304.8, z: 127}
+  - {id: TR9, x: 1085.85, y: 304.8, z: 127}
+  - {id: BL9, x: 1085.85, y: -304.8, z: -127}
+  - {id: BR9, x: 1085.85, y: 304.8, z: -127}
+  - {id: TL10, x: 1206.5, y: -304.8, z: 127}
+  - {id: TR10, x: 1206.5, y: 304.8, z: 127}
+  - {id: BL10, x: 1206.5, y: -304.8, z: -127}
+  - {id: BR10, x: 1206.5, y: 304.8, z: -127}
+  - {id: TL11, x: 1327.15, y: -304.8, z: 127}
+  - {id: TR11, x: 1327.15, y: 304.8, z: 127}
+  - {id: BL11, x: 1327.15, y: -304.8, z: -127}
+  - {id: BR11, x: 1327.15, y: 304.8, z: -127}
+  - {id: TL12, x: 1447.8, y: -304.8, z: 127}
+  - {id: TR12, x: 1447.8, y: 304.8, z: 127}
+  - {id: BL12, x: 1447.8, y: -304.8, z: -127}
+  - {id: BR12, x: 1447.8, y: 304.8, z: -127}
+  - {id: TL13, x: 1568.45, y: -304.8, z: 127}
+  - {id: TR13, x: 1568.45, y: 304.8, z: 127}
+  - {id: BL13, x: 1568.45, y: -304.8, z: -127}
+  - {id: BR13, x: 1568.45, y: 304.8, z: -127}
+  - {id: TL14, x: 1689.1, y: -304.8, z: 127}
+  - {id: TR14, x: 1689.1, y: 304.8, z: 127}
+  - {id: BL14, x: 1689.1, y: -304.8, z: -127}
+  - {id: BR14, x: 1689.1, y: 304.8, z: -127}
+  - {id: TL15, x: 1809.75, y: -304.8, z: 127}
+  - {id: TR15, x: 1809.75, y: 304.8, z: 127}
+  - {id: BL15, x: 1809.75, y: -304.8, z: -127}
+  - {id: BR15, x: 1809.75, y: 304.8, z: -127}
+  - {id: TL16, x: 1930.4, y: -304.8, z: 127}
+  - {id: TR16, x: 1930.4, y: 304.8, z: 127}
+  - {id: BL16, x: 1930.4, y: -304.8, z: -127}
+  - {id: BR16, x: 1930.4, y: 304.8, z: -127}
+  - {id: TL17, x: 2051.05, y: -304.8, z: 127}
+  - {id: TR17, x: 2051.05, y: 304.8, z: 127}
+  - {id: BL17, x: 2051.05, y: -304.8, z: -127}
+  - {id: BR17, x: 2051.05, y: 304.8, z: -127}
+  - {id: TL18, x: 2171.7, y: -304.8, z: 127}
+  - {id: TR18, x: 2171.7, y: 304.8, z: 127}
+  - {id: BL18, x: 2171.7, y: -304.8, z: -127}
+  - {id: BR18, x: 2171.7, y: 304.8, z: -127}
+  - {id: TL19, x: 2292.35, y: -304.8, z: 127}
+  - {id: TR19, x: 2292.35, y: 304.8, z: 127}
+  - {id: BL19, x: 2292.35, y: -304.8, z: -127}
+  - {id: BR19, x: 2292.35, y: 304.8, z: -127}
+  - {id: TL20, x: 2413, y: -304.8, z: 127}
+  - {id: TR20, x: 2413, y: 304.8, z: 127}
+  - {id: BL20, x: 2413, y: -304.8, z: -127}
+  - {id: BR20, x: 2413, y: 304.8, z: -127}
+
+members:
+  - {id: post_top0, from: TL0, to: TR0, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot0, from: BL0, to: BR0, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh0, from: BL0, to: TL0, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh0, from: BR0, to: TR0, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh0a, from: TL0, to: BR0, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh0b, from: TR0, to: BL0, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL0, from: TL0, to: TL1, section: flange, material: skin}
+  - {id: fl_TR0, from: TR0, to: TR1, section: flange, material: skin}
+  - {id: fl_BL0, from: BL0, to: BL1, section: flange, material: skin}
+  - {id: fl_BR0, from: BR0, to: BR1, section: flange, material: skin}
+  - {id: x_top0a, from: TL0, to: TR1, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top0b, from: TR0, to: TL1, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot0a, from: BL0, to: BR1, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot0b, from: BR0, to: BL1, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh0a, from: BL0, to: TL1, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh0b, from: TL0, to: BL1, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh0a, from: BR0, to: TR1, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh0b, from: TR0, to: BR1, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top1, from: TL1, to: TR1, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot1, from: BL1, to: BR1, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh1, from: BL1, to: TL1, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh1, from: BR1, to: TR1, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL1, from: TL1, to: TL2, section: flange, material: skin}
+  - {id: fl_TR1, from: TR1, to: TR2, section: flange, material: skin}
+  - {id: fl_BL1, from: BL1, to: BL2, section: flange, material: skin}
+  - {id: fl_BR1, from: BR1, to: BR2, section: flange, material: skin}
+  - {id: x_top1a, from: TL1, to: TR2, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top1b, from: TR1, to: TL2, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot1a, from: BL1, to: BR2, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot1b, from: BR1, to: BL2, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh1a, from: BL1, to: TL2, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh1b, from: TL1, to: BL2, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh1a, from: BR1, to: TR2, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh1b, from: TR1, to: BR2, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top2, from: TL2, to: TR2, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot2, from: BL2, to: BR2, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh2, from: BL2, to: TL2, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh2, from: BR2, to: TR2, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL2, from: TL2, to: TL3, section: flange, material: skin}
+  - {id: fl_TR2, from: TR2, to: TR3, section: flange, material: skin}
+  - {id: fl_BL2, from: BL2, to: BL3, section: flange, material: skin}
+  - {id: fl_BR2, from: BR2, to: BR3, section: flange, material: skin}
+  - {id: x_top2a, from: TL2, to: TR3, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top2b, from: TR2, to: TL3, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot2a, from: BL2, to: BR3, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot2b, from: BR2, to: BL3, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh2a, from: BL2, to: TL3, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh2b, from: TL2, to: BL3, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh2a, from: BR2, to: TR3, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh2b, from: TR2, to: BR3, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top3, from: TL3, to: TR3, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot3, from: BL3, to: BR3, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh3, from: BL3, to: TL3, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh3, from: BR3, to: TR3, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL3, from: TL3, to: TL4, section: flange, material: skin}
+  - {id: fl_TR3, from: TR3, to: TR4, section: flange, material: skin}
+  - {id: fl_BL3, from: BL3, to: BL4, section: flange, material: skin}
+  - {id: fl_BR3, from: BR3, to: BR4, section: flange, material: skin}
+  - {id: x_top3a, from: TL3, to: TR4, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top3b, from: TR3, to: TL4, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot3a, from: BL3, to: BR4, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot3b, from: BR3, to: BL4, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh3a, from: BL3, to: TL4, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh3b, from: TL3, to: BL4, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh3a, from: BR3, to: TR4, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh3b, from: TR3, to: BR4, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top4, from: TL4, to: TR4, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot4, from: BL4, to: BR4, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh4, from: BL4, to: TL4, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh4, from: BR4, to: TR4, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh4a, from: TL4, to: BR4, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh4b, from: TR4, to: BL4, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL4, from: TL4, to: TL5, section: flange, material: skin}
+  - {id: fl_TR4, from: TR4, to: TR5, section: flange, material: skin}
+  - {id: fl_BL4, from: BL4, to: BL5, section: flange, material: skin}
+  - {id: fl_BR4, from: BR4, to: BR5, section: flange, material: skin}
+  - {id: x_top4a, from: TL4, to: TR5, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top4b, from: TR4, to: TL5, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot4a, from: BL4, to: BR5, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot4b, from: BR4, to: BL5, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh4a, from: BL4, to: TL5, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh4b, from: TL4, to: BL5, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh4a, from: BR4, to: TR5, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh4b, from: TR4, to: BR5, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top5, from: TL5, to: TR5, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot5, from: BL5, to: BR5, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh5, from: BL5, to: TL5, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh5, from: BR5, to: TR5, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL5, from: TL5, to: TL6, section: flange, material: skin}
+  - {id: fl_TR5, from: TR5, to: TR6, section: flange, material: skin}
+  - {id: fl_BL5, from: BL5, to: BL6, section: flange, material: skin}
+  - {id: fl_BR5, from: BR5, to: BR6, section: flange, material: skin}
+  - {id: x_top5a, from: TL5, to: TR6, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top5b, from: TR5, to: TL6, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot5a, from: BL5, to: BR6, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot5b, from: BR5, to: BL6, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh5a, from: BL5, to: TL6, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh5b, from: TL5, to: BL6, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh5a, from: BR5, to: TR6, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh5b, from: TR5, to: BR6, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top6, from: TL6, to: TR6, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot6, from: BL6, to: BR6, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh6, from: BL6, to: TL6, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh6, from: BR6, to: TR6, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL6, from: TL6, to: TL7, section: flange, material: skin}
+  - {id: fl_TR6, from: TR6, to: TR7, section: flange, material: skin}
+  - {id: fl_BL6, from: BL6, to: BL7, section: flange, material: skin}
+  - {id: fl_BR6, from: BR6, to: BR7, section: flange, material: skin}
+  - {id: x_top6a, from: TL6, to: TR7, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top6b, from: TR6, to: TL7, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot6a, from: BL6, to: BR7, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot6b, from: BR6, to: BL7, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh6a, from: BL6, to: TL7, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh6b, from: TL6, to: BL7, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh6a, from: BR6, to: TR7, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh6b, from: TR6, to: BR7, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top7, from: TL7, to: TR7, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot7, from: BL7, to: BR7, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh7, from: BL7, to: TL7, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh7, from: BR7, to: TR7, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL7, from: TL7, to: TL8, section: flange, material: skin}
+  - {id: fl_TR7, from: TR7, to: TR8, section: flange, material: skin}
+  - {id: fl_BL7, from: BL7, to: BL8, section: flange, material: skin}
+  - {id: fl_BR7, from: BR7, to: BR8, section: flange, material: skin}
+  - {id: x_top7a, from: TL7, to: TR8, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top7b, from: TR7, to: TL8, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot7a, from: BL7, to: BR8, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot7b, from: BR7, to: BL8, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh7a, from: BL7, to: TL8, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh7b, from: TL7, to: BL8, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh7a, from: BR7, to: TR8, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh7b, from: TR7, to: BR8, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top8, from: TL8, to: TR8, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot8, from: BL8, to: BR8, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh8, from: BL8, to: TL8, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh8, from: BR8, to: TR8, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh8a, from: TL8, to: BR8, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh8b, from: TR8, to: BL8, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL8, from: TL8, to: TL9, section: flange, material: skin}
+  - {id: fl_TR8, from: TR8, to: TR9, section: flange, material: skin}
+  - {id: fl_BL8, from: BL8, to: BL9, section: flange, material: skin}
+  - {id: fl_BR8, from: BR8, to: BR9, section: flange, material: skin}
+  - {id: x_top8a, from: TL8, to: TR9, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top8b, from: TR8, to: TL9, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot8a, from: BL8, to: BR9, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot8b, from: BR8, to: BL9, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh8a, from: BL8, to: TL9, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh8b, from: TL8, to: BL9, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh8a, from: BR8, to: TR9, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh8b, from: TR8, to: BR9, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top9, from: TL9, to: TR9, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot9, from: BL9, to: BR9, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh9, from: BL9, to: TL9, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh9, from: BR9, to: TR9, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL9, from: TL9, to: TL10, section: flange, material: skin}
+  - {id: fl_TR9, from: TR9, to: TR10, section: flange, material: skin}
+  - {id: fl_BL9, from: BL9, to: BL10, section: flange, material: skin}
+  - {id: fl_BR9, from: BR9, to: BR10, section: flange, material: skin}
+  - {id: x_top9a, from: TL9, to: TR10, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top9b, from: TR9, to: TL10, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot9a, from: BL9, to: BR10, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot9b, from: BR9, to: BL10, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh9a, from: BL9, to: TL10, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh9b, from: TL9, to: BL10, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh9a, from: BR9, to: TR10, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh9b, from: TR9, to: BR10, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top10, from: TL10, to: TR10, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot10, from: BL10, to: BR10, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh10, from: BL10, to: TL10, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh10, from: BR10, to: TR10, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL10, from: TL10, to: TL11, section: flange, material: skin}
+  - {id: fl_TR10, from: TR10, to: TR11, section: flange, material: skin}
+  - {id: fl_BL10, from: BL10, to: BL11, section: flange, material: skin}
+  - {id: fl_BR10, from: BR10, to: BR11, section: flange, material: skin}
+  - {id: x_top10a, from: TL10, to: TR11, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top10b, from: TR10, to: TL11, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot10a, from: BL10, to: BR11, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot10b, from: BR10, to: BL11, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh10a, from: BL10, to: TL11, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh10b, from: TL10, to: BL11, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh10a, from: BR10, to: TR11, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh10b, from: TR10, to: BR11, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top11, from: TL11, to: TR11, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot11, from: BL11, to: BR11, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh11, from: BL11, to: TL11, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh11, from: BR11, to: TR11, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL11, from: TL11, to: TL12, section: flange, material: skin}
+  - {id: fl_TR11, from: TR11, to: TR12, section: flange, material: skin}
+  - {id: fl_BL11, from: BL11, to: BL12, section: flange, material: skin}
+  - {id: fl_BR11, from: BR11, to: BR12, section: flange, material: skin}
+  - {id: x_top11a, from: TL11, to: TR12, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top11b, from: TR11, to: TL12, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot11a, from: BL11, to: BR12, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot11b, from: BR11, to: BL12, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh11a, from: BL11, to: TL12, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh11b, from: TL11, to: BL12, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh11a, from: BR11, to: TR12, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh11b, from: TR11, to: BR12, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top12, from: TL12, to: TR12, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot12, from: BL12, to: BR12, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh12, from: BL12, to: TL12, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh12, from: BR12, to: TR12, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh12a, from: TL12, to: BR12, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh12b, from: TR12, to: BL12, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL12, from: TL12, to: TL13, section: flange, material: skin}
+  - {id: fl_TR12, from: TR12, to: TR13, section: flange, material: skin}
+  - {id: fl_BL12, from: BL12, to: BL13, section: flange, material: skin}
+  - {id: fl_BR12, from: BR12, to: BR13, section: flange, material: skin}
+  - {id: x_top12a, from: TL12, to: TR13, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top12b, from: TR12, to: TL13, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot12a, from: BL12, to: BR13, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot12b, from: BR12, to: BL13, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh12a, from: BL12, to: TL13, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh12b, from: TL12, to: BL13, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh12a, from: BR12, to: TR13, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh12b, from: TR12, to: BR13, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top13, from: TL13, to: TR13, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot13, from: BL13, to: BR13, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh13, from: BL13, to: TL13, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh13, from: BR13, to: TR13, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL13, from: TL13, to: TL14, section: flange, material: skin}
+  - {id: fl_TR13, from: TR13, to: TR14, section: flange, material: skin}
+  - {id: fl_BL13, from: BL13, to: BL14, section: flange, material: skin}
+  - {id: fl_BR13, from: BR13, to: BR14, section: flange, material: skin}
+  - {id: x_top13a, from: TL13, to: TR14, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top13b, from: TR13, to: TL14, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot13a, from: BL13, to: BR14, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot13b, from: BR13, to: BL14, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh13a, from: BL13, to: TL14, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh13b, from: TL13, to: BL14, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh13a, from: BR13, to: TR14, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh13b, from: TR13, to: BR14, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top14, from: TL14, to: TR14, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot14, from: BL14, to: BR14, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh14, from: BL14, to: TL14, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh14, from: BR14, to: TR14, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL14, from: TL14, to: TL15, section: flange, material: skin}
+  - {id: fl_TR14, from: TR14, to: TR15, section: flange, material: skin}
+  - {id: fl_BL14, from: BL14, to: BL15, section: flange, material: skin}
+  - {id: fl_BR14, from: BR14, to: BR15, section: flange, material: skin}
+  - {id: x_top14a, from: TL14, to: TR15, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top14b, from: TR14, to: TL15, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot14a, from: BL14, to: BR15, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot14b, from: BR14, to: BL15, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh14a, from: BL14, to: TL15, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh14b, from: TL14, to: BL15, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh14a, from: BR14, to: TR15, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh14b, from: TR14, to: BR15, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top15, from: TL15, to: TR15, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot15, from: BL15, to: BR15, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh15, from: BL15, to: TL15, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh15, from: BR15, to: TR15, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL15, from: TL15, to: TL16, section: flange, material: skin}
+  - {id: fl_TR15, from: TR15, to: TR16, section: flange, material: skin}
+  - {id: fl_BL15, from: BL15, to: BL16, section: flange, material: skin}
+  - {id: fl_BR15, from: BR15, to: BR16, section: flange, material: skin}
+  - {id: x_top15a, from: TL15, to: TR16, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top15b, from: TR15, to: TL16, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot15a, from: BL15, to: BR16, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot15b, from: BR15, to: BL16, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh15a, from: BL15, to: TL16, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh15b, from: TL15, to: BL16, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh15a, from: BR15, to: TR16, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh15b, from: TR15, to: BR16, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top16, from: TL16, to: TR16, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot16, from: BL16, to: BR16, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh16, from: BL16, to: TL16, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh16, from: BR16, to: TR16, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh16a, from: TL16, to: BR16, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh16b, from: TR16, to: BL16, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL16, from: TL16, to: TL17, section: flange, material: skin}
+  - {id: fl_TR16, from: TR16, to: TR17, section: flange, material: skin}
+  - {id: fl_BL16, from: BL16, to: BL17, section: flange, material: skin}
+  - {id: fl_BR16, from: BR16, to: BR17, section: flange, material: skin}
+  - {id: x_top16a, from: TL16, to: TR17, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top16b, from: TR16, to: TL17, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot16a, from: BL16, to: BR17, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot16b, from: BR16, to: BL17, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh16a, from: BL16, to: TL17, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh16b, from: TL16, to: BL17, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh16a, from: BR16, to: TR17, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh16b, from: TR16, to: BR17, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top17, from: TL17, to: TR17, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot17, from: BL17, to: BR17, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh17, from: BL17, to: TL17, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh17, from: BR17, to: TR17, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL17, from: TL17, to: TL18, section: flange, material: skin}
+  - {id: fl_TR17, from: TR17, to: TR18, section: flange, material: skin}
+  - {id: fl_BL17, from: BL17, to: BL18, section: flange, material: skin}
+  - {id: fl_BR17, from: BR17, to: BR18, section: flange, material: skin}
+  - {id: x_top17a, from: TL17, to: TR18, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top17b, from: TR17, to: TL18, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot17a, from: BL17, to: BR18, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot17b, from: BR17, to: BL18, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh17a, from: BL17, to: TL18, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh17b, from: TL17, to: BL18, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh17a, from: BR17, to: TR18, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh17b, from: TR17, to: BR18, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top18, from: TL18, to: TR18, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot18, from: BL18, to: BR18, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh18, from: BL18, to: TL18, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh18, from: BR18, to: TR18, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL18, from: TL18, to: TL19, section: flange, material: skin}
+  - {id: fl_TR18, from: TR18, to: TR19, section: flange, material: skin}
+  - {id: fl_BL18, from: BL18, to: BL19, section: flange, material: skin}
+  - {id: fl_BR18, from: BR18, to: BR19, section: flange, material: skin}
+  - {id: x_top18a, from: TL18, to: TR19, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top18b, from: TR18, to: TL19, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot18a, from: BL18, to: BR19, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot18b, from: BR18, to: BL19, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh18a, from: BL18, to: TL19, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh18b, from: TL18, to: BL19, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh18a, from: BR18, to: TR19, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh18b, from: TR18, to: BR19, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top19, from: TL19, to: TR19, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot19, from: BL19, to: BR19, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh19, from: BL19, to: TL19, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh19, from: BR19, to: TR19, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: fl_TL19, from: TL19, to: TL20, section: flange, material: skin}
+  - {id: fl_TR19, from: TR19, to: TR20, section: flange, material: skin}
+  - {id: fl_BL19, from: BL19, to: BL20, section: flange, material: skin}
+  - {id: fl_BR19, from: BR19, to: BR20, section: flange, material: skin}
+  - {id: x_top19a, from: TL19, to: TR20, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_top19b, from: TR19, to: TL20, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot19a, from: BL19, to: BR20, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_bot19b, from: BR19, to: BL20, section: cover_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh19a, from: BL19, to: TL20, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_lh19b, from: TL19, to: BL20, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh19a, from: BR19, to: TR20, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: x_rh19b, from: TR19, to: BR20, section: web_diag, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_top20, from: TL20, to: TR20, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_bot20, from: BL20, to: BR20, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_lh20, from: BL20, to: TL20, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: post_rh20, from: BR20, to: TR20, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh20a, from: TL20, to: BR20, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+  - {id: bh20b, from: TR20, to: BL20, section: stiff, material: skin, joint: {end1: {kry: 0, krz: 0}, end2: {kry: 0, krz: 0}}}
+
+supports:
+  - {node: TL0, fix: [true, true, true, true, true, true]}
+  - {node: TL20, fix: [true, false, false, false, false, false]}
+  - {node: TR0, fix: [true, true, true, true, true, true]}
+  - {node: TR20, fix: [true, false, false, false, false, false]}
+  - {node: BL0, fix: [true, true, true, true, true, true]}
+  - {node: BL20, fix: [true, false, false, false, false, false]}
+  - {node: BR0, fix: [true, true, true, true, true, true]}
+  - {node: BR20, fix: [true, false, false, false, false, false]}
+
+loads:
+  - {node: TL20, Fz: -46.33564183, case: torsion}
+  - {node: TL20, Fy: -111.2055404, case: torsion}
+  - {node: TR20, Fz: 46.33564183, case: torsion}
+  - {node: TR20, Fy: -111.2055404, case: torsion}
+  - {node: BL20, Fz: -46.33564183, case: torsion}
+  - {node: BL20, Fy: 111.2055404, case: torsion}
+  - {node: BR20, Fz: 46.33564183, case: torsion}
+  - {node: BR20, Fy: 111.2055404, case: torsion}
+
+combinations:
+  - {id: torsion, factors: {torsion: 1}}
