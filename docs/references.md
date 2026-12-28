@@ -103,6 +103,37 @@ statements are **not** reproduced here.
 | **NASTRAN-95** demonstration problems | None — the paired `.out` is NASTRAN's own output, so agreement would be code-to-code | **open** (NASA Open Source Agreement v1.3); **not used** for exactly that reason |
 | **Cast3M** case classification | The `VALID EXAC` / `VALID REFE` / `VERIF` reference-strength taxonomy used throughout this repository is Cast3M's, from its published classification document | free for teaching and public research only; the taxonomy is credited wherever used |
 
+### Sheet element
+
+| Source | Where it is used | Access |
+|---|---|---|
+| **Dvorkin, E. N. & Bathe, K. J.** (1984). *A continuum mechanics based four-node shell element for general non-linear analysis.* Engineering Computations **1**(1), 77-88. https://doi.org/10.1108/eb023562 | Transverse shear in `shell_element.hpp`. Not opened: implemented from the method as widely restated, so no equation numbers | paywalled |
+| **Taylor, R. L., Beresford, P. J. & Wilson, E. L.** (1976). *A non-conforming element for stress analysis.* Int. J. Numer. Methods Eng. **10**, 1211-1219. https://doi.org/10.1002/nme.1620100602 | In-plane bending modes. Not opened, as above | paywalled |
+| **Hughes, T. J. R. & Brezzi, F.** (1989). *On drilling degrees of freedom.* Comput. Methods Appl. Mech. Eng. **72**, 105-121. https://doi.org/10.1016/0045-7825(89)90124-2 | The drilling penalty. Not opened, as above | paywalled |
+| **MacNeal, R. H. & Harder, R. L.** (1985). *A proposed standard set of problems to test finite element accuracy.* Finite Elements in Analysis and Design **1**(1), 3-20. https://doi.org/10.1016/0168-874X(85)90003-4 | Every problem in `tests/test_shell_element.cpp` (C) and its patch tests (Table 2). Read from excerpts of a third-party copy, with the answers checked against a second document that restates them | paywalled |
+
+### Plate buckling
+
+| Source | Where it is used | Access |
+|---|---|---|
+| **Gerard, G. & Becker, H.** (1957). *Handbook of Structural Stability, Part I: Buckling of Flat Plates.* NACA TN 3781. https://ntrs.nasa.gov/citations/19930084505 | Compression with shear, eq. (55), p. 38 | **open** |
+
+The single-stress coefficients in `panel_buckling.hpp` (4, 5.34 + 4(b/a)², 23.9)
+are the standard textbook ones. They are checked by the energy solution in
+`tests/test_panel_buckling.cpp` rather than taken on a page reference: **could not
+determine** the page each first appears on. The same goes for the coefficients in
+`tests/test_buckling.cpp`: 9.32 and 14.64 for a square plate in shear, 2.0457 for a
+fixed and pinned column, and 7.837 for a column under its own weight. The first
+agrees with the energy solution; the rest were not checked against an opened source.
+
+### Section properties
+
+| Source | Where it is used | Access |
+|---|---|---|
+| **EN 10210-2:2006** *Hot finished structural hollow sections*, Annex A (formulas) and Table B.3 (p. 27) | Closed-cell `J` and torsion modulus in `section_shape.hpp`; the tube rows in `tests/test_section_shape.cpp`. Read from third-party copies, not a purchased one. The 2019 edition keeps the formulas (§A.3) | paywalled (CEN) |
+| **Chen, G. & Howell, L. L.** (2018). *Symmetric Equations for Evaluating Maximum Torsion Stress of Rectangular Beams in Compliant Mechanisms.* Chinese Journal of Mechanical Engineering **31**, 14. Eqs. (1), (2) and (4). https://doi.org/10.1186/s10033-018-0214-9 | The solid-rectangle torsion series, which it credits to earlier texts | **open**, CC BY 4.0 |
+| Solid-rectangle torsion coefficients k1, k2 | `tests/test_section_shape.cpp`. The standard table, usually credited to Timoshenko; read from *The Civil Engineering Handbook*, CRC Press 2003, Table 46.2. The original's page could not be determined; it was not opened | library |
+
 ### Published structures
 
 Used by [`published_structures.md`](published_structures.md), with page and table

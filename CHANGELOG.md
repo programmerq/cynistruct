@@ -28,6 +28,34 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-27 — sheet metal
+
+- A four-node shell element: `shells:`, `shell_loads:`, and `panels:`, which mesh
+  a sheet between four nodes and join it to its neighbours and stiffeners.
+- Members take `offset_mm`, to sit a stiffener off a sheet.
+- Sheets count in mass, self-weight, combinations, diagnostics, reports and
+  pictures. The JSON gains `shells` when a deck has any.
+- The NACA box is rebuilt with its skins as sheet and compared with its test.
+- Reports estimate the load that buckles each panel, and call the stiffness an
+  upper bound once any panel is past it. `bay_mm` sets the distance between supports.
+- `--buckling` finds the loads that buckle the whole structure, members and sheets
+  together, and counts independently that none was missed.
+- The solve itself is still linear.
+
+## 2026-12-25 — section shapes and combined stress
+
+- Sections can be given as a shape (`round_tube`, `round_bar`, `rect_tube`,
+  `rect_bar`, `thin_wall`) and their stiffness is worked out. `--section` does
+  the same from the command line.
+- Reports give each member's peak stress from axial force, bending and torsion
+  together, where its section has a shape. Yielding only: no buckling, welds or
+  holes. The JSON gains `peak_normal_stress`, `torsion_shear`, `von_mises`,
+  `peak_x` and `combined_utilization`; `utilization` is still axial alone. The
+  text report's old `util=` is now `util_axial=`.
+- Fixed: a tapered member's axial stress used the area at its `from` end, not
+  the smaller end, so it read low when the member narrowed.
+- `models/tube_frame.yaml` gives its tubes as shapes. Its results are unchanged.
+
 ## 2026-12-24 — structures that were built and tested
 
 - `models/published/`: eight decks from published reports, compared with the

@@ -109,6 +109,31 @@ class Skyline {
     factored_ = true;
   }
 
+  // In-place LDL^T of a matrix that need not be positive definite. Returns how
+  // many pivots are negative, which is how many eigenvalues are (Sylvester's law
+  // of inertia). No pivoting, so only for counting, not for solving.
+  std::size_t countNegative() {
+    const std::size_t n = size();
+    std::vector<double> w(n, 0.0);
+    std::size_t negative = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+      const std::size_t fi = first_[i];
+      double d = at(i, i);
+      const double scale = std::fabs(d) > 0.0 ? std::fabs(d) : 1.0;
+      for (std::size_t j = fi; j < i; ++j) {
+        double s = at(i, j);
+        for (std::size_t k = std::max(fi, first_[j]); k < j; ++k) s -= w[k] * at(j, k);
+        w[j] = s;
+        at(i, j) = s / at(j, j);
+        d -= s * at(i, j);
+      }
+      if (std::fabs(d) < 1e-14 * scale) d = 1e-14 * scale;
+      negative += d < 0.0;
+      at(i, i) = d;
+    }
+    return negative;
+  }
+
   // Largest |A_ii| / D_i seen while factoring (Nastran's MAXRATIO) and its row.
   double maxPivotRatio() const { return maxRatio_; }
   std::size_t maxPivotRatioRow() const { return maxRatioRow_; }

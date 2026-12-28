@@ -6,11 +6,9 @@
 # is: six stations, a triangulated floor and sides, and a cockpit left open on
 # top between the dash and the main hoop.
 #
-# Sections are thin round tube, closed form from the outside diameter D and wall
-# t: A = pi/4 (D^2 - d^2), I = pi/64 (D^4 - d^4), J = 2I, d = D - 2t. The test
-# recomputes them. Material is S235 structural steel: E and Poisson's ratio from
-# EN 1993-1-1:2005 cl. 3.2.6(1), yield from its Table 3.1 (t <= 40 mm); density
-# is the usual 7850 kg/m^3.
+# Sections are round tube, given by outside diameter and wall. Material is S235
+# structural steel: E and Poisson's ratio from EN 1993-1-1:2005 cl. 3.2.6(1),
+# yield from its Table 3.1 (t <= 40 mm); density is the usual 7850 kg/m^3.
 #
 # Joints are rigid, meaning fully welded node to node.
 #
@@ -23,9 +21,9 @@ materials:
   - {id: s235, E_MPa: 210000, poisson: 0.3, density_kg_m3: 7850, yield_MPa: 235}
 
 sections:
-  - {id: main, A_mm2: 147.026536, Iy_mm4: 10136.7445, Iz_mm4: 10136.7445, J_mm4: 20273.4891}  # 25.4 x 2.0
-  - {id: brace, A_mm2: 82.466807, Iy_mm4: 3180.1263, Iz_mm4: 3180.1263, J_mm4: 6360.2525}  # 19.0 x 1.5
-  - {id: hoop, A_mm2: 325.092008, Iy_mm4: 64644.5457, Iz_mm4: 64644.5457, J_mm4: 129289.0915}  # 42.4 x 2.6
+  - {id: main, shape: round_tube, D_mm: 25.4, t_mm: 2.0}
+  - {id: brace, shape: round_tube, D_mm: 19.0, t_mm: 1.5}
+  - {id: hoop, shape: round_tube, D_mm: 42.4, t_mm: 2.6}
 
 nodes:
   - {id: nose_BL, x: 0, y: -180, z: 120}

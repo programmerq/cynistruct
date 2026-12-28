@@ -180,6 +180,16 @@ inline void emitPanel(std::ostringstream& o, const ModelDoc& doc, const Model& m
   o << "<text x=\"12\" y=\"19\" font-family=\"sans-serif\" font-size=\"13\" "
        "font-weight=\"bold\" fill=\"#333\">" << projLabel(k) << "</text>\n";
 
+  // sheets, under the members
+  for (const Shell& sh : m.shells) {
+    o << "<polygon points=\"";
+    for (NodeId n : sh.nodes) {
+      const P2 p = sp(findNode(m, n));
+      o << fmt(p.x) << "," << fmt(p.y) << " ";
+    }
+    o << "\" fill=\"#8aa4c0\" fill-opacity=\"0.12\" stroke=\"#9fb0c3\" stroke-width=\"0.6\"/>\n";
+  }
+
   // members
   for (const Member& mem : m.members) {
     P2 a = sp(findNode(m, mem.fromNode));
@@ -249,6 +259,7 @@ inline void emitPanel(std::ostringstream& o, const ModelDoc& doc, const Model& m
 
   // nodes + labels
   for (const Node& n : m.nodes) {
+    if (!m.shells.empty()) break;  // a mesh of dots and names hides the sheet
     P2 p = sp(n);
     o << "<circle cx=\"" << fmt(p.x) << "\" cy=\"" << fmt(p.y)
       << "\" r=\"2.6\" fill=\"" << kNode << "\"/>\n";
@@ -333,7 +344,9 @@ inline std::string standaloneGeometrySvg(const ModelDoc& doc) {
   o << "<text x=\"" << fmt(margin) << "\" y=\"48\" font-family=\"sans-serif\" "
     << "font-size=\"12\" fill=\"#555\">X fore/aft (+ rear), "
     << "Y lateral (+ right), Z vertical (+ up) &#183; " << m.nodes.size()
-    << " nodes, " << m.members.size() << " members &#183; units mm</text>\n";
+    << " nodes, " << m.members.size() << " members"
+    << (m.shells.empty() ? "" : ", " + std::to_string(m.shells.size()) + " sheets")
+    << " &#183; units mm</text>\n";
 
   const ProjKind order[4] = {ProjKind::Iso, ProjKind::Side, ProjKind::Front, ProjKind::Top};
   for (int i = 0; i < 4; ++i) {

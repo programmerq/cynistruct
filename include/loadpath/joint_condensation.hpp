@@ -157,6 +157,7 @@ inline void collectSprings(const MemberJoint& j, std::array<bool, 12>& sprung,
 // The element as the structure's node DOFs see it.
 struct CondensedElement {
   Matrix k;    // 12x12 condensed LOCAL stiffness, node DOFs
+  Matrix toBeam;  // 12x12: the beam's own end motion for a given node motion
   Vector fEq;  // 12 modified consistent nodal load, node DOFs
 };
 
@@ -175,7 +176,7 @@ inline CondensedElement condenseEndSprings(const Matrix& kbb,
 
   // Fast path + byte-identical guarantee (spec §1.3): no springs => base element
   // and base load vector, untouched.
-  if (j.allRigid()) return CondensedElement{kbb, fEqBeam};
+  if (j.allRigid()) return CondensedElement{kbb, Matrix::identity(12), fEqBeam};
 
   std::array<bool, 12> sprung{};
   Matrix rate;
@@ -209,6 +210,9 @@ inline CondensedElement condenseEndSprings(const Matrix& kbb,
   const Vector y = fac.solve(fP);
 
   CondensedElement out;
+  out.toBeam = Matrix::identity(12);  // node motion less what the springs take up
+  for (std::size_t c = 0; c < m; ++c)
+    for (std::size_t b = 0; b < 12; ++b) out.toBeam(P[c], b) -= X(c, b);
   out.k = Matrix(12, 12, 0.0);
   for (std::size_t a = 0; a < 12; ++a)
     for (std::size_t b = 0; b < 12; ++b) {

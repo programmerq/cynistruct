@@ -12,10 +12,11 @@
 //                   also re-readable by yaml_lite's flow parser, which the
 //                   round-trip test exercises).
 //
-// The utilization is an AXIAL-STRESS-ONLY estimate (sigma = N/A vs yield). It is
-// a screening number, not a certification: bending/combined stress and the joint
-// compliance that dominates a real riveted/bonded aluminium frame are out of
-// scope for v0 (see loadpath/README.md honesty statements).
+// Two utilizations, and they are not the same thing. `utilization` is axial
+// stress alone, N/A over yield, and is always there. `stress` is the peak of
+// axial, bending and torsion together over yield (member_stress.hpp), and needs
+// the section's shape; a member without one reports null, not a guess. Both
+// screen for yielding only. Neither checks buckling, welds or holes.
 
 #include <algorithm>
 #include <cmath>
@@ -24,8 +25,10 @@
 #include <vector>
 
 #include "loadpath/assembly.hpp"
+#include "loadpath/member_stress.hpp"
 #include "loadpath/model_io.hpp"
 #include "loadpath/solver.hpp"
+#include "loadpath/panel_buckling.hpp"
 
 namespace loadpath {
 
@@ -43,6 +46,11 @@ struct MemberLoadPath {
   double axialStress;    // MPa (N/mm^2), = axialTension / area
   double yield;          // MPa, <=0 if unknown
   double utilization;    // |axialStress|/yield, <0 if yield unknown
+  PeakStress stress;     // axial + bending + torsion; .known false without a shape
+  // von Mises / yield, <0 if either is unknown.
+  double combinedUtilization() const {
+    return stress.known && yield > 0.0 ? stress.vonMises / yield : -1.0;
+  }
 };
 
 // Assemble the per-member load-path summary from a solved Result + ModelDoc.
@@ -77,14 +85,79 @@ inline std::vector<MemberLoadPath> memberLoadPaths(const ModelDoc& doc,
     // from its end force peaks.
     lp.area = mem.sectionEnd.has_value() ? std::min(sec.A, findSection(m, *mem.sectionEnd).A)
                                          : sec.A;
-    lp.axialStress = (sec.A > 0.0) ? lp.axialTension / sec.A : 0.0;
+    lp.axialStress = (lp.area > 0.0) ? lp.axialTension / lp.area : 0.0;
     lp.yield = (mem.material < static_cast<int>(doc.materialYield.size()))
                    ? doc.materialYield[mem.material]
                    : -1.0;
     lp.utilization = (lp.yield > 0.0) ? std::fabs(lp.axialStress) / lp.yield : -1.0;
+    if (const SectionShape* shape = shapeOf(doc, sec))
+      lp.stress = peakStress(m, mem, mf.fLocal, *shape);
     out.push_back(lp);
   }
   return out;
+}
+
+// One shell's solved state for a report. Local x, y as shell_element.hpp.
+struct ShellLoadPath {
+  std::string label;
+  ShellResultants mean;     // average over the element
+  double vonMises = 0.0;    // MPa, largest on either face
+  double yield = -1.0;      // MPa, <=0 if unknown
+  double utilization() const { return yield > 0.0 ? vonMises / yield : -1.0; }
+};
+
+inline std::vector<ShellLoadPath> shellLoadPaths(const ModelDoc& doc, const Result& res) {
+  std::vector<ShellLoadPath> out;
+  out.reserve(res.shellForces.size());
+  for (std::size_t i = 0; i < res.shellForces.size(); ++i) {
+    const Shell& sh = doc.model.shells[i];
+    ShellLoadPath p;
+    p.label = i < doc.shellLabel.size() ? doc.shellLabel[i] : std::to_string(sh.id);
+    p.mean = res.shellForces[i].mean();
+    p.vonMises = res.shellForces[i].peakVonMises(sh.t);
+    const std::size_t mat = static_cast<std::size_t>(sh.material);
+    if (mat < doc.materialYield.size()) p.yield = doc.materialYield[mat];
+    out.push_back(p);
+  }
+  return out;
+}
+
+// One line on the most highly stressed sheet element.
+inline std::string peakSheetLine(const std::vector<ShellLoadPath>& sps) {
+  const ShellLoadPath* w = nullptr;
+  for (const ShellLoadPath& s : sps)
+    if (!w || s.vonMises > w->vonMises) w = &s;
+  if (!w) return "no sheets";
+  std::ostringstream o;
+  o.precision(4);
+  o << w->vonMises << " MPa in " << w->label;
+  if (w->yield > 0.0) o << ", " << w->utilization() * 100.0 << "% of yield";
+  return o.str();
+}
+
+// One line on the most highly stressed member, saying how many it covers.
+inline std::string peakStressLine(const std::vector<MemberLoadPath>& lps) {
+  const MemberLoadPath* worst = nullptr;
+  std::size_t known = 0;
+  // Rank by share of yield where every covered member has one, else by stress.
+  bool allYield = true;
+  for (const MemberLoadPath& lp : lps)
+    if (lp.stress.known && !(lp.yield > 0.0)) allYield = false;
+  for (const MemberLoadPath& lp : lps) {
+    if (!lp.stress.known) continue;
+    ++known;
+    auto rank = [&](const MemberLoadPath& p) {
+      return allYield ? p.combinedUtilization() : p.stress.vonMises;
+    };
+    if (!worst || rank(lp) > rank(*worst)) worst = &lp;
+  }
+  if (!worst) return "not computed (no section gives a shape)";
+  std::ostringstream o;
+  o.precision(4);
+  o << worst->stress.vonMises << " MPa in " << worst->label;
+  if (worst->yield > 0.0) o << ", " << worst->combinedUtilization() * 100.0 << "% of yield";
+  if (known < lps.size()) o << " (only " << known << " of " << lps.size() << " members covered)";
+  return o.str();
 }
 
 // Sum of a 6-vector [Fx,Fy,Fz,Mx,My,Mz] over all nodes for a full DOF vector.
@@ -128,7 +201,9 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
   o << "loadpath solver — result report\n";
   o << "units: N, mm, MPa, rad; model datum frame\n";
   o << "joint class in effect: " << dominantJointClass(doc) << "\n";
-  o << "nodes: " << nNodes << "  members: " << m.members.size() << "\n\n";
+  o << "nodes: " << nNodes << "  members: " << m.members.size();
+  if (!m.shells.empty()) o << "  shells: " << m.shells.size();
+  o << "\n\n";
 
   o << "== Node displacements (ux uy uz [mm], rx ry rz [rad]) ==\n";
   for (std::size_t n = 0; n < nNodes; ++n) {
@@ -157,7 +232,8 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
   o << "  (axial: + tension, - compression)\n";
   double maxAxial = 0.0;
   std::string maxAxialMember;
-  for (const MemberLoadPath& lp : memberLoadPaths(doc, res)) {
+  const std::vector<MemberLoadPath> lps = memberLoadPaths(doc, res);
+  for (const MemberLoadPath& lp : lps) {
     o.precision(3);
     o << "  " << lp.label << " (L=" << lp.length << "):"
       << "  axial=" << lp.axialTension
@@ -168,7 +244,16 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
       << "  sigma_ax=" << lp.axialStress << " MPa";
     if (lp.yield > 0.0) {
       o.precision(1);
-      o << "  util=" << (lp.utilization * 100.0) << "%";
+      o << "  util_axial=" << (lp.utilization * 100.0) << "%";
+    }
+    if (lp.stress.known) {
+      o.precision(3);
+      o << "  sigma_max=" << lp.stress.normal << " tau_T=" << lp.stress.torsion
+        << " vM=" << lp.stress.vonMises << " MPa at x=" << lp.stress.x;
+      if (lp.yield > 0.0) {
+        o.precision(1);
+        o << "  util=" << (lp.combinedUtilization() * 100.0) << "%";
+      }
     }
     o << "\n";
     if (std::fabs(lp.axialTension) > maxAxial) {
@@ -178,6 +263,45 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
   }
   o.precision(3);
   o << "\n  peak |axial| = " << maxAxial << " N  (member " << maxAxialMember << ")\n";
+  o << "  peak stress (axial + bending + torsion) = " << peakStressLine(lps) << "\n";
+  if (!m.shells.empty()) {
+    const std::vector<ShellLoadPath> sps = shellLoadPaths(doc, res);
+    o << "\n== Sheets — force [N/mm] and moment [N.mm/mm] per length, element average ==\n";
+    for (const ShellLoadPath& s : sps) {
+      o.precision(3);
+      o << "  " << s.label << ":  Nx=" << s.mean.N[0] << " Ny=" << s.mean.N[1] << " Nxy=" << s.mean.N[2]
+        << "  Mx=" << s.mean.M[0] << " My=" << s.mean.M[1] << " Mxy=" << s.mean.M[2]
+        << "  vM_max=" << s.vonMises << " MPa";
+      if (s.yield > 0.0) {
+        o.precision(1);
+        o << "  util=" << s.utilization() * 100.0 << "%";
+      }
+      o << "\n";
+    }
+    o << "  peak sheet stress = " << peakSheetLine(sps) << "\n";
+    std::vector<PanelCheck> checks = checkPanels(doc, res);
+    o << "\n== Sheet buckling — estimate, each panel simply supported ==\n";
+    for (const std::string& line : bucklingSummary(doc, checks)) o << "  " << line << "\n";
+    std::stable_sort(checks.begin(), checks.end(),
+                     [](const PanelCheck& a, const PanelCheck& b) { return a.factor < b.factor; });
+    const std::size_t shown = std::min<std::size_t>(checks.size(), 20);
+    if (shown)
+      o << "  lowest " << shown << " of " << checks.size()
+        << ": factor on this load, size [mm], compression x, y and shear [N/mm]\n";
+    for (std::size_t i = 0; i < shown; ++i) {
+      const PanelCheck& c = checks[i];
+      if (!std::isfinite(c.factor)) break;
+      o.precision(3);
+      o << "  " << c.label << ":  " << c.factor;
+      o.precision(1);
+      o << "  " << c.a << " x " << c.b << "  " << c.load.x << " " << c.load.y << " " << c.load.shear;
+      if (!c.looseEdge.empty()) o << "  edge " << c.looseEdge << " is not held";
+      o << "\n";
+    }
+    o << "\n";
+  }
+  o << (m.shells.empty() ? "  yielding only: buckling, welds and holes are not checked\n"
+                         : "  yielding only: member buckling, welds and holes are not checked\n");
   return o.str();
 }
 
@@ -262,10 +386,40 @@ inline std::string jsonReport(const ModelDoc& doc, const Result& res) {
       << "\"Mz_i\":" << jnum(lp.MzI) << ",\"Mz_j\":" << jnum(lp.MzJ) << ","
       << "\"axial_stress\":" << jnum(lp.axialStress) << ","
       << "\"yield\":" << jnum(lp.yield) << ","
-      << "\"utilization\":" << jnum(lp.utilization) << "}";
+      << "\"utilization\":" << jnum(lp.utilization) << ",";
+    auto orNull = [&](double v) { return lp.stress.known ? jnum(v) : std::string("null"); };
+    const double cu = lp.combinedUtilization();
+    o << "\"peak_normal_stress\":" << orNull(lp.stress.normal) << ","
+      << "\"torsion_shear\":" << orNull(lp.stress.torsion) << ","
+      << "\"von_mises\":" << orNull(lp.stress.vonMises) << ","
+      << "\"peak_x\":" << orNull(lp.stress.x) << ","
+      << "\"combined_utilization\":" << (cu >= 0.0 ? jnum(cu) : std::string("null")) << "}";
     maxAxial = std::max(maxAxial, std::fabs(lp.axialTension));
   }
   o << "],";
+  if (!m.shells.empty()) {
+    o << "\"shells\":[";
+    const std::vector<ShellLoadPath> sps = shellLoadPaths(doc, res);
+    for (std::size_t i = 0; i < sps.size(); ++i) {
+      const ShellLoadPath& s = sps[i];
+      auto three = [&](const std::array<double, 3>& v) {
+        return "[" + jnum(v[0]) + "," + jnum(v[1]) + "," + jnum(v[2]) + "]";
+      };
+      o << (i ? "," : "") << "{\"id\":\"" << jesc(s.label) << "\",\"N\":" << three(s.mean.N)
+        << ",\"M\":" << three(s.mean.M) << ",\"von_mises\":" << jnum(s.vonMises)
+        << ",\"utilization\":" << (s.yield > 0.0 ? jnum(s.utilization()) : std::string("null")) << "}";
+    }
+    o << "],\"panels\":[";
+    const std::vector<PanelCheck> checks = checkPanels(doc, res);
+    for (std::size_t i = 0; i < checks.size(); ++i) {
+      const PanelCheck& c = checks[i];
+      o << (i ? "," : "") << "{\"id\":\"" << jesc(c.label) << "\",\"buckling_factor\":"
+        << (std::isfinite(c.factor) ? jnum(c.factor) : std::string("null"))
+        << ",\"buckled\":" << (c.buckled() ? "true" : "false")
+        << ",\"edges_held\":" << (c.looseEdge.empty() ? "true" : "false") << "}";
+    }
+    o << "],";
+  }
   o << "\"peak_abs_axial\":" << jnum(maxAxial);
   o << "}";
   return o.str();

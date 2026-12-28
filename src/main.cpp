@@ -24,6 +24,7 @@
 #include "loadpath/joint_payoff.hpp"
 #include "loadpath/loadcases.hpp"
 #include "loadpath/model_io.hpp"
+#include "loadpath/buckling.hpp"
 #include "loadpath/report.hpp"
 #include "loadpath/scenario_cases.hpp"
 #include "loadpath/standalone_svg.hpp"
@@ -67,6 +68,13 @@ int usage() {
       "                           (no load case); print the JSON report to stdout.\n"
       "                           --combination <id>: solve the deck's named load\n"
       "                           combination (its factored load cases) instead.\n"
+      "       loadpath --buckling <model.yaml> [--case <case> | --combination <id>]\n"
+      "                           [--modes <n>] [--joints-lib f]\n"
+      "                           the factors on the load at which the structure\n"
+      "                           buckles (linear), lowest first; text + JSON.\n"
+      "       loadpath --section \"{shape: rect_tube, h_mm: 60, b_mm: 40, t_mm: 3}\"\n"
+      "                           print a section's stiffness properties and stress\n"
+      "                           factors; the braces take what a deck's sections: do.\n"
       "       loadpath --gen-2door <out.yaml>\n");
   return 2;
 }
@@ -113,11 +121,12 @@ double defaultLoad(LoadCase c) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string modelPath, caseName, outPrefix, genPath, jointsOverride;
+  std::string modelPath, caseName, outPrefix, genPath, jointsOverride, sectionSpec;
   std::string jointsLib, outDir = "reports", payoffCaseList, combinationId;
   bool haveLoad = false, haveG = false, haveSwr = false;
-  bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false;
+  bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false, wantBuckling = false;
   double load = 0.0, gMag = 0.0, swr = 0.0;
+  int modes = 3;        // --buckling: how many factors
   int expectedRbm = 6;  // --diagnose: intended zero-energy mode count, support-free deck
 
   for (int i = 1; i < argc; ++i) {
@@ -138,13 +147,36 @@ int main(int argc, char** argv) {
     else if (a == "--cases") payoffCaseList = next("--cases");
     else if (a == "--diagnose" || a == "--check") wantDiagnose = true;
     else if (a == "--solve") wantSolve = true;
+    else if (a == "--buckling") wantBuckling = true;
+    else if (a == "--modes") modes = std::stoi(next("--modes"));
     else if (a == "--combination") combinationId = next("--combination");
     else if (a == "--expected-rbm") expectedRbm = std::stoi(next("--expected-rbm"));
     else if (a == "--out-dir") outDir = next("--out-dir");
+    else if (a == "--section") sectionSpec = next("--section");
     else if (a == "--gen-2door") genPath = next("--gen-2door");
     else if (a == "-h" || a == "--help") { usage(); return 0; }
     else if (!a.empty() && a[0] == '-') { std::fprintf(stderr, "error: unknown flag '%s'\n", a.c_str()); return usage(); }
     else modelPath = a;
+  }
+
+  // Section calculator: one section entry in, its properties out.
+  if (!sectionSpec.empty()) {
+    try {
+      const yaml::Node e = yaml::parse("s: " + sectionSpec).at("s");
+      if (!e.isMap() || !e.has("shape")) throw std::runtime_error("--section needs {shape: ..., ...}");
+      const SectionShape s = detail_io::parse_shape(e, "--section");
+      std::printf("section %s\n", s.kind.c_str());
+      std::printf("  A_mm2:  %.10g\n  Iy_mm4: %.10g\n  Iz_mm4: %.10g\n  J_mm4:  %.10g\n",
+                  s.A, s.Iy, s.Iz, s.J);
+      std::printf("  bending stress per N.mm:  about y %.6g, about z %.6g MPa\n",
+                  std::max(s.support(0, 1), s.support(0, -1)) / s.Iy,
+                  std::max(s.support(1, 0), s.support(-1, 0)) / s.Iz);
+      std::printf("  torsion shear per N.mm:   %.6g MPa\n", s.shearPerTorque);
+      return 0;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "error: %s\n", e.what());
+      return 1;
+    }
   }
 
   // Reproducible generator mode.
@@ -200,6 +232,47 @@ int main(int argc, char** argv) {
       requireTrustworthy(doc, doc.model, res);
       std::printf("%s\n", jsonReport(doc, res).c_str());
       return 0;
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "error: %s\n", e.what());
+      return 1;
+    }
+  }
+
+  // Buckling mode: the deck as written, one combination, or a load case.
+  if (wantBuckling) {
+    if (modelPath.empty()) { std::fprintf(stderr, "error: --buckling needs a model.yaml\n"); return usage(); }
+    try {
+      if (!caseName.empty() && !combinationId.empty()) throw std::runtime_error("give --case or --combination, not both");
+      if (modes < 1) throw std::runtime_error("--modes must be at least 1");
+      JointLibrary lib;
+      bool haveLib = false;
+      if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
+      ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
+      Result res;
+      if (!caseName.empty()) {
+        LoadCase which;
+        if (!parseLoadCase(caseName, which)) throw std::runtime_error("unknown --case '" + caseName + "'");
+        if (!haveLoad) load = defaultLoad(which);
+        CaseResult cr;
+        if (isScenario(which)) {
+          ScenarioParams sp;
+          if (haveG) sp.gMag = gMag;
+          if (haveSwr) sp.swr = swr;
+          cr = runScenario(doc, which, sp);
+        } else {
+          cr = runCase(doc, which, load);
+        }
+        doc = caseDoc(doc, cr);
+        res = cr.result;
+      } else {
+        if (!combinationId.empty())
+          doc.model = applyCombination(doc.model, findCombination(doc.model, combinationId));
+        res = solve(doc.model);
+        requireTrustworthy(doc, doc.model, res);
+      }
+      const Buckling b = buckle(doc.model, res, static_cast<std::size_t>(modes));
+      std::printf("%s\n%s\n", bucklingText(doc, res, b).c_str(), bucklingJson(doc, res, b).c_str());
+      return b.trustworthy() ? 0 : 1;
     } catch (const std::exception& e) {
       std::fprintf(stderr, "error: %s\n", e.what());
       return 1;
@@ -348,6 +421,12 @@ int main(int argc, char** argv) {
       std::printf("  stiffness: %.6g %s\n", cr.stiffness, cr.stiffnessUnit.c_str());
       std::printf("  deflection:%.6g mm (load %.6g N)\n", cr.deflection, cr.appliedLoad);
     }
+    if (!rdoc.model.shells.empty()) {
+      std::printf("  peak sheet stress: %s\n", peakSheetLine(shellLoadPaths(rdoc, cr.result)).c_str());
+      for (const std::string& line : bucklingSummary(rdoc, checkPanels(rdoc, cr.result)))
+        std::printf("  %s\n", line.c_str());
+    }
+    std::printf("  peak stress: %s\n", peakStressLine(memberLoadPaths(rdoc, cr.result)).c_str());
     std::printf("  wrote:     %s.txt  %s.json  %s.html\n",
                 outPrefix.c_str(), outPrefix.c_str(), outPrefix.c_str());
     if (wantSvg)

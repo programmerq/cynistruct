@@ -26,6 +26,7 @@
 #include <initializer_list>
 #include <string>
 
+#include "loadpath/panel_buckling.hpp"
 #include "loadpath/combinations.hpp"
 #include "loadpath/model_io.hpp"
 #include "test_util.hpp"
@@ -182,6 +183,46 @@ void tn872() {
   check_true(GJ / 540e6 > 1.05 && GJ / 540e6 < 1.15, "TN 953: about 10% stiffer than test");
 }
 
+// The same box with its skins as sheet. Stresses are TN 872's theory, pp. 20 and
+// 22, which it reports as agreeing closely with the measured ones.
+void tn872Sheet() {
+  const Solved s = run(deck("naca_tn872_monocoque_box_sheet.yaml"), "torsion");
+  auto turn = [&](const char* k) {  // bulkheads 1 and 4 are stations 2 and 5
+    const std::string a = std::string("n") + k;
+    return (s.u(a + "_6_3", 2) - s.u(a + "_0_3", 2)) / (24.0 * IN);
+  };
+  const double GJ = 1000.0 * 57.0 / (turn("5") - turn("2"));
+  std::printf("  NACA TN 953, sheet: %.3g lbf-in^2 (test 5.40e8), ratio %.3f\n", GJ, GJ / 540e6);
+  check_near(GJ / 540e6, 1.0, 0.02, "TN 953: sheet box stiffness against the test");
+  auto shear = [&](const std::string& id, double t) {  // psi per in-lbf
+    for (std::size_t i = 0; i < s.doc.shellLabel.size(); ++i)
+      if (s.doc.shellLabel[i] == id)
+        return std::fabs(s.r.shellForces[i].mean().N[2]) / (t * IN) / (LBF / IN / IN) / 1000.0;
+    check_true(false, "shell " + id + " exists");
+    return 0.0;
+  };
+  const double cover = shear("cover3_2_1.2.2", 0.026), web = shear("web3_1_1.2.2", 0.075);
+  std::printf("  NACA TN 872, centre bay shear, psi per in-lbf: cover %.4f (0.0651), web %.4f (0.0329)\n", cover, web);
+  check_rel(cover, 0.0651, 0.02, "TN 872 cover shear stress");
+  check_rel(web, 0.0329, 0.02, "TN 872 web shear stress");
+  // Buckling torque. Covers: TN 872 p. 22, 34,700 in-lbf with simply supported
+  // edges, 58,200 clamped, seen at 40,800 near the middle of the box. Webs: TN 953
+  // p. 17, 9100 psi, and p. 5, seen at 250,000 in-lbf.
+  double box = 1e30, coverT = 1e30, webT = 1e30;
+  for (const PanelCheck& c : checkPanels(s.doc, s.r)) {
+    const double T = 1000 * c.factor;
+    box = std::min(box, T);
+    if (c.label.rfind("cover3_", 0) == 0) coverT = std::min(coverT, T);
+    if (c.label.rfind("web3_1", 0) == 0) webT = std::min(webT, T);
+    if (c.label == "cover3_2_1") check_rel(T, 34700, 0.02, "TN 872 cover buckling, supported edges");
+    if (c.label == "web3_1_1") check_rel(T * web, 9100, 0.02, "TN 953 web buckling stress");
+  }
+  std::printf("  NACA box, estimated buckling, in-lbf: any panel %.0f, middle covers %.0f (seen 40,800), webs %.0f (seen 250,000)\n",
+              box, coverT, webT);
+  check_true(coverT < 40800 && coverT > 0.7 * 40800, "covers: estimate is below the test, within 30%");
+  check_true(webT > 250000 && webT < 1.15 * 250000, "webs: a linear answer is high once the covers have buckled");
+}
+
 // ---- (D) Vieira & Silva, Tables 13, 14, 16 --------------------------------
 struct Row { const char* node; double authors[6], sap[6]; };
 
@@ -221,6 +262,7 @@ int main() {
   cr4461();
   tm4371();
   tn872();
+  tn872Sheet();
   frames("vieira_silva_harrison.yaml", "Harrison frame",
          {{"n2", {0, -.022129, -.007634, -.001945, .000868, -.002676},
            {9.198e-8, -.022169, -.007638, -.001947, .000868, -.002675}},

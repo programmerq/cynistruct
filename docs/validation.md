@@ -65,6 +65,73 @@ script on 2026-12-24, returned 4338.726 N.m/deg against 4338.73 here.
 | `test_skew_support` | inclined supports (`support_frame.hpp`) | answer invariant under rigid rotation of the whole model; prescribed displacement along the support normal; identity frame bit-identical to no frame; refusals on non-orthonormal or left-handed frames | exact elimination `K′ = TᵀKT` | PASS |
 | `test_equilibrium` | 3D global + nodal equilibrium | Σ(loads)+Σ(reactions)=0 (force & moment about origin); joint force/moment balance | Cook §2.9; MGZ §5.2 | PASS |
 
+### The sheet element on the MacNeal-Harder problems
+
+Our answer divided by the published one (MacNeal & Harder 1985,
+[`references.md`](references.md)). `test_shell_element` prints the full table and
+holds every number to 0.002, the bad ones included.
+
+| Problem | Ratio |
+|---|---|
+| Patch tests, membrane and bending | exact |
+| Straight beam, rectangles: extension / in-plane / out-of-plane / twist | 0.996 / 0.993 / 0.980 / 0.941 |
+| Same, 45-degree parallelograms | 0.999 / **0.629** / 0.978 / 0.849 |
+| Same, 45-degree trapezoids | 0.999 / **0.051** / 0.963 / 0.884 |
+| Curved beam: in-plane / out-of-plane | 0.887 / 0.942 |
+| Twisted beam, 12 x 2: in-plane / out-of-plane | 0.999 / 1.004 |
+| Square plate, 8 x 8, four support and load cases | 0.992 to 1.001 |
+| 1:5 plate, 8 x 8, four support and load cases | 0.946 to 1.001 |
+| Scordelis-Lo roof: 4 x 4 / 8 x 8 / 16 x 16 | 1.045 / 1.005 / 0.998 |
+| Hemisphere: 4 x 4 / 8 x 8 / 16 x 16 | **0.583** / 0.943 / 0.988 |
+
+The in-plane results for skewed elements are the element's real weakness.
+
+**The drilling stiffness was chosen from this sweep.** It is a numerical device
+with no physical value, so it was set where every problem stays sound:
+
+| Drilling stiffness | Twisted beam 12 x 2, in-plane | Hemisphere 4 x 4 | Hemisphere 8 x 8 |
+|---|---|---|---|
+| G t | 0.997 | 0.138 | 0.676 |
+| **G t / 10** | 0.999 | 0.583 | 0.943 |
+| G t / 100 | 1.028 | 0.924 | 0.984 |
+| G t / 1000 | 1.306 | 0.985 | 0.988 |
+
+Broken on purpose, 2026-12-27, eighteen ways. Seventeen fail: the bending modes'
+Jacobian, their part in drilling and in stress; drilling stiffness up and down;
+transverse shear not tied, sign flipped, or without its 5/6; twist curvature;
+warped-node links; pressure shared equally; stiffener offset lost or reversed;
+bending left out of peak stress; split members reversed or sprung at every joint;
+shared panel edges not shared. The stress one passed at first, and the in-plane
+bending check was added for it. The eighteenth, leaving sheets out of the node
+ordering, still passes: it costs time, not accuracy.
+
+Panel buckling was broken eighteen ways on 2026-12-27: coefficients, the
+combination rule, stress signs and directions, bays, edge detection and report
+flags. Four passed at first, and checks were added until all eighteen failed.
+
+The buckling solve was broken 22 ways the same day. Two more checks were added for
+breaks that passed at first. One still passes: starting from one vector instead of
+four, which costs speed; the count of modes guards the answer.
+
+### Breaking the section and stress code on purpose (2026-12-25)
+
+Seventeen changes, one at a time, each fail at least one of the two tests:
+
+- Section shapes: corner areas misplaced; `h` and `b` swapped; the wall term
+  dropped from closed-cell `J`; the solid-bar series cut to one term, and
+  dropped; the turn advice given the wrong sign; mitred corners left out; the
+  outline radius ignored.
+- Stress: the sign of `My`; the sign of `Mz`; span sampling off; a span load's
+  moment arm wrong; torsion left out of von Mises; tapered members not excluded;
+  the tapered-area bug below put back.
+- Decks: an edited section still claiming its old shape; stray keys accepted.
+
+The `Mz` sign first got past both tests, because the channel was uneven about one
+axis only. The upright channel in `test_member_stress` was added for it.
+
+A tapered member's axial stress used to be divided by the area at its `from`
+end, so it read low when the member narrowed. It now uses the smaller end.
+
 ## I/O, reporting, frame, and load-case layer
 
 | Test | What it pins | Assertion | Status |
@@ -72,6 +139,11 @@ script on 2026-12-24, returned 4338.726 N.m/deg against 4338.73 here.
 | `test_yaml_lite` | YAML-subset parser | nested maps/seqs, flow collections, comments, typed scalars, null, quoted-colon strings | PASS |
 | `test_model_io` | model loader feeds the real solver | parsed cantilever reproduces `δ_z = PL³/3EIy` AND the programmatic displacement vector DOF-for-DOF; serialize→parse round-trip stable; datum-ref + wrong-units errors raised | PASS |
 | `test_alloys_data` | cited alloy table integrity | `data/alloys.yaml` parses via yaml_lite; cited numbers verbatim; every record carries a substantive `source_note` + a `confidence` flag, and any `proxy_for` record is low-confidence and numerically matches what it proxies | PASS |
+| `test_section_shape` | section shapes (`section_shape.hpp`) | four rectangular tubes to every digit of EN 10210-2:2006 Table B.3; solid-bar torsion coefficients; a channel by hand; a 720-sided ring against the round tube; advice for a turned section puts it back in place; bad dimensions refused | PASS |
+| `test_shell_element` | sheet element and panels (`shell_element.hpp`, `panel_mesh.hpp`) | patch tests exact; six rigid motions and no others; the MacNeal-Harder set, below; offset stiffener against composite-beam theory; loads, meshing, refusals | PASS |
+| `test_panel_buckling` | estimated buckling of each panel (`panel_buckling.hpp`) | an energy solution written in the test: compression exact, shear and in-plane bending within 5%; random mixes of two stresses at most 4.5% high, of all five at most 18% high; panel stresses from imposed strains; edges; report wording | PASS |
+| `test_buckling` | the buckling solve (`buckling.hpp`) | columns with every end condition, sprung ends, self-weight, twisting, at an angle: within 1%; plates in compression 2% high with 8 elements across and 0.3% with 16, in shear 14% and 3%; sheet tubes, local and overall; modes counted independently | PASS |
+| `test_member_stress` | peak stress (`member_stress.hpp`) | axial + biaxial bending + torsion on a cantilever; uneven channel both ways up; peak inside a span; resultants at the far end equal the solver's end forces; `null` where the section has no shape | PASS |
 | `test_report` | text + JSON reporting | bar-in-tension axial = P, σ = P/A, util = (P/A)/yield; JSON round-trips through yaml_lite; reaction_total+applied_total = 0 (force); reacted Fx = −P | PASS |
 | `test_frame_gen` | generic 2-door generator | non-mechanism solve; `globalWrench(reactions)+globalWrench(applied)=0` in all 6; serialize→parse→solve stiffness stable | PASS |
 | `test_loadcases` | bending / torsion / point | finite, sign-sensible stiffness in the right units; 2× load → 2× deflection; stiffness load-independent (linearity) | PASS |
