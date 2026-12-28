@@ -26,7 +26,7 @@ pulse anywhere in this solver.
 ## The mass model (`mass_model.hpp`)
 
 Two mass sources are summed into one **lumped diagonal nodal-mass vector** (no
-consistent mass matrix, no eigenproblem — a lumped mass is all an equivalent-
+consistent mass matrix here — a lumped mass is all an equivalent-
 static g-field needs):
 
 1. **Explicit point masses** — `masses:` in the model YAML, `{node, mass_kg,

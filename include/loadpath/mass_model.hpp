@@ -5,8 +5,8 @@
 // crash-analog load cases (scenario_cases.hpp).
 //
 // @design 2026-07-20 — two mass sources, summed into ONE lumped diagonal nodal
-// mass vector (we never form a consistent mass matrix or solve an eigenproblem;
-// a diagonal lumped mass is all an equivalent-static g-field needs):
+// mass vector (a diagonal lumped mass is all an equivalent-static g-field needs;
+// frequencies.hpp spreads the mass along each element instead):
 //
 //   (1) explicit lumped point masses — Model::masses (battery pack, occupants,
 //       powertrain, wheels). Already in TONNE (model_io converts the kg YAML

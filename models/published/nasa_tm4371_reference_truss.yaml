@@ -7,7 +7,8 @@
 #
 # From the source (p. 8): 39.37 in node spacing; 1 in x 0.058 in tube; joint
 # hardware 5.56 in long at each strut end, EA 1.9e6 lbf, EI 1.55e5 and 1.26e5
-# lbf-in^2. Layout, load and sensor stations read from Figs. 10, 13 and 15. Each
+# lbf-in^2. Mass: tube 0.1 lbm/in^3, 0.44 lbm for each strut end, 0.8 lbm for each
+# node. Layout, load and sensor stations read from Figs. 10, 13 and 15. Each
 # strut is a joint, a tube and a joint, as in the report.
 #
 # Not in the source, supplied here: the tube's E (10.0e6 psi, nu 0.33; the test
@@ -22,8 +23,8 @@ archetype: truss_boom
 units: {force: N, length: mm, stress: MPa}
 
 materials:
-  - {id: tube, E_MPa: 68947.57293, poisson: 0.33}
-  - {id: joint, E_MPa: 68947.57293, poisson: 0.33}
+  - {id: tube, E_MPa: 68947.57293, poisson: 0.33, density_kg_m3: 2767.990471}
+  - {id: joint, E_MPa: 68947.57293, poisson: 0.33, density_kg_m3: 11528.92661}
 
 sections:
   - {id: tube, A_mm2: 110.7378793, Iy_mm4: 7954.607459, Iz_mm4: 7954.607459, J_mm4: 15909.21492}
@@ -588,6 +589,40 @@ members:
   - {id: s108a, from: ft8, to: j108a, section: joint, material: joint}
   - {id: s108, from: j108a, to: j108b, section: tube, material: tube}
   - {id: s108b, from: j108b, to: bb8, section: joint, material: joint}
+
+masses:
+  - {node: ft1, mass_kg: 0.362873896}
+  - {node: bt1, mass_kg: 0.362873896}
+  - {node: fb1, mass_kg: 0.362873896}
+  - {node: bb1, mass_kg: 0.362873896}
+  - {node: ft2, mass_kg: 0.362873896}
+  - {node: bt2, mass_kg: 0.362873896}
+  - {node: fb2, mass_kg: 0.362873896}
+  - {node: bb2, mass_kg: 0.362873896}
+  - {node: ft3, mass_kg: 0.362873896}
+  - {node: bt3, mass_kg: 0.362873896}
+  - {node: fb3, mass_kg: 0.362873896}
+  - {node: bb3, mass_kg: 0.362873896}
+  - {node: ft4, mass_kg: 0.362873896}
+  - {node: bt4, mass_kg: 0.362873896}
+  - {node: fb4, mass_kg: 0.362873896}
+  - {node: bb4, mass_kg: 0.362873896}
+  - {node: ft5, mass_kg: 0.362873896}
+  - {node: bt5, mass_kg: 0.362873896}
+  - {node: fb5, mass_kg: 0.362873896}
+  - {node: bb5, mass_kg: 0.362873896}
+  - {node: ft6, mass_kg: 0.362873896}
+  - {node: bt6, mass_kg: 0.362873896}
+  - {node: fb6, mass_kg: 0.362873896}
+  - {node: bb6, mass_kg: 0.362873896}
+  - {node: ft7, mass_kg: 0.362873896}
+  - {node: bt7, mass_kg: 0.362873896}
+  - {node: fb7, mass_kg: 0.362873896}
+  - {node: bb7, mass_kg: 0.362873896}
+  - {node: ft8, mass_kg: 0.362873896}
+  - {node: bt8, mass_kg: 0.362873896}
+  - {node: fb8, mass_kg: 0.362873896}
+  - {node: bb8, mass_kg: 0.362873896}
 
 supports:
   - {node: ft0, fix: [true, true, true, true, true, true]}

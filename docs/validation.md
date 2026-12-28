@@ -113,6 +113,11 @@ The buckling solve was broken 22 ways the same day. Two more checks were added f
 breaks that passed at first. One still passes: starting from one vector instead of
 four, which costs speed; the count of modes guards the answer.
 
+The frequency solve was broken 30 ways on 2026-12-27: each part of the mass, skew
+supports, sprung ends, point masses, units, rigid motions and warnings. Two passed
+at first, and checks were added for them. One still passes: starting from four
+vectors where a free body has six rigid motions, which the count guards.
+
 ### Breaking the section and stress code on purpose (2026-12-25)
 
 Seventeen changes, one at a time, each fail at least one of the two tests:
@@ -143,6 +148,7 @@ end, so it read low when the member narrowed. It now uses the smaller end.
 | `test_shell_element` | sheet element and panels (`shell_element.hpp`, `panel_mesh.hpp`) | patch tests exact; six rigid motions and no others; the MacNeal-Harder set, below; offset stiffener against composite-beam theory; loads, meshing, refusals | PASS |
 | `test_panel_buckling` | estimated buckling of each panel (`panel_buckling.hpp`) | an energy solution written in the test: compression exact, shear and in-plane bending within 5%; random mixes of two stresses at most 4.5% high, of all five at most 18% high; panel stresses from imposed strains; edges; report wording | PASS |
 | `test_buckling` | the buckling solve (`buckling.hpp`) | columns with every end condition, sprung ends, self-weight, twisting, at an angle: within 1%; plates in compression 2% high with 8 elements across and 0.3% with 16, in shear 14% and 3%; sheet tubes, local and overall; modes counted independently | PASS |
+| `test_frequencies` | natural frequencies (`frequencies.hpp`) | beams held, free, sprung, tapered, tip-loaded, at an angle: first modes within 0.3%; stretching and twisting waves; a supported plate 1.7% high with 8 elements across and 0.4% with 16; sheet and beam sharing nodes; rigid motions counted; thin sheet; refusals and wording | PASS |
 | `test_member_stress` | peak stress (`member_stress.hpp`) | axial + biaxial bending + torsion on a cantilever; uneven channel both ways up; peak inside a span; resultants at the far end equal the solver's end forces; `null` where the section has no shape | PASS |
 | `test_report` | text + JSON reporting | bar-in-tension axial = P, σ = P/A, util = (P/A)/yield; JSON round-trips through yaml_lite; reaction_total+applied_total = 0 (force); reacted Fx = −P | PASS |
 | `test_frame_gen` | generic 2-door generator | non-mechanism solve; `globalWrench(reactions)+globalWrench(applied)=0` in all 6; serialize→parse→solve stiffness stable | PASS |

@@ -83,6 +83,20 @@ test runs 10.0e6 and 10.6e6 psi and reports the band.
 The sideways drift is a sharp check on the geometry. With the lacing all running
 one way it becomes +0.125 in.
 
+Its natural frequencies were measured too (Table 1, p. 14), and p. 8 gives the
+masses: tube 0.1 lbm/in^3, 0.44 lbm for each strut end, 0.8 lbm for each node.
+
+| Mode | Measured, Hz | Their model | Here, 10.0e6 psi | Here, 10.6e6 psi |
+|---|---|---|---|---|
+| 1, bending | 6.79 | 6.77 | 6.72 | 6.86 |
+| 2, bending | 7.00 | 7.02 | 6.97 | 7.12 |
+| 3, twist | 24.84 | 24.41 | 24.25 | 24.83 |
+| 4, second bending | 31.88 | 31.38 | 31.11 | 31.80 |
+| 5, second bending | 33.15 | 32.93 | 32.59 | 33.30 |
+| 6, lengthways | 47.18 | 46.60 | 46.27 | 47.21 |
+
+The mode names are the report's; only the frequencies were compared, not the shapes.
+
 ### NACA TN 872 and TN 953: a stressed-skin box
 
 Levy, McPherson and Ramberg, *Torsion Test of a Monocoque Box*, NACA TN 872,
