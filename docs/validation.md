@@ -37,7 +37,7 @@ are asserted beside the comparisons:
 
 ## Published structures (separate ledger)
 
-Eight decks rebuilt from published reports, six of them load tested, are in
+Ten structures rebuilt from published reports, eight of them load tested, are in
 [`published_structures.md`](published_structures.md), driven by
 `tests/test_published_structures.cpp`.
 

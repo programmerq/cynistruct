@@ -3,9 +3,9 @@
 
 # Published structures
 
-`models/published/` holds eight decks rebuilt from published reports. Six are of
-things that were **built, loaded and measured**: five NASA trusses and one
-riveted aluminium box. The other two are frames another research code solved.
+`models/published/` holds decks of ten published structures. Eight are of
+things that were **built, loaded and measured**: five NASA trusses, two
+NACA boxes and a NACA stiffened panel. The other two are frames another research code solved.
 
 ```bash
 make test ARGS=published_structures            # compare with the printed results
@@ -29,6 +29,8 @@ what had to be supplied here. Nothing was adjusted to improve agreement.
 | | sideways drift from the lacing | -0.0172 to -0.0180 in, theirs -0.0178 | not reported |
 | NACA TN 872 / 953, monocoque box | twist rate in three bays | within 1.1% | torsional stiffness 10% too high |
 | the same box, skin as sheet | centre-bay skin shear stress | cover 1% low, web 1% high | torsional stiffness 0.4% high |
+| NACA TN 2414, box with posts | buckling moment, extrapolated | 5% above | 7% above |
+| NACA TN 856, stringer panels 7 to 9 | strain at which the sheet buckles, extrapolated | 18% below | tests gave 3.3, 2.5 and 2.0e-4; ours 2.05e-4 |
 | Vieira & Silva, two frames | all displacements, five nodes | every printed digit | no test exists |
 
 The CR-4461 authors report mean errors of 5.7% and 7.61% for their own model
@@ -155,6 +157,48 @@ The first factor is always in the middle bay's outer cover panels:
 - The other bays were left coarse, so this speaks only for the middle one.
 - **The deck as shipped is far too coarse for this.** It reports 778,000 and
   warns `MESH TOO COARSE`.
+
+### NACA TN 2414: a box beam stiffened by posts
+
+Barrett and Seide, *An Experimental Determination of the Critical Bending Moment of
+a Box Beam Stiffened by Posts*, July 1951. Two thick covers, channel webs and 18
+posts, bent until the compression cover buckled. Dimensions from p. 2 and Figure 1.
+
+| Elements per post bay | Buckling moment, million in-lbf |
+|---|---|
+| 4, the deck as shipped | 2.92 |
+| 6 | 2.77 |
+| 8 | 2.72 |
+| extrapolated from the last two | about 2.65 |
+| Report's theory (p. 3) | 2.52 |
+| Measured (p. 3) | 2.47 |
+
+- The cover's middle bays buckle alternately up and down, as the report found. Its
+  theory keeps the cover still at the posts; here it moves there too, by 15 to 40%
+  as much.
+- Steel plates at the ends stand in for the test's end supports. That is a guess.
+- The report saw the covers dish by about their own thickness before buckling. A
+  linear solve has none of that.
+
+### NACA TN 856: sheet and stringers in compression
+
+Levy, McPherson and Ramberg, *Effect of Rivet and Spot-Weld Spacing on the Strength
+of Axially Loaded Sheet-Stringer Panels of 24S-T Aluminum Alloy*, August 1942.
+Panels 7, 8 and 9: 0.025 in sheet with three Z stringers 4 in apart, alike but for
+rivet spacing.
+
+| Elements between stringers | Strain at which the sheet buckles |
+|---|---|
+| 4 | 2.44e-4 |
+| 8, the deck as shipped | 2.14e-4 |
+| 12 | 2.09e-4 |
+| extrapolated from the last two | about 2.05e-4 |
+| Report's theory, edges clamped (Table 5) | 2.5e-4 |
+| Measured, panels 7, 8 and 9 (Table 5) | 3.3, 2.5 and 2.0e-4 |
+
+- The outer bays buckle first here, their outside edge being simply supported. The
+  report's theory clamps every edge, which is most of the difference.
+- The stringer's inertias are worked out from its drawing, not given.
 
 ### Vieira & Silva: two frames from another code
 

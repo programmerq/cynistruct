@@ -46,7 +46,7 @@ deliberate mutations were injected to establish that the suite can actually fail
 ## What passing does NOT mean
 
 **It is not validation.** Most reference cases are idealised textbook frames.
-Six decks are compared with measurements (`docs/published_structures.md`), and
+Eight structures are compared with measurements (`docs/published_structures.md`), and
 they are bolted trusses and an aircraft box. **None is a welded frame or a
 vehicle.**
 

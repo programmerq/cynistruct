@@ -137,13 +137,15 @@ agrees with the energy solution; the rest were not checked against an opened sou
 ### Published structures
 
 Used by [`published_structures.md`](published_structures.md), with page and table
-numbers there. NTRS marks the four NASA and NACA reports "public use permitted".
+numbers there. NTRS marks the six NASA and NACA reports "public use permitted".
 
 | Source | Access |
 |---|---|
 | **Gronet, M. J., Davis, D. A., Kintis, D. H., Brillhart, R. D. & Atkins, E. M.** *Design, Analysis, and Testing of the Phase 1 CSI Evolutionary Model Erectable Truss.* NASA CR-4461 (LMSC/P024859), August 1992. https://ntrs.nasa.gov/citations/19920022856 | **open** |
 | **Sutter, T. R., Wu, K. C., Riutort, K. T., Laufer, J. B. & Phelps, J. E.** *Structural Characterization of a First-Generation Articulated-Truss Joint for Space Crane Application.* NASA TM-4371, May 1992. https://ntrs.nasa.gov/citations/19920015962 | **open** |
 | **Levy, S., McPherson, A. E. & Ramberg, W.** *Torsion Test of a Monocoque Box.* NACA TN 872, November 1942. https://ntrs.nasa.gov/citations/19930081651 | **open** |
+| **Barrett, P. F. & Seide, P.** *An Experimental Determination of the Critical Bending Moment of a Box Beam Stiffened by Posts.* NACA TN 2414, July 1951. https://ntrs.nasa.gov/citations/19930082994 | **open** |
+| **Levy, S., McPherson, A. E. & Ramberg, W.** *Effect of Rivet and Spot-Weld Spacing on the Strength of Axially Loaded Sheet-Stringer Panels of 24S-T Aluminum Alloy.* NACA TN 856, August 1942. https://ntrs.nasa.gov/citations/19930081577 | **open** |
 | **McPherson, A. E., Goldenberg, D. & Zibritosky, G.** *Torsion Test to Failure of a Monocoque Box.* NACA TN 953, October 1944. https://ntrs.nasa.gov/citations/19930081727 | **open** |
 | **Vieira & Silva.** *Elastoplastic analysis of reinforced concrete space frames using the uniaxial and biaxial bending method.* Acta Scientiarum. Technology **45**, e60188. https://doi.org/10.4025/actascitechnol.v45i1.60188. It attributes its frames to Harrison and to Gere & Weaver; neither original was consulted | **open**, CC BY 4.0 |
 
