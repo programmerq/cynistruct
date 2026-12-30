@@ -372,6 +372,13 @@ smallest-nonzero eigenvalue match to full double precision (e.g. free frame
    door on a hinge declares 7). Separate bodies are already counted as
    rigid-body modes.
 
+   **False alarms before 2026-12-30.** Everything was measured against the largest
+   entry of K, usually the turning stiffness (N.mm) of one short stout member. A
+   sound frame of long thin members then showed mechanisms, and so did a joint with
+   0.5% of its member's stiffness (cases I and J). Six breaks were tried on the fix;
+   five turn the tests red. Leaving out the step that makes the null vectors
+   orthonormal again does not.
+
 4. **A detected mechanism can be MASKED under a `floating_ok` verdict** when the
    total zero-energy count does not exceed `expected_rbm`. The mechanism is still
    in `n_mechanisms` and the mode list — consumers must inspect those fields, not
@@ -379,10 +386,10 @@ smallest-nonzero eigenvalue match to full double precision (e.g. free frame
 
 5. **Near-singular cross-check is non-fatal (audit major fix, 2026-07-21).** The
    near-zero eigen count (authoritative) and the zero-pivot inertia count are
-   compared within ONE shared near-zero band (`|x| < kZeroEigRel·λmax`) so they
-   are commensurate. For a genuinely near-singular model a soft-but-real mode has
-   a near-zero eigenvalue while its LDLᵀ pivot is not correspondingly small, so
-   the two counts can still legitimately disagree; the disagreement is **recorded
+   compared, both with every DOF scaled to unit stiffness (since 2026-12-30). A
+   pivot counts as zero below 1e-7 of its DOF's stiffness, where a load case
+   refuses to answer; an eigenvalue below 1e-9 of the largest. A joint in between
+   is soft but real, so the two counts can disagree; the disagreement is **recorded
    as a `spectral_inertia_disagreement` finding** and classification proceeds on
    the eigen count — it never throws (regression test: case I). The eigensolver
    also exposes a `converged` / `off_norm` telemetry so a non-converged

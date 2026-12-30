@@ -40,6 +40,8 @@ extend this code, and nothing in this repository refers to it.
   from rounding. It now says nothing buckles.
 - `--frequencies --no-drumming` finds the structure's own modes, its panels carried along
   without vibrating themselves. Every mode now says how much of the mass moves with it.
+- `--diagnose` no longer calls a sound frame of long thin members a mechanism. It compared
+  N/mm with N.mm; each direction is now judged against its own stiffness.
 - `experiments/plate_holes.py` compares all 40 plates of NASA TP-3007 with their measured
   stiffness, and a closed form for a small hole is now a test. The gap lies in the tests.
 - `experiments/skins.py`: the invented shapes in other skins of the same mass.

@@ -280,8 +280,8 @@ int main() {
 
   // ---- Case I: NEAR-SINGULAR near-mechanism -> classify, never throw ---------
   // Regression guard for the spectral/inertia cross-check contract. The hinge of
-  // Case G is given a TINY-but-nonzero rotational stiffness (krz = 1000 N.mm/rad,
-  // ~1e-7 of the member's own EIz/L), a soft-but-real near-mechanism. Its mode
+  // Case G is given a TINY-but-nonzero rotational stiffness (krz = 0.2 N.mm/rad,
+  // 1e-8 of the member's own EIz/L; it was 1000, 5e-5, until 2026-12-30), a soft-but-real near-mechanism. Its mode
   // has a near-zero EIGENVALUE (counted by the |lambda| < kZeroEigRel*lamMax test)
   // while its LDL^T PIVOT is NOT correspondingly small — so the near-zero eigen
   // count (7) and the zero-pivot count (6) legitimately disagree. Under the OLD
@@ -298,7 +298,7 @@ int main() {
     m.materials = {alloy()};
     Member ab; ab.id = 0; ab.fromNode = 0; ab.toNode = 1; ab.section = 0; ab.material = 0;
     Member bc; bc.id = 1; bc.fromNode = 1; bc.toNode = 2; bc.section = 0; bc.material = 0;
-    MemberJoint j; j.end1.krz = 1000.0;  // soft (not released) z-bending at BC's B-end
+    MemberJoint j; j.end1.krz = 0.2;  // soft (not released) z-bending at BC's B-end
     bc.joint = j;
     m.members = {ab, bc};
 
@@ -311,12 +311,6 @@ int main() {
     }
     check_true(!threw, "I: diagnose() classifies a near-singular deck WITHOUT throwing");
 
-    // The disagreement is recorded as a non-fatal validation finding, not hidden.
-    int disagree = 0;
-    for (const auto& v : r.validation)
-      if (v.kind == "spectral_inertia_disagreement" && v.severity == "error") ++disagree;
-    check_true(disagree == 1, "I: near-zero modal-count vs pivot-inertia disagreement is recorded");
-
     // Classification still proceeds on the authoritative eigen count (not the -1
     // sentinel): 6 rigid-body modes + the 1 soft near-mechanism.
     check_true(r.n_rigid_body_modes == 6, "I: 6 rigid-body modes (eigen-based, computed)");
@@ -324,6 +318,87 @@ int main() {
     check_true(r.n_rigid_body_modes + r.n_mechanisms == 7,
                "I: proceeds on the eigen null count (7), the authoritative modal count");
     check_true(r.verdict == Verdict::Mechanism, "I: verdict Mechanism (soft internal defect)");
+
+    // Ten times stiffer, it has a pivot the solver would refuse and an eigenvalue above
+    // the zero line. The disagreement is recorded as a non-fatal finding, not hidden.
+    m.members[1].joint->end1.krz = 2.0;
+    r = lp::diag::diagnose(m, nullptr, nullptr);
+    int disagree = 0;
+    for (const auto& v : r.validation)
+      if (v.kind == "spectral_inertia_disagreement" && v.severity == "error") ++disagree;
+    check_true(disagree == 1, "I: near-zero modal-count vs pivot-inertia disagreement is recorded");
+    check_true(r.n_zero_pivots == 7 && r.n_rigid_body_modes == 6, "I: by seven pivots and six modes");
+    // Held, it is no support problem: nothing rigid is free.
+    Model held = m;
+    BoundaryCondition fix; fix.node = 0; fix.fixed = {true, true, true, true, true, true};
+    held.bcs = {fix};
+    r = lp::diag::diagnose(held, nullptr, nullptr);
+    check_true(r.verdict == Verdict::Mechanism, "I: held, verdict mechanism");
+
+    // The same hinge at 0.5% of the member's stiffness is a soft joint, not a
+    // missing one. Judged against the largest raw stiffness it read as a mechanism.
+    m.members[1].joint->end1.krz = 1.0e5;
+    r = lp::diag::diagnose(m, nullptr, nullptr);
+    check_true(r.n_rigid_body_modes == 6 && r.n_mechanisms == 0, "I: a soft joint is not a mechanism");
+    check_true(r.verdict == Verdict::FloatingOk, "I: soft joint, verdict floating_ok");
+  }
+
+  // ---- Case J: STIFF STUB on a slender frame -> not a mechanism --------------
+  // A short thick stub turns with a stiffness of 4 EI / L, 1e10 times what it takes to
+  // bend the long thin members it joins. Those bend; nothing here is loose. Free,
+  // then held at one end, then with a real hinge, which must still be found.
+  {
+    Model m;
+    m.nodes = {{0, 0, 0, 0}, {1, 60, 0, 0}, {2, 2060, 0, 0}, {3, 4060, 0, 0}};
+    Section stub = beamSection(), thin = beamSection();
+    stub.A = 5000, stub.Iy = stub.Iz = 5e5, stub.J = 1e6;
+    thin.id = 1, thin.A = 300, thin.Iy = 1e5, thin.Iz = 1e4, thin.J = 1e4;
+    m.sections = {stub, thin};
+    m.materials = {alloy()};
+    for (int k = 0; k < 3; ++k) {
+      Member mem; mem.id = k; mem.fromNode = k; mem.toNode = k + 1; mem.section = k ? 1 : 0; mem.material = 0;
+      m.members.push_back(mem);
+    }
+    lp::diag::DiagnosticsReport r = lp::diag::diagnose(m, nullptr, nullptr);
+    check_true(r.n_rigid_body_modes == 6 && r.n_mechanisms == 0, "J: free, six rigid motions and nothing loose");
+    check_true(r.verdict == Verdict::FloatingOk, "J: free, verdict floating_ok");
+    check_true(r.n_zero_pivots == 6 && r.zero_stiffness_dofs.empty(), "J: free, six zero pivots, no dead DOF");
+
+    Model held = m;
+    BoundaryCondition bc; bc.node = 0; bc.fixed = {true, true, true, true, true, true};
+    held.bcs = {bc};
+    NodalLoad ld; ld.node = 3; ld.Fz = -1.0;
+    held.loads = {ld};
+    r = lp::diag::diagnose(held, nullptr, nullptr);
+    check_true(r.verdict == Verdict::WellPosed && r.n_zero_pivots == 0, "J: held at one end, well posed");
+    check_true(r.validation.empty(), "J: and its tip load is not lost");
+    // The first DOF has nothing before it, so its pivot is its stiffness in K, N/mm.
+    check_rel(r.pivots.at(0).value, 68000.0 * (5000.0 / 60 + 300.0 / 2000), 1e-9, "J: pivots are in the units of K");
+
+    // A wire pinned at both ends pulls with 1 N/mm: little, but not a dead direction.
+    Model wired = m;
+    wired.nodes.push_back({4, 6060, 0, 0});
+    Section wire = thin; wire.id = 2, wire.A = 0.03;
+    wired.sections.push_back(wire);
+    Member w; w.id = 3; w.fromNode = 3; w.toNode = 4; w.section = 2; w.material = 0;
+    MemberJoint pins;
+    pins.end1.kry = pins.end1.krz = pins.end2.krx = pins.end2.kry = pins.end2.krz = 0.0;
+    w.joint = pins;
+    wired.members.push_back(w);
+    r = lp::diag::diagnose(wired, nullptr, nullptr);
+    bool along = false, across = false;
+    for (const auto& d : r.zero_stiffness_dofs)
+      if (d.node == "4") along = along || d.dof == lp::diag::DofKind::Ux, across = across || d.dof == lp::diag::DofKind::Uy;
+    check_true(across && !along, "J: a pinned wire is dead across, not along");
+
+    Model hinged = m;
+    MemberJoint j; j.end1.krz = 0.0;
+    hinged.members[2].joint = j;
+    r = lp::diag::diagnose(hinged, nullptr, nullptr);
+    check_true(r.n_rigid_body_modes == 6 && r.n_mechanisms == 1, "J: a real hinge is still found beside the stub");
+    check_true(r.verdict == Verdict::Mechanism, "J: hinged, verdict mechanism");
+    check_true(!r.zero_energy_modes.empty() && !r.zero_energy_modes[0].is_rigid_body &&
+                   std::fabs(r.zero_energy_modes[0].eigenvalue) < 1e-6, "J: and its shape stores no energy");
   }
 
   // ==========================================================================
