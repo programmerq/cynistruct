@@ -21,6 +21,9 @@
 // 284-295, doi:10.1145/355841.355845. On a frame that is long in one
 // direction the envelope becomes a band a few nodes wide.
 //
+// @design 2026-12-30 — eight rows are reduced together (reduce()); same arithmetic,
+// summed in a different order.
+//
 // The pivot test is the dense LDLT's (linalg.hpp): a pivot at or below
 // 1e-12 x |A_ii| is not positive definite and throws, so a mechanism fails
 // as loudly here as it did there.
@@ -76,24 +79,10 @@ class Skyline {
   }
 
   // In-place LDL^T: strictly-lower entries become L, the diagonal becomes D.
-  // Row-oriented Crout form; w holds L(i,k) D(k) for the row being reduced.
   void factor(double spd_pivot_tol = 1e-12) {
-    const std::size_t n = size();
-    std::vector<double> w(n, 0.0);
-    for (std::size_t i = 0; i < n; ++i) {
-      const std::size_t fi = first_[i];
-      for (std::size_t j = fi; j < i; ++j) {
-        double s = at(i, j);
-        const std::size_t k0 = std::max(fi, first_[j]);
-        for (std::size_t k = k0; k < j; ++k) s -= w[k] * at(j, k);
-        w[j] = s;
-        at(i, j) = s / at(j, j);
-      }
-      const double aii = at(i, i);
-      double d = aii;
-      for (std::size_t k = fi; k < i; ++k) d -= w[k] * at(i, k);
+    reduce([&](std::size_t i, double aii, double d) {
       const double floor = spd_pivot_tol * (std::fabs(aii) > 0.0 ? std::fabs(aii) : 1.0);
-      if (d <= floor)
+      if (!(d > floor))
         throw std::runtime_error(
             "LDLT: matrix is not positive definite (non-positive pivot at "
             "index " +
@@ -104,8 +93,8 @@ class Skyline {
         maxRatio_ = std::fabs(aii) / d;
         maxRatioRow_ = i;
       }
-      at(i, i) = d;
-    }
+      return d;
+    });
     factored_ = true;
   }
 
@@ -113,24 +102,13 @@ class Skyline {
   // many pivots are negative, which is how many eigenvalues are (Sylvester's law
   // of inertia). No pivoting, so only for counting, not for solving.
   std::size_t countNegative() {
-    const std::size_t n = size();
-    std::vector<double> w(n, 0.0);
     std::size_t negative = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-      const std::size_t fi = first_[i];
-      double d = at(i, i);
-      const double scale = std::fabs(d) > 0.0 ? std::fabs(d) : 1.0;
-      for (std::size_t j = fi; j < i; ++j) {
-        double s = at(i, j);
-        for (std::size_t k = std::max(fi, first_[j]); k < j; ++k) s -= w[k] * at(j, k);
-        w[j] = s;
-        at(i, j) = s / at(j, j);
-        d -= s * at(i, j);
-      }
+    reduce([&](std::size_t, double aii, double d) {
+      const double scale = std::fabs(aii) > 0.0 ? std::fabs(aii) : 1.0;
       if (std::fabs(d) < 1e-14 * scale) d = 1e-14 * scale;
       negative += d < 0.0;
-      at(i, i) = d;
-    }
+      return d;
+    });
     return negative;
   }
 
@@ -158,6 +136,49 @@ class Skyline {
   }
 
  private:
+  // Sum of a[k] b[k], in eight running sums the compiler can keep in vector registers.
+  static double dot(const double* a, const double* b, std::size_t n) {
+    double part[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    std::size_t k = 0;
+    for (; k + 8 <= n; k += 8)
+      for (std::size_t l = 0; l < 8; ++l) part[l] += a[k + l] * b[k + l];
+    double s = 0.0;
+    for (; k < n; ++k) s += a[k] * b[k];
+    for (double v : part) s += v;
+    return s;
+  }
+
+  // Row-oriented Crout elimination; w holds L(i,k) D(k) for each row being reduced.
+  // Eight rows go against the finished ones together, so a finished row is read from
+  // memory once for the eight. pivot(i, A_ii, d) returns the D_i to keep, or throws.
+  template <class Pivot>
+  void reduce(Pivot pivot) {
+    constexpr std::size_t kRows = 8;
+    const std::size_t n = size();
+    std::vector<double> w(kRows * n, 0.0);
+    const auto eliminate = [&](std::size_t i, std::size_t j, double* wi) {
+      const std::size_t k0 = std::max(first_[i], first_[j]);
+      const double s = at(i, j) - (k0 < j ? dot(wi + k0, &at(j, k0), j - k0) : 0.0);
+      wi[j] = s;
+      at(i, j) = s / at(j, j);
+    };
+    for (std::size_t top = 0; top < n; top += kRows) {
+      const std::size_t end = std::min(n, top + kRows);
+      std::size_t lo = top;
+      for (std::size_t i = top; i < end; ++i) lo = std::min(lo, first_[i]);
+      for (std::size_t j = lo; j < top; ++j)
+        for (std::size_t i = top; i < end; ++i)
+          if (j >= first_[i]) eliminate(i, j, &w[(i - top) * n]);
+      for (std::size_t i = top; i < end; ++i) {
+        double* wi = &w[(i - top) * n];
+        for (std::size_t j = std::max(top, first_[i]); j < i; ++j) eliminate(i, j, wi);
+        const double aii = at(i, i);
+        const std::size_t fi = first_[i];
+        at(i, i) = pivot(i, aii, aii - (fi < i ? dot(wi + fi, &at(i, fi), i - fi) : 0.0));
+      }
+    }
+  }
+
   std::vector<std::size_t> first_;
   std::vector<std::size_t> start_;
   std::vector<double> val_;
