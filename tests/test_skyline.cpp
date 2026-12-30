@@ -5,8 +5,9 @@
 // support-frame T, partition, dense LDL^T (linalg.hpp). Nothing on that side
 // touches skyline.hpp or the reverse Cuthill-McKee numbering.
 //
-//   (A) Skyline factor + solve equals the dense LDLT on a random SPD matrix
-//       with a ragged envelope;
+//   (A) Skyline factor + solve equals the dense LDLT on random SPD matrices
+//       with a ragged envelope, at sizes and bandwidths either side of the
+//       eight rows the factor takes at a time;
 //   (B) refusals: an entry outside the envelope, a singular matrix (the dense
 //       path's message), a solve before the factor;
 //   (C) reverse Cuthill-McKee is a permutation, and on a scrambled grid it
@@ -30,6 +31,12 @@
 // (the tip is 2 % short: eliminating a long cantilever from the root loses
 // it to cancellation); with the support anchor ignored, the tip-first (E)
 // row fails the same way.
+//
+// DEMONSTRATED FAILING (2026-12-30), for the eight-row factor: rows of one group not
+// reduced against each other; the inner sum started at first[j]; the last few terms
+// of a sum dropped; the group's start column taken from its first row only; the
+// group's rows sharing one work array. Each aborts the run on a false "not positive
+// definite".
 //
 // @inferred 2026-10-18 — the dense path eliminated in node-list order, so a
 // long cantilever listed root first lost the same 2 % there; the dense LDL^T
@@ -149,33 +156,37 @@ int main() {
   std::uniform_real_distribution<double> uni(-1.0, 1.0);
 
   // (A) random SPD matrix with a ragged envelope: A = B B^T + n I, B lower
-  // with random bandwidth per row, so A's profile is ragged.
-  {
-    const std::size_t n = 60;
-    std::vector<std::size_t> firstB(n);
-    for (std::size_t i = 0; i < n; ++i)
-      firstB[i] = i - std::min<std::size_t>(i, static_cast<std::size_t>(rng() % 9));
-    Matrix B(n, n, 0.0);
-    for (std::size_t i = 0; i < n; ++i)
-      for (std::size_t j = firstB[i]; j <= i; ++j) B(i, j) = uni(rng);
-    Matrix A = B * B.transpose();
-    for (std::size_t i = 0; i < n; ++i) A(i, i) += static_cast<double>(n);
-    std::vector<std::size_t> first(n);
-    for (std::size_t i = 0; i < n; ++i) {
-      first[i] = i;
-      for (std::size_t j = 0; j < i; ++j)
-        if (A(i, j) != 0.0) { first[i] = j; break; }
+  // with random bandwidth per row, so A's profile is ragged. The factor takes
+  // eight rows at a time, so the sizes sit on both sides of a multiple of
+  // eight, and the bandwidths both inside one group of rows and across several.
+  for (std::size_t n : {1, 7, 8, 9, 60, 131})
+    for (std::size_t band : {3, 9, 40}) {
+      std::vector<std::size_t> firstB(n);
+      for (std::size_t i = 0; i < n; ++i)
+        firstB[i] = i - std::min<std::size_t>(i, static_cast<std::size_t>(rng() % band));
+      Matrix B(n, n, 0.0);
+      for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = firstB[i]; j <= i; ++j) B(i, j) = uni(rng);
+      Matrix A = B * B.transpose();
+      for (std::size_t i = 0; i < n; ++i) A(i, i) += static_cast<double>(n);
+      std::vector<std::size_t> first(n);
+      std::size_t inside = 0;
+      for (std::size_t i = 0; i < n; ++i) {
+        first[i] = i;
+        for (std::size_t j = 0; j < i; ++j)
+          if (A(i, j) != 0.0) { first[i] = j; break; }
+        inside += i - first[i] + 1;
+      }
+      Skyline S(first);
+      for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = first[i]; j <= i; ++j) S.add(i, j, A(i, j));
+      S.factor();
+      Vector b(n);
+      for (double& v : b) v = uni(rng);
+      const std::string at = " (n = " + std::to_string(n) + ", band " + std::to_string(band) + ")";
+      check_near(relDiff(S.solve(b), solve_spd(A, b)), 0.0, 1e-12, "(A) skyline solve == dense LDLT" + at);
+      check_true(S.stored() == inside, "(A) nothing outside the envelope is stored" + at);
     }
-    Skyline S(first);
-    for (std::size_t i = 0; i < n; ++i)
-      for (std::size_t j = first[i]; j <= i; ++j) S.add(i, j, A(i, j));
-    S.factor();
-    Vector b(n);
-    for (double& v : b) v = uni(rng);
-    check_near(relDiff(S.solve(b), solve_spd(A, b)), 0.0, 1e-12,
-               "(A) skyline solve == dense LDLT");
-    check_true(S.stored() < n * (n + 1) / 2, "(A) the envelope is narrower than the triangle");
-  }
 
   // (B) refusals.
   {

@@ -3,6 +3,19 @@
 What was learned by running things, failures included. Newest first. Each entry
 says how to repeat it. The shapes are invented; none is a real structure.
 
+## 2026-12-30: where the time goes in a large sheet solve
+
+Nearly all of it is in factoring the stiffness matrix, and most of that was waiting for memory:
+every row read the whole finished part again.
+
+- Taking eight rows per pass, with sums the compiler can run in vector registers, cut the
+  NACA TN 872 box at three times its mesh (9,162 nodes) from 13.6 s to 4.9 s.
+- Movements agree with the old order of summing to 2e-9 of the largest.
+- To repeat: multiply every `mesh:` in `models/published/naca_tn872_monocoque_box_sheet.yaml`
+  by 3 and time `--solve` before and after this change.
+- Memory is now the limit. A sheet structure of 40,000 nodes needs 4.6 GB, which only a
+  better ordering will cut.
+
 ## 2026-12-30: a sound frame that `--diagnose` called loose
 
 A frame of about 100 nodes was reported with eight mechanisms. It has none: `--frequencies`
