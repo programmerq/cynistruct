@@ -184,7 +184,9 @@ inline EigenModes lowestModes(const System& sys, const std::vector<Matrix>& g, s
     out.modes.push_back(std::move(mode));
   }
 
-  // Count what lies below the last one found, less a hair.
+  // Count what lies below the last one found, less a hair. The first factor goes
+  // first, as a second one beside it can be too much for memory.
+  K = Skyline(std::vector<std::size_t>{});
   if (!out.modes.empty()) {
     const double span = (1 / mu.back()) * (1 - 1e-5);
     std::size_t found = 0;
@@ -196,7 +198,11 @@ inline EigenModes lowestModes(const System& sys, const std::vector<Matrix>& g, s
 }
 
 // A model without its loads, its members cut up so that they can bow between
-// their ends. A member in a sheet's mesh, or a tapered one, stays whole.
+// their ends. A member in a sheet's mesh, or a tapered one, stays whole. So does a
+// stub: pinned at both ends, one shorter than ten radii of gyration bows at
+// pi^2 E / (L/r)^2, a tenth of E or more, and every structural metal yields far
+// below that. Joints between sheets are thousands of stubs.
+// @design 2026-12-30
 struct CutModel {
   Model model;
   std::vector<MemberId> parent;             // piece -> index in the original members
@@ -226,9 +232,13 @@ inline CutModel cutMembers(const Model& m, int pieces) {
     const Member& mem = m.members[i];
     const bool tapered = mem.sectionEnd.has_value();
     out.taperedMembers += tapered;
-    const bool whole = tapered || meshed.count({std::min(mem.fromNode, mem.toNode), std::max(mem.fromNode, mem.toNode)});
-    const int n = whole ? 1 : pieces;
     const Node a = findNode(m, mem.fromNode), b = findNode(m, mem.toNode);
+    const Section& sec = findSection(m, mem.section);
+    constexpr double kStub = 10;
+    const double L2 = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z);
+    const bool stub = L2 * sec.A < kStub * kStub * std::min(sec.Iy, sec.Iz);
+    const bool whole = tapered || stub || meshed.count({std::min(mem.fromNode, mem.toNode), std::max(mem.fromNode, mem.toNode)});
+    const int n = whole ? 1 : pieces;
     NodeId from = mem.fromNode;
     for (int k = 0; k < n; ++k) {
       Member p = mem;

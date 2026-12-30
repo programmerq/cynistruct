@@ -4,7 +4,10 @@
 //       angle on a skew support, sprung and hinged ends, load along the length,
 //       twisting
 //   (B) plates against the textbook coefficients, on two meshes; sheet columns
-//   (C) the count of missed modes, tension, scaling, refusals, wording
+//   (C) the count of missed modes, tension, scaling, refusals, stubs left whole,
+//       wording
+// Shown failing 2026-12-30: with no stub rule, and with the larger radius of gyration
+// in it, one stub check each.
 // Plate rows are what the element gives, held to 0.003: a coarse mesh reads high.
 //
 // @design 2026-12-27
@@ -232,6 +235,12 @@ int main() {
     bool threw = false;
     try { buckle(m, solve(m), 0); } catch (const std::exception&) { threw = true; }
     check_true(threw, "zero modes refused");
+  }
+  {
+    // Stubs stay whole: under ten radii of gyration, the smaller one. Here that is 1.
+    auto pieces = [](double len) { return cutMembers(column({1, 0, 0}, len, 1000, 100, 1500, true, true, false), 4).model.members.size(); };
+    check_true(pieces(9.9) == 1, "a stub is not cut up");
+    check_true(pieces(10.1) == 4, "a longer member is, judged on its weak side");
   }
   {
     // countNegative against the eigenvalues, on a matrix with some of each.
