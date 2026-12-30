@@ -32,6 +32,7 @@ using SectionId = int;
 using MaterialId = int;
 using MemberId = int;
 using ShellId = int;
+using LaminateId = int;
 
 // A joint in space. (x,y,z) in the model global frame, mm.
 struct Node {
@@ -56,7 +57,13 @@ struct Section {
   std::optional<double> Asz;  // shear area along local z
 };
 
-// Isotropic linear-elastic material. E,G in MPa; nu dimensionless.
+// What a layer with a grain has beyond E, nu and G, which are then E1, nu12 and G12:
+// 1 along the fibres, 2 across them in the sheet, 3 through it. MPa.
+struct PlyConstants {
+  double E2 = 0.0, G13 = 0.0, G23 = 0.0;
+};
+
+// Isotropic linear-elastic material, unless `ply` is set. E,G in MPa; nu dimensionless.
 //   G is derived from E and nu when not supplied: G = E / (2(1+nu)).
 //   density — OPTIONAL mass density in tonne/mm^3 (the units.hpp mass unit; e.g.
 //     2700 kg/m^3 = 2.700e-9 tonne/mm^3). Drives structural self-weight in the
@@ -71,6 +78,7 @@ struct Material {
   std::optional<double> G;        // if unset, derived from E, nu
   std::optional<double> density;  // tonne/mm^3 (units.hpp mass contract)
   double alpha = 0.0;             // linear thermal expansion [1/K]; MemberStrain::dT
+  std::optional<PlyConstants> ply = std::nullopt;  // laminate layers only
 
   double shearModulus() const {
     return G.has_value() ? *G : units::shear_modulus(E, nu);
@@ -121,13 +129,31 @@ struct Member {
   std::optional<std::array<double, 3>> offset = std::nullopt;
 };
 
-// A flat four-node sheet of one isotropic material (shell_element.hpp). Nodes go
-// round the edge in order; that order sets the normal by the right hand.
+// One layer of a laminate: its fibres lie at angleDeg from the laminate's 0
+// direction, positive turning about the sheet's normal.
+struct Ply {
+  MaterialId material = 0;
+  double t = 0.0;  // mm
+  double angleDeg = 0.0;
+};
+
+// Layers bonded into one sheet, from its -normal face up (laminate.hpp).
+struct Laminate {
+  LaminateId id = 0;
+  std::vector<Ply> plies;
+};
+
+// A flat four-node sheet (shell_element.hpp), of one isotropic material or of a
+// laminate. Nodes go round the edge in order; that order sets the normal by the
+// right hand. With a laminate, `material` is not read and `t` is its thickness.
 struct Shell {
   ShellId id = 0;
   std::array<NodeId, 4> nodes{};
   double t = 0.0;  // mm
   MaterialId material = 0;
+  std::optional<LaminateId> laminate = std::nullopt;
+  // The laminate's 0 direction, global, laid flat on the sheet; zero = node 1 to 2.
+  std::array<double, 3> direction = {};
 };
 
 // A uniform load on one shell, per unit of its area [MPa]: `pressure` pushes
@@ -249,6 +275,7 @@ struct Model {
   std::vector<LoadCombination> combinations;  // factored case sets — combinations.hpp
   std::vector<Shell> shells = {};             // sheets — shell_element.hpp
   std::vector<ShellLoad> shellLoads = {};
+  std::vector<Laminate> laminates = {};
 };
 
 }  // namespace loadpath

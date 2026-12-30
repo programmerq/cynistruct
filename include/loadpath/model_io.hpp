@@ -19,6 +19,14 @@
 //   units:     {force: N, length: mm, stress: MPa}   # asserted; error if wrong
 //   materials: [ {id, E_MPa, poisson, G_MPa?, yield_MPa?, density_kg_m3?,
 //                 density_tonne_mm3?, alpha_per_K?, ...} ]
+//              # or a layer with a grain, for laminates only: E1_MPa along the
+//              # fibres, E2_MPa across, poisson12, G12_MPa in the sheet, G13_MPa
+//              # and G23_MPa through it. All six are needed.
+//   laminates: [ {id, plies: [ {material, t_mm, angle_deg?} ], repeat?, symmetric?} ]
+//              # OPTIONAL bonded layers, from the -normal face up. repeat: n
+//              # stacks the list n times; symmetric: true then adds its mirror
+//              # image, so [(+-45)6]s is 45, -45 with repeat 6 and symmetric.
+//              # angle_deg turns about the sheet's normal (laminate.hpp).
 //   sections:  [ {id, A_mm2, Iy_mm4, Iz_mm4, J_mm4, Asy_mm2?, Asz_mm2?} ]
 //              # or, in place of the four numbers, a shape in mm:
 //              #   {id, shape: round_tube, D_mm, t_mm}   {.. round_bar, D_mm}
@@ -53,6 +61,9 @@
 //   shells:    [ {id, nodes: [a, b, c, d], t_mm, material} ]
 //              # OPTIONAL flat four-node sheets, nodes round the edge in order;
 //              # that order sets the normal by the right hand (shell_element.hpp).
+//              # laminate: <id> in place of t_mm and material makes it of layers;
+//              # direction: [x, y, z] is then their 0 degrees (global, laid flat
+//              # on the sheet). Left out, it is a to b. Panels take the same two.
 //   panels:    [ {id, corners: [a, b, c, d], mesh: [nx, ny], t_mm, material,
 //                bay_mm?: [along a-b, along a-d]} ]
 //              # OPTIONAL sheets meshed into shells for you: nx elements along
@@ -113,6 +124,7 @@
 #include <vector>
 
 #include "loadpath/joint_library.hpp"
+#include "loadpath/laminate.hpp"
 #include "loadpath/model.hpp"
 #include "loadpath/panel_mesh.hpp"
 #include "loadpath/section_shape.hpp"
@@ -130,6 +142,7 @@ struct ModelDoc {
   std::vector<std::string> nodeLabel;
   std::vector<std::string> sectionLabel;
   std::vector<std::string> materialLabel;
+  std::vector<std::string> laminateLabel;
   std::vector<std::string> memberLabel;
   std::vector<std::string> shellLabel;
   std::vector<Panel> panels;  // sheets the deck gave as `panels:`; not written back
@@ -434,8 +447,18 @@ inline ModelDoc parseModel(const std::string& text,
       const std::string lab = label_of(e.at("id"));
       Material mat;
       mat.id = static_cast<MaterialId>(doc.materialLabel.size());
-      mat.E = req_num(e, "E_MPa", "material '" + lab + "'");
-      mat.nu = req_num(e, "poisson", "material '" + lab + "'");
+      const std::string who = "material '" + lab + "'";
+      if (e.has("E1_MPa")) {
+        for (const char* k : {"E_MPa", "poisson", "G_MPa"})
+          if (e.has(k)) throw std::runtime_error("model_io: " + who + " gives E1_MPa and also " + k);
+        mat.E = req_num(e, "E1_MPa", who);
+        mat.nu = req_num(e, "poisson12", who);
+        mat.G = req_num(e, "G12_MPa", who);
+        mat.ply = PlyConstants{req_num(e, "E2_MPa", who), req_num(e, "G13_MPa", who), req_num(e, "G23_MPa", who)};
+      } else {
+        mat.E = req_num(e, "E_MPa", who);
+        mat.nu = req_num(e, "poisson", who);
+      }
       if (e.has("G_MPa") && e.at("G_MPa").isNumber()) mat.G = e.at("G_MPa").asDouble();
       // Density: prefer the consistent-unit tonne/mm^3 field; else convert the
       // human-friendly kg/m^3 (1 kg/m^3 = 1e-12 tonne/mm^3). @design 2026-07-20.
@@ -454,6 +477,78 @@ inline ModelDoc parseModel(const std::string& text,
       doc.materialYield.push_back(yld);
     }
   }
+
+  // ---- laminates --------------------------------------------------------
+  std::unordered_map<std::string, LaminateId> laminateIx;
+  if (root.has("laminates") && root.at("laminates").isSeq()) {
+    for (const yaml::Node& e : root.at("laminates").seq()) {
+      const std::string lab = label_of(e.at("id")), who = "laminate '" + lab + "'";
+      Laminate l;
+      l.id = static_cast<LaminateId>(doc.laminateLabel.size());
+      if (!e.has("plies") || !e.at("plies").isSeq() || e.at("plies").seq().empty())
+        throw std::runtime_error("model_io: " + who + " needs plies: [{material, t_mm, angle_deg}, ...]");
+      std::vector<Ply> once;
+      for (const yaml::Node& pe : e.at("plies").seq()) {
+        const std::string ml = label_of(pe.at("material"));
+        auto mi = matIx.find(ml);
+        if (mi == matIx.end())
+          throw std::runtime_error("model_io: " + who + " references unknown material '" + ml + "'");
+        once.push_back({mi->second, req_num(pe, "t_mm", who), pe.num("angle_deg", 0.0)});
+      }
+      long long repeat = 1;
+      if (e.has("repeat")) {
+        if (!e.at("repeat").isInt() || e.at("repeat").asInt() < 1 || e.at("repeat").asInt() > 1000)
+          throw std::runtime_error("model_io: " + who + " repeat must be a whole number from 1 to 1000");
+        repeat = e.at("repeat").asInt();
+      }
+      for (long long k = 0; k < repeat; ++k) l.plies.insert(l.plies.end(), once.begin(), once.end());
+      if (e.has("symmetric") && e.at("symmetric").asBool()) {
+        const std::vector<Ply> half = l.plies;
+        l.plies.insert(l.plies.end(), half.rbegin(), half.rend());
+      }
+      try {
+        laminateStiffness(doc.model, l);
+      } catch (const std::exception& err) {
+        throw std::runtime_error("model_io: " + who + ": " + err.what());
+      }
+      if (!laminateIx.emplace(lab, l.id).second)
+        throw std::runtime_error("model_io: " + who + " defined twice");
+      doc.model.laminates.push_back(l);
+      doc.laminateLabel.push_back(lab);
+    }
+  }
+  // What a shell or panel is made of: a material and thickness, or a laminate.
+  auto sheetOf = [&](const yaml::Node& e, const std::string& who) {
+    Shell sh;
+    if (!e.has("laminate")) {
+      if (e.has("direction")) throw std::runtime_error("model_io: " + who + " has a direction but no laminate");
+      sh.t = req_num(e, "t_mm", who);
+      const std::string ml = label_of(e.at("material"));
+      auto mi = matIx.find(ml);
+      if (mi == matIx.end()) throw std::runtime_error("model_io: " + who + " references unknown material '" + ml + "'");
+      if (doc.model.materials[static_cast<std::size_t>(mi->second)].ply.has_value())
+        throw std::runtime_error("model_io: " + who + ": '" + ml + "' has a grain; give it a laminate of one layer");
+      sh.material = mi->second;
+      return sh;
+    }
+    if (e.has("t_mm") || e.has("material"))
+      throw std::runtime_error("model_io: " + who + " has a laminate, which sets t_mm and material; leave them out");
+    const std::string ll = label_of(e.at("laminate"));
+    auto li = laminateIx.find(ll);
+    if (li == laminateIx.end()) throw std::runtime_error("model_io: " + who + " references unknown laminate '" + ll + "'");
+    sh.laminate = li->second;
+    sh.t = laminateThickness(doc.model.laminates[static_cast<std::size_t>(li->second)]);
+    sh.material = doc.model.laminates[static_cast<std::size_t>(li->second)].plies[0].material;
+    if (e.has("direction")) {
+      const yaml::Node& d = e.at("direction");
+      bool ok = d.isSeq() && d.seq().size() == 3;
+      for (std::size_t i = 0; ok && i < 3; ++i)
+        if ((ok = d.seq()[i].isNumber())) sh.direction[i] = d.seq()[i].asDouble();
+      if (!ok || !(vnorm(sh.direction) > 0))
+        throw std::runtime_error("model_io: " + who + " direction must be [x, y, z], not all zero");
+    }
+    return sh;
+  };
 
   // ---- sections ---------------------------------------------------------
   if (root.has("sections") && root.at("sections").isSeq()) {
@@ -555,11 +650,13 @@ inline ModelDoc parseModel(const std::string& text,
           throw std::runtime_error("model_io: " + who + " needs bay_mm: [along a-b, along a-d], both above zero");
         p.bay = {bay.seq()[0].asDouble(), bay.seq()[1].asDouble()};
       }
-      auto mi = matIx.find(label_of(e.at("material")));
-      if (mi == matIx.end())
-        throw std::runtime_error("model_io: " + who + " references unknown material '" +
-                                 label_of(e.at("material")) + "'");
-      meshPanel(doc.model, p, req_num(e, "t_mm", who), mi->second, names, panelEdges,
+      Shell sheet = sheetOf(e, who);
+      if (sheet.laminate.has_value() && vnorm(sheet.direction) == 0) {
+        const Node &a = doc.model.nodes[static_cast<std::size_t>(p.corners[0])],
+                   &b = doc.model.nodes[static_cast<std::size_t>(p.corners[1])];
+        sheet.direction = {b.x - a.x, b.y - a.y, b.z - a.z};
+      }
+      meshPanel(doc.model, p, sheet, names, panelEdges,
                 [&](Node n, const std::string& lab) {
                   n.id = static_cast<NodeId>(doc.nodeLabel.size());
                   if (!nodeIx.emplace(lab, n.id).second)
@@ -602,6 +699,8 @@ inline ModelDoc parseModel(const std::string& text,
       if (mi == matIx.end())
         throw std::runtime_error("model_io: member '" + lab +
                                  "' references unknown material '" + ml + "'");
+      if (doc.model.materials[static_cast<std::size_t>(mi->second)].ply.has_value())
+        throw std::runtime_error("model_io: member '" + lab + "': '" + ml + "' has a grain, and is for laminates only");
       mem.section = si->second;
       mem.material = mi->second;
       if (e.has("roll_deg") && e.at("roll_deg").isNumber())
@@ -701,17 +800,11 @@ inline ModelDoc parseModel(const std::string& text,
   if (root.has("shells") && root.at("shells").isSeq()) {
     for (const yaml::Node& e : root.at("shells").seq()) {
       const std::string lab = label_of(e.at("id")), who = "shell '" + lab + "'";
-      Shell sh;
+      Shell sh = sheetOf(e, who);
       sh.id = static_cast<ShellId>(doc.shellLabel.size());
       if (!e.has("nodes") || !e.at("nodes").isSeq() || e.at("nodes").seq().size() != 4)
         throw std::runtime_error("model_io: " + who + " needs nodes: [a, b, c, d]");
       for (std::size_t i = 0; i < 4; ++i) sh.nodes[i] = resolveNode(e.at("nodes").seq()[i], who);
-      sh.t = req_num(e, "t_mm", who);
-      auto mi = matIx.find(label_of(e.at("material")));
-      if (mi == matIx.end())
-        throw std::runtime_error("model_io: " + who + " references unknown material '" +
-                                 label_of(e.at("material")) + "'");
-      sh.material = mi->second;
       if (!shellIx.emplace(lab, sh.id).second)
         throw std::runtime_error("model_io: " + who + " defined twice");
       doc.model.shells.push_back(sh);
@@ -1037,15 +1130,30 @@ inline std::string serializeModel(const ModelDoc& doc) {
   o << "materials:\n";
   for (const Material& mat : m.materials) {
     o << "  - id: " << doc.materialLabel[mat.id] << "\n";
-    o << "    E_MPa: " << fnum(mat.E) << "\n";
-    o << "    poisson: " << fnum(mat.nu) << "\n";
-    if (mat.G.has_value()) o << "    G_MPa: " << fnum(*mat.G) << "\n";
+    if (mat.ply.has_value()) {
+      o << "    E1_MPa: " << fnum(mat.E) << "\n    E2_MPa: " << fnum(mat.ply->E2) << "\n    poisson12: " << fnum(mat.nu)
+        << "\n    G12_MPa: " << fnum(mat.shearModulus()) << "\n    G13_MPa: " << fnum(mat.ply->G13)
+        << "\n    G23_MPa: " << fnum(mat.ply->G23) << "\n";
+    } else {
+      o << "    E_MPa: " << fnum(mat.E) << "\n";
+      o << "    poisson: " << fnum(mat.nu) << "\n";
+    }
+    if (!mat.ply.has_value() && mat.G.has_value()) o << "    G_MPa: " << fnum(*mat.G) << "\n";
     if (mat.density.has_value())
       o << "    density_tonne_mm3: " << fnum(*mat.density) << "\n";
     if (mat.alpha != 0.0) o << "    alpha_per_K: " << fnum(mat.alpha) << "\n";
     if (mat.id < static_cast<int>(doc.materialYield.size()) &&
         doc.materialYield[mat.id] > 0.0)
       o << "    yield_MPa: " << fnum(doc.materialYield[mat.id]) << "\n";
+  }
+  if (!m.laminates.empty()) {
+    o << "\nlaminates:\n";
+    for (const Laminate& l : m.laminates) {
+      o << "  - id: " << doc.laminateLabel[static_cast<std::size_t>(l.id)] << "\n    plies:\n";
+      for (const Ply& p : l.plies)
+        o << "      - {material: " << doc.materialLabel[static_cast<std::size_t>(p.material)] << ", t_mm: " << fnum(p.t)
+          << ", angle_deg: " << fnum(p.angleDeg) << "}\n";
+    }
   }
   o << "\nsections:\n";
   for (const Section& s : m.sections) {
@@ -1122,6 +1230,14 @@ inline std::string serializeModel(const ModelDoc& doc) {
     for (const Shell& sh : m.shells) {
       o << "  - {id: " << doc.shellLabel[sh.id] << ", nodes: [";
       for (std::size_t i = 0; i < 4; ++i) o << (i ? ", " : "") << doc.nodeLabel[sh.nodes[i]];
+      if (sh.laminate.has_value()) {
+        o << "], laminate: " << doc.laminateLabel[static_cast<std::size_t>(*sh.laminate)];
+        if (vnorm(sh.direction) > 0)
+          o << ", direction: [" << fnum(sh.direction[0]) << ", " << fnum(sh.direction[1]) << ", "
+            << fnum(sh.direction[2]) << "]";
+        o << "}\n";
+        continue;
+      }
       o << "], t_mm: " << fnum(sh.t) << ", material: " << doc.materialLabel[sh.material] << "}\n";
     }
   }

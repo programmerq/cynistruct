@@ -51,11 +51,11 @@ inline std::vector<NodeId> edgeNodes(const PanelEdges& edges, NodeId a, NodeId b
   return n;
 }
 
-// Add the panel's nodes and shells to `m`. `addNode(node, label)` stores a new
+// Add the panel's nodes and shells to `m`, each shell a copy of `sheet`. `addNode(node, label)` stores a new
 // node and returns its id. New nodes are named `<from>-<to>.<k>` along an edge,
 // from the corner given first in the deck, and `<panel>.<i>.<j>` inside.
 template <class AddNode>
-void meshPanel(Model& m, Panel& p, double t, MaterialId material,
+void meshPanel(Model& m, Panel& p, const Shell& sheet,
                const std::array<std::string, 4>& cornerLabels, PanelEdges& edges, AddNode addNode) {
   const std::string who = "panel '" + p.label + "'";
   if (p.nx < 1 || p.ny < 1 || p.nx > 1000 || p.ny > 1000)
@@ -105,8 +105,10 @@ void meshPanel(Model& m, Panel& p, double t, MaterialId material,
   for (std::size_t j = 0; j < ny; ++j)
     for (std::size_t i = 0; i < nx; ++i) {
       const std::size_t o = j * (nx + 1) + i;
-      m.shells.push_back({static_cast<ShellId>(m.shells.size()),
-                          {grid[o], grid[o + 1], grid[o + nx + 2], grid[o + nx + 1]}, t, material});
+      Shell s = sheet;
+      s.id = static_cast<ShellId>(m.shells.size());
+      s.nodes = {grid[o], grid[o + 1], grid[o + nx + 2], grid[o + nx + 1]};
+      m.shells.push_back(s);
     }
 }
 

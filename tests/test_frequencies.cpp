@@ -227,7 +227,7 @@ int main() {
     check_true(v.rigid == 6, "a free sheet has six rigid motions");
     // Rigid motion: the sheet's mass, and its inertia about its own centre line.
     const std::array<Vec3, 4> p = {Vec3{0, 0, 0}, Vec3{200, 0, 0}, Vec3{200, 100, 0}, Vec3{0, 100, 0}};
-    const Matrix q = shellMass(shellGeometry(p), rho, t);
+    const Matrix q = shellMass(shellGeometry(p), {rho * t, rho * t * t * t / 12, true});
     double push = 0, tip = 0;
     const double y[4] = {-50, -50, 50, 50}, own = rho * t * 200 * 100;
     for (std::size_t i = 0; i < 4; ++i)

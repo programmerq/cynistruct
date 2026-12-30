@@ -46,7 +46,7 @@ deliberate mutations injected to prove the test can actually fail:
 
 ### Against structures that were built and tested
 
-`models/published/` rebuilds ten published structures. Eight were load tested,
+`models/published/` rebuilds thirteen published structures. Eleven were load tested,
 and `tests/test_published_structures.cpp` compares each with the printed result:
 
 | Structure | Against the authors' model | Against their measurement |
@@ -57,6 +57,9 @@ and `tests/test_published_structures.cpp` compares each with the printed result:
 | NACA TN 872 / 953, riveted monocoque box in torsion, skin as crossed diagonals | within 1.1% | 10% too stiff |
 | NACA TN 2414, box stiffened by posts, buckling in bending | 5% above | 7% above |
 | NACA TN 856, stringer panels, sheet buckling in compression | 18% below | inside the spread of three tests |
+| NASA TP-3007, six graphite-epoxy laminates in compression | buckling within 3.3%; stiffness exact | buckling 5% below to 13% above, mean 4% above; with a 3 in hole, mean 2% above |
+| NACA TN 2637, eight sandwich plates in compression | 0.5 to 4% above | within 8%, mean 2% above |
+| NACA TN 2581, ten sandwich plates under pressure | deflection 0.5 to 2.4% less | within 11%, mean 1.5% less |
 | the TN 872 box, skin as sheet | skin shear stress within 2% | within 1%; 7% too soft without its end covers |
 
 The box is the nearest thing found to a unibody test article. It is an aircraft
@@ -69,7 +72,7 @@ Sources, assumptions and blind spots:
 **This solver is verified, not validated.**
 
 The seven textbook cases check the mathematics. The measured ones are bolted
-struts in almost pure axial load, and an aircraft box. **No welded frame and no
+struts in almost pure axial load, aircraft boxes, and flat panels. **No welded frame and no
 vehicle has been compared with a measurement**, so nothing here says how well a
 model of one will match the real thing.
 
@@ -92,7 +95,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (49 tests, a second or so)
+make test                  # build + run the whole suite (50 tests, a second or so)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -320,6 +323,30 @@ Three things to know (`include/loadpath/shell_element.hpp`,
 - Keep element corners near 90 degrees. Tapered ones are far too stiff when bent
   in their own plane.
 
+### Laminates and sandwich panels
+
+A panel or shell can be made of bonded layers instead of one sheet:
+
+```yaml
+materials:
+  - {id: tape, E1_MPa: 130000, E2_MPa: 9000, poisson12: 0.3, G12_MPa: 5000, G13_MPa: 5000, G23_MPa: 3000}
+  - {id: foam, E_MPa: 50, poisson: 0.3}
+laminates:
+  - {id: skin, plies: [{material: tape, t_mm: 0.125, angle_deg: 45}, {material: tape, t_mm: 0.125, angle_deg: -45}, {material: foam, t_mm: 5}], symmetric: true}
+panels:
+  - {id: floor, corners: [a, b, c, d], mesh: [8, 4], laminate: skin, direction: [1, 0, 0]}
+```
+
+- Layers run from the face the normal points away from. `symmetric: true` adds the
+  mirror image, so the core above is 10 mm; `repeat: n` stacks the list first.
+- `direction` is the 0 degrees, laid flat on the sheet. Without it, it is a to b.
+- Any material can be a layer. One with a grain needs all six constants.
+- Reports give the largest stress in each layer, along and across its fibres.
+
+**Stiffness and buckling only.** Nothing judges those stresses: no layer strength,
+peel, core crushing or face wrinkling. The per-panel buckling estimate skips
+laminates, so use `--buckling` (`include/loadpath/laminate.hpp`).
+
 ### Member-end joint springs (`joint:`)
 
 Each member end can carry 6-DOF linear joint springs. A member with no `joint:`
@@ -444,6 +471,7 @@ the most useful thing you can send.
 | `include/loadpath/section_shape.hpp` | section dimensions → stiffness properties and stress factors |
 | `include/loadpath/member_stress.hpp` | peak axial + bending + torsion stress in a member |
 | `include/loadpath/shell_element.hpp` | four-node shell for sheet metal |
+| `include/loadpath/laminate.hpp` | bonded layers → the shell's stiffness; stress in each layer |
 | `include/loadpath/panel_mesh.hpp` | a panel between four nodes → a mesh of shells |
 | `include/loadpath/panel_buckling.hpp` | the load that buckles each panel, estimated |
 | `include/loadpath/buckling.hpp` | the loads that buckle the whole structure, and the shapes |
@@ -452,7 +480,7 @@ the most useful thing you can send.
 | `include/loadpath/case_checks.hpp` | named case points; refusing results that are not answers |
 | `models/2door_generic.yaml` | the demo deck |
 | `models/tube_frame.yaml` | a welded steel tube chassis, original design |
-| `models/published/` | ten published structures, eight of them load tested |
+| `models/published/` | thirteen published structures, eleven of them load tested |
 | `docs/published_structures.md` | those decks: sources, results, assumptions, blind spots |
 | `tools/gen_published_decks.py` | writes them |
 | `docs/findings.md` | what was learned by running things, failures included |

@@ -102,6 +102,26 @@ inline Matrix shellGeometricStiffness(const ShellGeometry& g, const std::array<S
 
 namespace detail_buckling {
 
+// In-plane or axial force smaller than this is rounding, and buckles nothing: a
+// billionth of the largest force of any kind in any element, moments counted as
+// the force they need across the sheet's thickness or along the member. Without
+// it a floor that only bends "buckles" at 1e17 times its load.
+inline double noForce(const Model& m, const Result& r, const std::vector<ShellCache>& shells) {
+  double top = 0;
+  for (const MemberForce& f : r.memberForces) {
+    const Node &a = findNode(m, f.ni), &b = findNode(m, f.nj);
+    const double L = vnorm({b.x - a.x, b.y - a.y, b.z - a.z});
+    for (std::size_t i = 0; i < 12; ++i) top = std::max(top, std::fabs(f.fLocal[i]) / (i % 6 < 3 ? 1 : L));
+  }
+  for (std::size_t i = 0; i < shells.size(); ++i) {
+    const double side = std::sqrt(shells[i].geometry.area), t = m.shells[i].t;
+    for (const ShellResultants& p : r.shellForces[i].at)
+      for (std::size_t k = 0; k < 3; ++k)
+        top = std::max({top, std::fabs(p.N[k]) * side, std::fabs(p.M[k]) / t * side});
+  }
+  return 1e-9 * top;
+}
+
 }  // namespace detail_buckling
 
 // The lowest `count` buckling factors of `m` under its own loads. `r` is
@@ -115,6 +135,7 @@ inline Buckling buckle(const Model& m, const Result& r, std::size_t count = 3, i
   const std::vector<ElementCache> cache = buildElements(c);
   std::vector<ShellCache> shells = buildShells(c, dm);
 
+  const double none = noForce(m, r, shells);
   // Kg element by element, in the same DOFs as the stiffness.
   std::vector<Matrix> g;
   for (std::size_t i = 0; i < cache.size(); ++i) {
@@ -123,12 +144,20 @@ inline Buckling buckle(const Model& m, const Result& r, std::size_t count = 3, i
     const Section& s = findSection(c, mem.section);
     const double L = vnorm({b.x - a.x, b.y - a.y, b.z - a.z});
     const Vector& f = r.memberForces[static_cast<std::size_t>(out.parent[i])].fLocal;
-    auto tension = [&](double at) { return -f[0] * (1 - at) + f[6] * at; };
+    const bool idle = std::max(std::fabs(f[0]), std::fabs(f[6])) <= none;
+    auto tension = [&](double at) { return idle ? 0.0 : -f[0] * (1 - at) + f[6] * at; };
     const Matrix local = beamGeometricStiffness(tension(out.span[i][0]), tension(out.span[i][1]), L, (s.Iy + s.Iz) / s.A);
     g.push_back(globalStiffness(local, cache[i].toBeam * cache[i].T));
   }
-  for (std::size_t i = 0; i < shells.size(); ++i)
-    g.push_back(globalStiffness(shellGeometricStiffness(shells[i].geometry, r.shellForces[i].at), shells[i].T));
+  for (std::size_t i = 0; i < shells.size(); ++i) {
+    std::array<ShellResultants, 4> at = r.shellForces[i].at;
+    double most = 0;
+    for (const ShellResultants& p : at)
+      for (double n : p.N) most = std::max(most, std::fabs(n) * std::sqrt(shells[i].geometry.area));
+    if (most <= none)
+      for (ShellResultants& p : at) p.N = {};
+    g.push_back(globalStiffness(shellGeometricStiffness(shells[i].geometry, at), shells[i].T));
+  }
   const System sys = buildSystem(c, dm, cache, shells);
   for (std::size_t e = 0; e < g.size(); ++e) sys.toFrame(g[e], sys.maps[e]);
 
@@ -156,6 +185,13 @@ inline std::vector<std::string> coarsePanels(const ModelDoc& doc, const Result& 
   return out;
 }
 
+// Panels of a laminate, which have no estimate to hold the mesh against.
+inline std::size_t uncheckedPanels(const ModelDoc& doc) {
+  std::size_t n = 0;
+  for (const Panel& p : doc.panels) n += doc.model.shells[static_cast<std::size_t>(p.first)].laminate.has_value();
+  return n;
+}
+
 inline std::string bucklingText(const ModelDoc& doc, const Result& r, const Buckling& b) {
   std::ostringstream o;
   char s[200];
@@ -174,6 +210,8 @@ inline std::string bucklingText(const ModelDoc& doc, const Result& r, const Buck
   if (!coarse.empty())
     o << "MESH TOO COARSE: " << coarse.size() << " panels, " << coarse[0]
       << " for one, have fewer than 8 elements across and should buckle before the first factor above\n";
+  if (const std::size_t n = uncheckedPanels(doc))
+    o << n << " laminated panels: whether their mesh is fine enough was not checked\n";
   if (b.taperedMembers) o << b.taperedMembers << " tapered members were not cut up, so may read high\n";
   if (!doc.model.shells.empty()) o << "sheets read high on a coarse mesh: refine until the factor settles\n";
   o << "linear and perfect: a real structure buckles at or below these factors\n";
@@ -185,7 +223,8 @@ inline std::string bucklingJson(const ModelDoc& doc, const Result& r, const Buck
   using detail_report::jesc;
   std::ostringstream o;
   o << "{\"schema\":\"loadpath-buckling/1\",\"trustworthy\":" << (b.trustworthy() ? "true" : "false")
-    << ",\"coarse_panels\":" << coarsePanels(doc, r, b).size() << ",\"modes\":[";
+    << ",\"coarse_panels\":" << coarsePanels(doc, r, b).size()
+    << ",\"unchecked_panels\":" << uncheckedPanels(doc) << ",\"modes\":[";
   for (std::size_t k = 0; k < b.modes.size(); ++k) {
     const BucklingMode& m = b.modes[k];
     o << (k ? "," : "") << "{\"factor\":" << jnum(m.factor) << ",\"at\":\"" << jesc(modePlace(doc, b, m.shape))

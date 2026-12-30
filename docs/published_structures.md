@@ -3,9 +3,9 @@
 
 # Published structures
 
-`models/published/` holds decks of ten published structures. Eight are of
-things that were **built, loaded and measured**: five NASA trusses, two
-NACA boxes and a NACA stiffened panel. The other two are frames another research code solved.
+`models/published/` holds decks of thirteen published structures. Eleven are of
+things that were **built, loaded and measured**: five NASA trusses, two NACA boxes, a
+NACA stiffened panel, and three sets of flat composite or sandwich plates. The other two are frames another research code solved.
 
 ```bash
 make test ARGS=published_structures            # compare with the printed results
@@ -31,6 +31,11 @@ what had to be supplied here. Nothing was adjusted to improve agreement.
 | the same box, skin as sheet | centre-bay skin shear stress | cover 1% low, web 1% high | torsional stiffness 0.4% high |
 | NACA TN 2414, box with posts | buckling moment, extrapolated | 5% above | 7% above |
 | NACA TN 856, stringer panels 7 to 9 | strain at which the sheet buckles, extrapolated | 18% below | tests gave 3.3, 2.5 and 2.0e-4; ours 2.05e-4 |
+| NASA TP-3007, six graphite-epoxy laminates | buckling load | 0.2% below to 3.3% above | 5% below to 13% above, mean 4% above |
+| | the same with a 3 in hole | not printed | 5% below to 9% above, mean 2% above |
+| | end stiffness | exact | 4% below to 32% above, mean 10% above |
+| NACA TN 2637, eight sandwich plates | buckling load | 0.5 to 4% above | 6% below to 8% above, mean 2% above |
+| NACA TN 2581, ten sandwich plates | deflection under pressure | 0.5 to 2.4% less | 11% less to 8% more, mean 1.5% less |
 | Vieira & Silva, two frames | all displacements, five nodes | every printed digit | no test exists |
 
 The CR-4461 authors report mean errors of 5.7% and 7.61% for their own model
@@ -214,6 +219,56 @@ rivet spacing.
   report's theory clamps every edge, which is most of the difference.
 - The stringer's inertias are worked out from its drawing, not given.
 
+### NASA TP-3007: graphite-epoxy plates in compression
+
+Nemeth, *Buckling and Postbuckling Behavior of Square Compression-Loaded
+Graphite-Epoxy Plates With Circular Cutouts*, August 1990. Six laminates, 9.5 in
+square between supports and about 0.11 in thick, whole and with a central hole. The
+two decks list all six; the test swaps them in turn. Loads in lbf (Tables 2 to 8).
+
+| Laminate | Ours | Report's analysis | Test | With 3 in hole: ours / test |
+|---|---|---|---|---|
+| all at 0 | 9,390 | 9,272 | 9,256 | 1.09 |
+| all at 90 | 2,555 | 2,473 | 2,292 | 1.09 |
+| 0 and 90 | 6,640 | 6,544 | 6,950 | 0.96 |
+| 30 and -30 | 9,937 | 9,898 | 10,105 | 0.95 |
+| 45 and -45 | 10,935 | 10,962 | 9,651 | 1.07 |
+| 60 and -60 | 5,950 | 5,944 | 5,790 | 0.98 |
+
+- The shipped mesh reads 1 to 3% high; elements half the size close most of the gap to
+  the report's analysis.
+- **The measured end stiffnesses do not all agree with the material.** Whole plates come
+  out up to 32% stiffer here than in the test, yet exactly as the report's own Table 8.
+  Its plain aluminium plate shows the same: 16% less in the test than in Table 8. With
+  the hole, the 0 and 90 laminate is 60% stiffer here. That one was not explained: its
+  measured stiffness drops by a third for a 1 in hole, the others' by under 1% to 27%.
+- Table 8's aluminium figures fit E = 10.0e6 psi, not the 11.0e6 the text gives
+  (inferred by working both back). The aluminium plates were not modelled.
+- The report gives no shear moduli through the thickness. Halving the assumed ones
+  lowers the loads by 0.5 to 1.2%.
+
+### NACA TN 2637: sandwich plates in compression
+
+Seide, February 1952, Table 3: aluminium faces of about 0.013 in on a 0.25 in cellular
+cellulose acetate core. One of each size is compared, eight of the 24. The core is so
+soft in shear that it halves the buckling coefficient of the smallest plates.
+
+- The smallest plate is 4% above the report's theory; the rest are within 1.5%. A
+  separate energy solution of the same equations, run once, gives 637 lbf/in for it.
+  This solver settles at 638 on a fine mesh and the report prints 615, so that entry of
+  its table looks wrong. For three other rows all three agree within 1.3%.
+- **Not compared: the report's balsa-core plates** (Table 2). Its own theory is 12 to 45%
+  above those tests, average 26%, and says no more than that agreement is poor. This
+  solver would miss them by about as much.
+
+### NACA TN 2581: sandwich plates under pressure
+
+Yen, Gunturkun and Pohle, December 1951, Table I: square plates with 0.032 in aluminium
+faces on balsa, all ten rows. The largest misses are the two smallest plates,
+which moved 10 to 11% more in the test. The report puts its own shortfall down
+to the edges: both faces held in the theory, one resting on knife edges in the test.
+Its Tables II and III, other cores, were not used.
+
 ### Vieira & Silva: two frames from another code
 
 Vieira and Silva, *Elastoplastic analysis of reinforced concrete space frames
@@ -234,7 +289,7 @@ textbook answers.
 
 ## Breaking it on purpose
 
-Run 2026-12-24, one change at a time in the generator:
+Run 2026-12-24, and 2026-12-30 for the plates, one change at a time:
 
 | Change | Result |
 |---|---|
@@ -247,6 +302,15 @@ Run 2026-12-24, one change at a time in the generator:
 | TN 872: far end free to warp | fails |
 | TN 872: cover shear stiffness up 5% | fails |
 | TN 872: corner flange area halved | fails |
+| TP-3007: E2 up 20% | fails |
+| TP-3007: one of each pair of skew layers turned the wrong way | fails |
+| TP-3007: laminate not mirrored | fails |
+| TP-3007: loaded ends not clamped | fails |
+| TP-3007, with hole: layers 10% thicker | fails |
+| TN 2637: core 30% stiffer in shear | fails |
+| TN 2637: sides not clamped | fails |
+| TN 2581: core 30% stiffer in shear | fails |
+| TN 2581: pressure up 5% | fails |
 | Vieira & Silva: shear modulus as the paper states it | fails |
 | Vieira & Silva: one member's section turned 90 degrees | fails |
 | Vieira & Silva: strong and weak axes swapped | fails |

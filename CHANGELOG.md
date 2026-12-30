@@ -28,6 +28,20 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-30 — laminates and sandwich panels
+
+- `laminates:` describes bonded layers, and `panels:` and `shells:` take `laminate:`
+  in place of a thickness and material. Materials can have a grain (`E1_MPa` and so on).
+- They count in stiffness, buckling, mass, self-weight and frequencies. Reports and
+  the JSON (`layers`) give the largest stress in each layer. No strength check.
+- Four decks from three published reports: graphite-epoxy plates whole and with a
+  hole, and sandwich plates in compression and under pressure.
+- Fixed: `--buckling` could report a factor near 1e17 for a structure that only bends,
+  from rounding. It now says nothing buckles.
+- `experiments/skins.py`: the invented shapes in other skins of the same mass.
+- For users of the headers: `shellMass()` takes a `SheetMass`, and `meshPanel()` a
+  `Shell` to copy, in place of density, thickness and material.
+
 ## 2026-12-27 — sheet metal
 
 - A four-node shell element: `shells:`, `shell_loads:`, and `panels:`, which mesh

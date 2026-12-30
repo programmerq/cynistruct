@@ -37,7 +37,7 @@ are asserted beside the comparisons:
 
 ## Published structures (separate ledger)
 
-Ten structures rebuilt from published reports, eight of them load tested, are in
+Thirteen structures rebuilt from published reports, eleven of them load tested, are in
 [`published_structures.md`](published_structures.md), driven by
 `tests/test_published_structures.cpp`.
 
@@ -117,6 +117,28 @@ The frequency solve was broken 30 ways on 2026-12-27: each part of the mass, ske
 supports, sprung ends, point masses, units, rigid motions and warnings. Two passed
 at first, and checks were added for them. One still passes: starting from four
 vectors where a free body has six rigid motions, which the count guards.
+
+### Laminates
+
+`test_laminate` checks the layered stiffness against hand formulas, then whole sheets
+against Navier's solution for a supported cross-ply plate whose normals may tilt:
+
+| 16 x 16 elements | Deflection | Buckling | Frequency |
+|---|---|---|---|
+| 0/90/90/0 plate, 400 x 200 x 2 mm | -0.2% | +0.6% | +0.5% |
+| Sandwich, 400 x 300 x 16 mm | +0.2% | +0.4% | +0.3% |
+
+Errors fall fourfold for half the element size. An unsymmetric strip that curls when
+pulled and a skew layer that shears when pulled match their closed forms to 1e-6.
+
+The stiffness in transverse shear assumes that Qx comes only from Mx, along the
+laminate's own axes. For a skew stack the answer therefore depends slightly on which
+way those axes point: 1.5e-5 of the deflection in the test.
+
+Broken on purpose 2026-12-30, 39 ways: layer angles, Poisson's ratios, coupling,
+each part of the shear calculation, the 0 direction, mass, layer stresses, deck input
+and output, and report wording. Eight passed at first. Checks were added for seven; the
+eighth, a layered sheet's resistance to being turned, turns `test_frequencies` red.
 
 ### Breaking the section and stress code on purpose (2026-12-25)
 

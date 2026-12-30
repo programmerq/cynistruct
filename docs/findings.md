@@ -3,6 +3,62 @@
 What was learned by running things, failures included. Newest first. Each entry
 says how to repeat it. The shapes are invented; none is a real structure.
 
+## 2026-12-30: the same shapes in composite and sandwich skins
+
+Repeat with `python3 experiments/skins.py`. Every panel keeps its mass; what it is made
+of changes. A foam core takes a third of that mass. Tubes stay steel. Material figures
+are round numbers for each kind, not a supplier's.
+
+| Crude car body, 97 kg | Panel, mm | Twist, N m/deg | Bend, N/mm | Lowest frequency, Hz | First buckle, bend |
+|---|---|---|---|---|---|
+| Steel sheet | 0.8 | 7,560 | 3,670 | 14 | 0.44 |
+| Aluminium sheet | 2.3 | 7,560 | 3,670 | 40 | 3.7 |
+| Carbon sheet, four directions | 3.9 | 7,650 | 3,690 | 51 | 6.1 |
+| Steel faces on foam | 35 | 9,280 | 3,890 | 66 | 93 |
+| Aluminium faces on foam | 36 | 9,280 | 3,900 | 66 | 96 |
+| Carbon faces on foam | 38 | 9,790 | 3,980 | 67 | 93 |
+
+| Closed box, 62 kg | Panel, mm | Twist, N m/deg | Bend, N/mm | First buckle, bend |
+|---|---|---|---|---|
+| Steel sheet | 1.0 | 87,000 | 18,600 | 0.15 |
+| Aluminium sheet | 2.9 | 84,700 | 18,300 | 1.3 |
+| Carbon sheet, four directions | 4.9 | 104,000 | 22,300 | 2.9 |
+| Steel faces on foam | 44 | 60,200 | 13,100 | 103 |
+| Carbon faces on foam | 47 | 72,200 | 15,700 | 112 |
+
+1. **At equal mass, a new skin material barely stiffens the car body.** Steel to carbon
+   gains 1% in twist and under 1% in bending. The door openings and
+   the tubes round them set the stiffness, not the sheet.
+2. **What it buys is resistance to buckling and drumming.** Plain aluminium sheet of
+   the same mass is nearly three times as thick and buckles at eight times the load.
+3. **A sandwich makes the closed box softer.** Its twist stiffness comes from sheet
+   working in its own plane, and the core takes a third of the mass and gives none of
+   that: 60,000 against 87,000. It was never short of stiffness, only of stability.
+4. **Read the factors near 100 as "not by buckling".** Something this solver does not
+   check would fail first: the core, a face wrinkling, or a joint.
+5. **Rounding was reported as buckling, and is fixed.** The ladder with a layered floor,
+   which only bends, "buckled" at 1e17 times its load. The in-plane force there is
+   rounding. Force under a billionth of the largest in the structure now counts as none.
+
+## 2026-12-30: published laminate and sandwich plates
+
+Details in [`published_structures.md`](published_structures.md). Mean of ours over test:
+
+| Plates | Ours / test, mean | Range |
+|---|---|---|
+| Graphite-epoxy, buckling, six laminates | 1.04 | 0.96 to 1.13 |
+| Same with a 3 in hole | 1.02 | 0.95 to 1.09 |
+| Foam-core sandwich, buckling, eight sizes | 1.02 | 0.94 to 1.08 |
+| Balsa-core sandwich, deflection, ten plates | 0.99 | 0.89 to 1.08 |
+
+- **The layered element needed no change.** It was written to take any 6 x 6
+  stiffness, and the first run matched every closed form.
+- **Two of the tests' own numbers look wrong or incomplete.** End stiffness in the
+  graphite-epoxy tests falls short of the material's own by up to a quarter, for
+  aluminium too, and its aluminium tables use a different modulus from its text.
+- **Balsa cores in compression are not predicted**, by the report's theory or, going
+  by how close the two are, by this solver.
+
 ## 2026-12-27: invented shapes and sheet metal
 
 Repeat with `python3 experiments/shapes.py` and `python3 experiments/box_sweep.py`

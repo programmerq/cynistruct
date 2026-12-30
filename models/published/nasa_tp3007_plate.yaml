@@ -1,0 +1,107 @@
+# Square graphite-epoxy plates in end compression, without a hole, whose
+# stiffness and buckling load were measured.
+#
+# Source: Nemeth, NASA TP-3007 (August 1990), pp. 3 to 5 and Tables 2 to 8,
+# https://ntrs.nasa.gov/citations/19900016761.
+#
+# From the report: AS4/3502 plies, E1 = 18.5e6, E2 = 1.6e6, G12 = 0.832e6 psi, nu12 =
+# 0.35 (nominal, p. 3); 9.5 in between supports each way; loaded ends clamped, sides
+# simply supported; laminate thicknesses from Table 8, shared equally among the plies.
+#
+# Inferred here: G13 = G12 and G23 = 0.5e6 psi, which the report does not give. The
+# plates are so thin that halving both lowers the buckling loads by 0.5 to 1.2%. The
+# ends are free to widen, as in the report's own analysis.
+#
+# X is the loading direction. All six laminates are listed; the plate is the first.
+# Swap `laminate:` for the others. One end is pushed in by 0.001 in.
+#
+# Written by tools/gen_published_decks.py; edit that, not this.
+
+archetype: plate
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: as4_3502, E1_MPa: 127553.0099, E2_MPa: 11031.61167, poisson12: 0.35, G12_MPa: 5736.438068, G13_MPa: 5736.438068, G23_MPa: 3447.378647}
+
+laminates:
+  - {id: p0, plies: [{material: as4_3502, t_mm: 0.1397, angle_deg: 0}], repeat: 10, symmetric: true}
+  - {id: p90, plies: [{material: as4_3502, t_mm: 0.1397, angle_deg: 90}], repeat: 10, symmetric: true}
+  - {id: p0_90, plies: [{material: as4_3502, t_mm: 0.1397, angle_deg: 0}, {material: as4_3502, t_mm: 0.1397, angle_deg: 90}], repeat: 5, symmetric: true}
+  - {id: p30, plies: [{material: as4_3502, t_mm: 0.12446, angle_deg: 30}, {material: as4_3502, t_mm: 0.12446, angle_deg: -30}], repeat: 6, symmetric: true}
+  - {id: p45, plies: [{material: as4_3502, t_mm: 0.1375833333, angle_deg: 45}, {material: as4_3502, t_mm: 0.1375833333, angle_deg: -45}], repeat: 6, symmetric: true}
+  - {id: p60, plies: [{material: as4_3502, t_mm: 0.12446, angle_deg: 60}, {material: as4_3502, t_mm: 0.12446, angle_deg: -60}], repeat: 6, symmetric: true}
+
+nodes:
+  - {id: a, x: 0, y: 0, z: 0}
+  - {id: b, x: 241.3, y: 0, z: 0}
+  - {id: c, x: 241.3, y: 241.3, z: 0}
+  - {id: d, x: 0, y: 241.3, z: 0}
+
+panels:
+  - {id: plate, corners: [a, b, c, d], mesh: [16, 16], laminate: p0}
+
+supports:
+  - {node: a, fix: [true, true, true, true, true, false]}
+  - {node: b, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: c, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: d, fix: [true, false, true, true, true, false]}
+  - {node: a-b.1, fix: [false, false, true, false, true, false]}
+  - {node: c-d.1, fix: [false, false, true, false, true, false]}
+  - {node: a-b.2, fix: [false, false, true, false, true, false]}
+  - {node: c-d.2, fix: [false, false, true, false, true, false]}
+  - {node: a-b.3, fix: [false, false, true, false, true, false]}
+  - {node: c-d.3, fix: [false, false, true, false, true, false]}
+  - {node: a-b.4, fix: [false, false, true, false, true, false]}
+  - {node: c-d.4, fix: [false, false, true, false, true, false]}
+  - {node: a-b.5, fix: [false, false, true, false, true, false]}
+  - {node: c-d.5, fix: [false, false, true, false, true, false]}
+  - {node: a-b.6, fix: [false, false, true, false, true, false]}
+  - {node: c-d.6, fix: [false, false, true, false, true, false]}
+  - {node: a-b.7, fix: [false, false, true, false, true, false]}
+  - {node: c-d.7, fix: [false, false, true, false, true, false]}
+  - {node: a-b.8, fix: [false, false, true, false, true, false]}
+  - {node: c-d.8, fix: [false, false, true, false, true, false]}
+  - {node: a-b.9, fix: [false, false, true, false, true, false]}
+  - {node: c-d.9, fix: [false, false, true, false, true, false]}
+  - {node: a-b.10, fix: [false, false, true, false, true, false]}
+  - {node: c-d.10, fix: [false, false, true, false, true, false]}
+  - {node: a-b.11, fix: [false, false, true, false, true, false]}
+  - {node: c-d.11, fix: [false, false, true, false, true, false]}
+  - {node: a-b.12, fix: [false, false, true, false, true, false]}
+  - {node: c-d.12, fix: [false, false, true, false, true, false]}
+  - {node: a-b.13, fix: [false, false, true, false, true, false]}
+  - {node: c-d.13, fix: [false, false, true, false, true, false]}
+  - {node: a-b.14, fix: [false, false, true, false, true, false]}
+  - {node: c-d.14, fix: [false, false, true, false, true, false]}
+  - {node: a-b.15, fix: [false, false, true, false, true, false]}
+  - {node: c-d.15, fix: [false, false, true, false, true, false]}
+  - {node: b-c.1, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.1, fix: [true, false, true, true, true, false]}
+  - {node: b-c.2, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.2, fix: [true, false, true, true, true, false]}
+  - {node: b-c.3, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.3, fix: [true, false, true, true, true, false]}
+  - {node: b-c.4, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.4, fix: [true, false, true, true, true, false]}
+  - {node: b-c.5, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.5, fix: [true, false, true, true, true, false]}
+  - {node: b-c.6, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.6, fix: [true, false, true, true, true, false]}
+  - {node: b-c.7, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.7, fix: [true, false, true, true, true, false]}
+  - {node: b-c.8, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.8, fix: [true, false, true, true, true, false]}
+  - {node: b-c.9, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.9, fix: [true, false, true, true, true, false]}
+  - {node: b-c.10, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.10, fix: [true, false, true, true, true, false]}
+  - {node: b-c.11, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.11, fix: [true, false, true, true, true, false]}
+  - {node: b-c.12, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.12, fix: [true, false, true, true, true, false]}
+  - {node: b-c.13, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.13, fix: [true, false, true, true, true, false]}
+  - {node: b-c.14, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.14, fix: [true, false, true, true, true, false]}
+  - {node: b-c.15, fix: [true, false, true, true, true, false], prescribed: {ux: -0.0254}}
+  - {node: a-d.15, fix: [true, false, true, true, true, false]}

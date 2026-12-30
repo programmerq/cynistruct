@@ -1,0 +1,104 @@
+# Square sandwich plate under uniform pressure: aluminium faces on a balsa core, the
+# first of ten whose deflection was measured by the Forest Products Laboratory.
+#
+# Source: Yen, Gunturkun and Pohle, NACA TN 2581 (December 1951), pp. 14 and 15 and
+# Table I, https://ntrs.nasa.gov/citations/19930083347.
+#
+# From the report: faces 0.032 in, core 0.514 in, 44.20 in square; E = 10e6 psi, core
+# G = 12,670 psi; edges simply supported, on knife edges under one face. The middle
+# moved 0.168 in under 0.5408 psi; 0.171 in the report's theory.
+#
+# Inferred here: nu = 0.3, the report's own worked example; the edges are held at the
+# middle surface; the core carries only shear, its other moduli being 1 psi.
+#
+# The load is 1 psi.
+#
+# Written by tools/gen_published_decks.py; edit that, not this.
+
+archetype: plate
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: face, E_MPa: 68947.57293, poisson: 0.3}
+  - {id: core, E1_MPa: 0.006894757293, E2_MPa: 0.006894757293, poisson12: 0, G12_MPa: 0.006894757293, G13_MPa: 87.3565749, G23_MPa: 87.3565749}
+
+laminates:
+  - {id: sandwich, plies: [{material: face, t_mm: 0.8128, angle_deg: 0}, {material: core, t_mm: 13.0556, angle_deg: 0}, {material: face, t_mm: 0.8128, angle_deg: 0}]}
+
+nodes:
+  - {id: a, x: 0, y: 0, z: 0}
+  - {id: b, x: 1122.68, y: 0, z: 0}
+  - {id: c, x: 1122.68, y: 1122.68, z: 0}
+  - {id: d, x: 0, y: 1122.68, z: 0}
+
+panels:
+  - {id: plate, corners: [a, b, c, d], mesh: [16, 16], laminate: sandwich}
+
+supports:
+  - {node: a, fix: [true, true, true, true, true, false]}
+  - {node: b, fix: [false, true, true, true, true, false]}
+  - {node: c, fix: [false, false, true, true, true, false]}
+  - {node: d, fix: [false, false, true, true, true, false]}
+  - {node: a-b.1, fix: [false, false, true, false, true, false]}
+  - {node: c-d.1, fix: [false, false, true, false, true, false]}
+  - {node: a-b.2, fix: [false, false, true, false, true, false]}
+  - {node: c-d.2, fix: [false, false, true, false, true, false]}
+  - {node: a-b.3, fix: [false, false, true, false, true, false]}
+  - {node: c-d.3, fix: [false, false, true, false, true, false]}
+  - {node: a-b.4, fix: [false, false, true, false, true, false]}
+  - {node: c-d.4, fix: [false, false, true, false, true, false]}
+  - {node: a-b.5, fix: [false, false, true, false, true, false]}
+  - {node: c-d.5, fix: [false, false, true, false, true, false]}
+  - {node: a-b.6, fix: [false, false, true, false, true, false]}
+  - {node: c-d.6, fix: [false, false, true, false, true, false]}
+  - {node: a-b.7, fix: [false, false, true, false, true, false]}
+  - {node: c-d.7, fix: [false, false, true, false, true, false]}
+  - {node: a-b.8, fix: [false, false, true, false, true, false]}
+  - {node: c-d.8, fix: [false, false, true, false, true, false]}
+  - {node: a-b.9, fix: [false, false, true, false, true, false]}
+  - {node: c-d.9, fix: [false, false, true, false, true, false]}
+  - {node: a-b.10, fix: [false, false, true, false, true, false]}
+  - {node: c-d.10, fix: [false, false, true, false, true, false]}
+  - {node: a-b.11, fix: [false, false, true, false, true, false]}
+  - {node: c-d.11, fix: [false, false, true, false, true, false]}
+  - {node: a-b.12, fix: [false, false, true, false, true, false]}
+  - {node: c-d.12, fix: [false, false, true, false, true, false]}
+  - {node: a-b.13, fix: [false, false, true, false, true, false]}
+  - {node: c-d.13, fix: [false, false, true, false, true, false]}
+  - {node: a-b.14, fix: [false, false, true, false, true, false]}
+  - {node: c-d.14, fix: [false, false, true, false, true, false]}
+  - {node: a-b.15, fix: [false, false, true, false, true, false]}
+  - {node: c-d.15, fix: [false, false, true, false, true, false]}
+  - {node: b-c.1, fix: [false, false, true, true, false, false]}
+  - {node: a-d.1, fix: [false, false, true, true, false, false]}
+  - {node: b-c.2, fix: [false, false, true, true, false, false]}
+  - {node: a-d.2, fix: [false, false, true, true, false, false]}
+  - {node: b-c.3, fix: [false, false, true, true, false, false]}
+  - {node: a-d.3, fix: [false, false, true, true, false, false]}
+  - {node: b-c.4, fix: [false, false, true, true, false, false]}
+  - {node: a-d.4, fix: [false, false, true, true, false, false]}
+  - {node: b-c.5, fix: [false, false, true, true, false, false]}
+  - {node: a-d.5, fix: [false, false, true, true, false, false]}
+  - {node: b-c.6, fix: [false, false, true, true, false, false]}
+  - {node: a-d.6, fix: [false, false, true, true, false, false]}
+  - {node: b-c.7, fix: [false, false, true, true, false, false]}
+  - {node: a-d.7, fix: [false, false, true, true, false, false]}
+  - {node: b-c.8, fix: [false, false, true, true, false, false]}
+  - {node: a-d.8, fix: [false, false, true, true, false, false]}
+  - {node: b-c.9, fix: [false, false, true, true, false, false]}
+  - {node: a-d.9, fix: [false, false, true, true, false, false]}
+  - {node: b-c.10, fix: [false, false, true, true, false, false]}
+  - {node: a-d.10, fix: [false, false, true, true, false, false]}
+  - {node: b-c.11, fix: [false, false, true, true, false, false]}
+  - {node: a-d.11, fix: [false, false, true, true, false, false]}
+  - {node: b-c.12, fix: [false, false, true, true, false, false]}
+  - {node: a-d.12, fix: [false, false, true, true, false, false]}
+  - {node: b-c.13, fix: [false, false, true, true, false, false]}
+  - {node: a-d.13, fix: [false, false, true, true, false, false]}
+  - {node: b-c.14, fix: [false, false, true, true, false, false]}
+  - {node: a-d.14, fix: [false, false, true, true, false, false]}
+  - {node: b-c.15, fix: [false, false, true, true, false, false]}
+  - {node: a-d.15, fix: [false, false, true, true, false, false]}
+
+shell_loads:
+  - {panel: plate, pressure: 0.006894757293}

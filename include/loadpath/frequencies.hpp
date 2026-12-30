@@ -82,16 +82,16 @@ inline Matrix beamMass(double density, double A1, double A2, double L, double po
 }
 
 // Mass of a sheet. The same about every axis, so local and global agree.
-inline Matrix shellMass(const ShellGeometry& g, double density, double t) {
+inline Matrix shellMass(const ShellGeometry& g, const SheetMass& sheet) {
   using namespace detail_shell;
   Matrix m(kDof, kDof, 0.0);
   for (std::size_t gp = 0; gp < 4; ++gp) {
-    const double xi = kGauss * kXi[gp], eta = kGauss * kEta[gp], w = shapeAt(g, xi, eta).detJ * density * t;
+    const double xi = kGauss * kXi[gp], eta = kGauss * kEta[gp], w = shapeAt(g, xi, eta).detJ;
     double n[4];
     for (std::size_t i = 0; i < 4; ++i) n[i] = 0.25 * (1 + kXi[i] * xi) * (1 + kEta[i] * eta);
     for (std::size_t i = 0; i < 4; ++i)
       for (std::size_t j = 0; j < 4; ++j)
-        for (std::size_t c = 0; c < 6; ++c) m(6 * i + c, 6 * j + c) += w * n[i] * n[j] * (c < 3 ? 1.0 : t * t / 12);
+        for (std::size_t c = 0; c < 6; ++c) m(6 * i + c, 6 * j + c) += w * n[i] * n[j] * (c < 3 ? sheet.area : sheet.turning);
   }
   return m;
 }
@@ -105,7 +105,7 @@ inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4) 
   out.mass = buildMassModel(m).total();
   if (!(out.mass > 0)) throw std::runtime_error("vibrate: nothing here has mass; give a material density_kg_m3");
   for (const Member& mem : m.members) out.massless += !(memberSelfMassTonne(m, mem) > 0);
-  for (const Shell& s : m.shells) out.massless += !(shellSelfMassTonne(m, s) > 0);
+  for (const Shell& s : m.shells) out.massless += !sheetMass(m, s).complete;
 
   const DofMap dm(c);
   const std::vector<ElementCache> cache = buildElements(c);
@@ -121,7 +121,7 @@ inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4) 
     g.push_back(globalStiffness(local, cache[i].toBeam * cache[i].T));
   }
   for (std::size_t i = 0; i < shells.size(); ++i)
-    g.push_back(shellMass(shells[i].geometry, findMaterial(c, c.shells[i].material).density.value_or(0.0), c.shells[i].t));
+    g.push_back(shellMass(shells[i].geometry, sheetMass(c, c.shells[i])));
   const System sys = buildSystem(c, dm, cache, shells);
   // A point mass rides on any one element at its node.
   for (const PointMass& pm : c.masses) {

@@ -101,6 +101,7 @@ inline std::vector<MemberLoadPath> memberLoadPaths(const ModelDoc& doc,
 struct ShellLoadPath {
   std::string label;
   ShellResultants mean;     // average over the element
+  bool layered = false;     // a laminate: see layerPeaks, vonMises is unset
   double vonMises = 0.0;    // MPa, largest on either face
   double yield = -1.0;      // MPa, <=0 if unknown
   double utilization() const { return yield > 0.0 ? vonMises / yield : -1.0; }
@@ -114,6 +115,11 @@ inline std::vector<ShellLoadPath> shellLoadPaths(const ModelDoc& doc, const Resu
     ShellLoadPath p;
     p.label = i < doc.shellLabel.size() ? doc.shellLabel[i] : std::to_string(sh.id);
     p.mean = res.shellForces[i].mean();
+    p.layered = sh.laminate.has_value();
+    if (p.layered) {
+      out.push_back(p);
+      continue;
+    }
     p.vonMises = res.shellForces[i].peakVonMises(sh.t);
     const std::size_t mat = static_cast<std::size_t>(sh.material);
     if (mat < doc.materialYield.size()) p.yield = doc.materialYield[mat];
@@ -122,12 +128,46 @@ inline std::vector<ShellLoadPath> shellLoadPaths(const ModelDoc& doc, const Resu
   return out;
 }
 
+// The largest stresses anywhere in one layer of a laminate, in the layer's own
+// axes: along its fibres, across them, in-plane shear. Signed, MPa.
+struct LayerPeak {
+  LaminateId laminate = 0;
+  std::size_t ply = 0;
+  std::array<double, 3> stress{};
+  std::array<std::string, 3> where{};  // shell labels
+};
+
+inline std::vector<LayerPeak> layerPeaks(const ModelDoc& doc, const Result& res) {
+  std::vector<LayerPeak> out;
+  std::vector<std::size_t> start;
+  for (const Laminate& l : doc.model.laminates) {
+    start.push_back(out.size());
+    for (std::size_t k = 0; k < l.plies.size(); ++k) out.push_back({l.id, k, {}, {}});
+  }
+  for (std::size_t i = 0; i < res.shellForces.size(); ++i) {
+    const Shell& sh = doc.model.shells[i];
+    if (!sh.laminate.has_value()) continue;
+    const Laminate& l = findLaminate(doc.model, *sh.laminate);
+    const double angle = laminateAngle(res.shellForces[i].axes, sh.direction);
+    for (const ShellResultants& r : res.shellForces[i].at)
+      for (const PlyStress& p : plyStresses(doc.model, l, angle, r)) {
+        LayerPeak& peak = out[start[static_cast<std::size_t>(l.id)] + p.ply];
+        for (std::size_t c = 0; c < 3; ++c)
+          if (peak.where[c].empty() || std::fabs(p.s[c]) > std::fabs(peak.stress[c])) {
+            peak.stress[c] = p.s[c];
+            peak.where[c] = i < doc.shellLabel.size() ? doc.shellLabel[i] : std::to_string(sh.id);
+          }
+      }
+  }
+  return out;
+}
+
 // One line on the most highly stressed sheet element.
 inline std::string peakSheetLine(const std::vector<ShellLoadPath>& sps) {
   const ShellLoadPath* w = nullptr;
   for (const ShellLoadPath& s : sps)
-    if (!w || s.vonMises > w->vonMises) w = &s;
-  if (!w) return "no sheets";
+    if (!s.layered && (!w || s.vonMises > w->vonMises)) w = &s;
+  if (!w) return sps.empty() ? "no sheets" : "laminates only: see the layer stresses";
   std::ostringstream o;
   o.precision(4);
   o << w->vonMises << " MPa in " << w->label;
@@ -270,8 +310,8 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
     for (const ShellLoadPath& s : sps) {
       o.precision(3);
       o << "  " << s.label << ":  Nx=" << s.mean.N[0] << " Ny=" << s.mean.N[1] << " Nxy=" << s.mean.N[2]
-        << "  Mx=" << s.mean.M[0] << " My=" << s.mean.M[1] << " Mxy=" << s.mean.M[2]
-        << "  vM_max=" << s.vonMises << " MPa";
+        << "  Mx=" << s.mean.M[0] << " My=" << s.mean.M[1] << " Mxy=" << s.mean.M[2];
+      if (!s.layered) o << "  vM_max=" << s.vonMises << " MPa";
       if (s.yield > 0.0) {
         o.precision(1);
         o << "  util=" << s.utilization() * 100.0 << "%";
@@ -279,9 +319,26 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
       o << "\n";
     }
     o << "  peak sheet stress = " << peakSheetLine(sps) << "\n";
+    if (!m.laminates.empty()) {
+      o << "\n== Laminates — largest stress in each layer [MPa], first layer on the -normal face ==\n";
+      for (const LayerPeak& p : layerPeaks(doc, res)) {
+        const Ply& ply = m.laminates[static_cast<std::size_t>(p.laminate)].plies[p.ply];
+        o.precision(1);
+        o << "  " << doc.laminateLabel[static_cast<std::size_t>(p.laminate)] << " layer " << p.ply + 1 << ", "
+          << doc.materialLabel[static_cast<std::size_t>(ply.material)] << " at " << ply.angleDeg << " deg:";
+        const char* name[3] = {"along", "across", "shear"};
+        o.precision(3);
+        for (std::size_t c = 0; c < 3; ++c)
+          o << "  " << name[c] << " " << p.stress[c] << (p.where[c].empty() ? "" : " in " + p.where[c]);
+        o << "\n";
+      }
+      o << "  stress only: layer strength, peel, core crushing and face wrinkling are not checked\n";
+    }
     std::vector<PanelCheck> checks = checkPanels(doc, res);
     o << "\n== Sheet buckling — estimate, each panel simply supported ==\n";
     for (const std::string& line : bucklingSummary(doc, checks)) o << "  " << line << "\n";
+    checks.erase(std::remove_if(checks.begin(), checks.end(), [](const PanelCheck& c) { return !c.estimated; }),
+                 checks.end());
     std::stable_sort(checks.begin(), checks.end(),
                      [](const PanelCheck& a, const PanelCheck& b) { return a.factor < b.factor; });
     const std::size_t shown = std::min<std::size_t>(checks.size(), 20);
@@ -406,8 +463,17 @@ inline std::string jsonReport(const ModelDoc& doc, const Result& res) {
         return "[" + jnum(v[0]) + "," + jnum(v[1]) + "," + jnum(v[2]) + "]";
       };
       o << (i ? "," : "") << "{\"id\":\"" << jesc(s.label) << "\",\"N\":" << three(s.mean.N)
-        << ",\"M\":" << three(s.mean.M) << ",\"von_mises\":" << jnum(s.vonMises)
+        << ",\"M\":" << three(s.mean.M) << ",\"von_mises\":" << (s.layered ? std::string("null") : jnum(s.vonMises))
         << ",\"utilization\":" << (s.yield > 0.0 ? jnum(s.utilization()) : std::string("null")) << "}";
+    }
+    if (!m.laminates.empty()) {
+      o << "],\"layers\":[";
+      const std::vector<LayerPeak> peaks = layerPeaks(doc, res);
+      for (std::size_t i = 0; i < peaks.size(); ++i)
+        o << (i ? "," : "") << "{\"laminate\":\""
+          << jesc(doc.laminateLabel[static_cast<std::size_t>(peaks[i].laminate)]) << "\",\"layer\":" << peaks[i].ply + 1
+          << ",\"along\":" << jnum(peaks[i].stress[0]) << ",\"across\":" << jnum(peaks[i].stress[1])
+          << ",\"shear\":" << jnum(peaks[i].stress[2]) << "}";
     }
     o << "],\"panels\":[";
     const std::vector<PanelCheck> checks = checkPanels(doc, res);
@@ -415,7 +481,7 @@ inline std::string jsonReport(const ModelDoc& doc, const Result& res) {
       const PanelCheck& c = checks[i];
       o << (i ? "," : "") << "{\"id\":\"" << jesc(c.label) << "\",\"buckling_factor\":"
         << (std::isfinite(c.factor) ? jnum(c.factor) : std::string("null"))
-        << ",\"buckled\":" << (c.buckled() ? "true" : "false")
+        << ",\"estimated\":" << (c.estimated ? "true" : "false") << ",\"buckled\":" << (c.buckled() ? "true" : "false")
         << ",\"edges_held\":" << (c.looseEdge.empty() ? "true" : "false") << "}";
     }
     o << "],";
