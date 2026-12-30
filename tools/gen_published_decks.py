@@ -34,12 +34,20 @@ class Deck:
         self.header, self.archetype = header, archetype
         self.mats, self.secs, self.nodes, self.members = [], [], [], []
         self.supports, self.loads, self.combos, self.panels, self.shells = [], [], [], [], []
-        self.masses = []
+        self.masses, self.laminates, self.shell_loads = [], [], []
 
     def material(self, name, E, nu, G=None, density=None):
         self.mats.append("{id: %s, E_MPa: %s, poisson: %s%s%s}"
                          % (name, g(E), g(nu), "" if G is None else ", G_MPa: " + g(G),
                             "" if density is None else ", density_kg_m3: " + g(density)))
+
+    def ply(self, name, E1, E2, nu12, G12, G13, G23):
+        self.mats.append("{id: %s, E1_MPa: %s, E2_MPa: %s, poisson12: %s, G12_MPa: %s, G13_MPa: %s, G23_MPa: %s}"
+                         % tuple([name] + [g(v) for v in (E1, E2, nu12, G12, G13, G23)]))
+
+    def laminate(self, name, plies, extra=""):
+        self.laminates.append("{id: %s, plies: [%s]%s}" % (name, ", ".join(
+            "{material: %s, t_mm: %s, angle_deg: %s}" % (m, g(t), g(a)) for m, t, a in plies), extra))
 
     def section(self, name, A, Iy, Iz, J, As=None):
         shear = "" if As is None else ", Asy_mm2: %s, Asz_mm2: %s" % (g(As), g(As))
@@ -58,8 +66,8 @@ class Deck:
                            % (name, ", ".join(corners), mesh[0], mesh[1], g(t), mat,
                               ", bay_mm: [%s, %s]" % (g(bay[0] * IN), g(bay[1] * IN)) if bay else ""))
 
-    def support(self, node, fix=FIXED):
-        self.supports.append("{node: %s, fix: %s}" % (node, fix))
+    def support(self, node, fix=FIXED, prescribed=""):
+        self.supports.append("{node: %s, fix: %s%s}" % (node, fix, prescribed))
 
     def mass(self, node, kg):
         self.masses.append("{node: %s, mass_kg: %s}" % (node, g(kg)))
@@ -78,9 +86,9 @@ class Deck:
             if c not in cases:
                 cases.append(c)
         self.combos = ["{id: %s, factors: {%s: 1}}" % (c, c) for c in cases]
-        for key, rows in (("materials", self.mats), ("sections", self.secs), ("nodes", self.nodes),
+        for key, rows in (("materials", self.mats), ("laminates", self.laminates), ("sections", self.secs), ("nodes", self.nodes),
                           ("panels", self.panels), ("shells", self.shells), ("members", self.members), ("masses", self.masses), ("supports", self.supports),
-                          ("loads", self.loads), ("combinations", self.combos)):
+                          ("loads", self.loads), ("shell_loads", self.shell_loads), ("combinations", self.combos)):
             if not rows:
                 continue
             out += ["", key + ":"] + ["  - " + r for r in rows]
@@ -557,6 +565,138 @@ def weaver():
     return d
 
 
+def fixes(*dofs):
+    return "[" + ", ".join("true" if d in dofs else "false" for d in ("ux", "uy", "uz", "rx", "ry", "rz")) + "]"
+
+
+def tp3007(hole=False, k=16, rings=8):
+    """Square graphite-epoxy plate in end compression, whole or with a 3 in hole."""
+    d = Deck("""Square graphite-epoxy plates in end compression, %s, whose
+stiffness and buckling load were measured.
+
+Source: Nemeth, NASA TP-3007 (August 1990), pp. 3 to 5 and Tables 2 to 8,
+https://ntrs.nasa.gov/citations/19900016761.
+
+From the report: AS4/3502 plies, E1 = 18.5e6, E2 = 1.6e6, G12 = 0.832e6 psi, nu12 =
+0.35 (nominal, p. 3); 9.5 in between supports each way; loaded ends clamped, sides
+simply supported; laminate thicknesses from Table 8, shared equally among the plies.
+
+Inferred here: G13 = G12 and G23 = 0.5e6 psi, which the report does not give. The
+plates are so thin that halving both lowers the buckling loads by 0.5 to 1.2%%. The
+ends are free to widen, as in the report's own analysis.
+
+X is the loading direction. All six laminates are listed; the plate is the first.
+Swap `laminate:` for the others. One end is pushed in by 0.001 in.""" % (
+        "with a central hole 3 in across" if hole else "without a hole"), "plate")
+    d.ply("as4_3502", 18.5e6 * PSI, 1.6e6 * PSI, 0.35, 0.832e6 * PSI, 0.832e6 * PSI, 0.5e6 * PSI)
+    for name, half, repeat, H in (("p0", [0], 10, 0.11), ("p90", [90], 10, 0.11), ("p0_90", [0, 90], 5, 0.11),
+                                  ("p30", [30, -30], 6, 0.1176), ("p45", [45, -45], 6, 0.13),
+                                  ("p60", [60, -60], 6, 0.1176)):
+        n = 2 * repeat * len(half)
+        d.laminate(name, [("as4_3502", H / n * IN, a) for a in half], ", repeat: %d, symmetric: true" % repeat)
+    W = 9.5
+    if hole:
+        k = 12
+        edge = [(-1 + 2.0 * i / k, -1) for i in range(k)] + [(1, -1 + 2.0 * i / k) for i in range(k)]
+        edge += [(1 - 2.0 * i / k, 1) for i in range(k)] + [(-1, 1 - 2.0 * i / k) for i in range(k)]
+        n = len(edge)
+        for r in range(rings + 1):
+            s = (float(r) / rings) ** 1.4
+            for i, (x, y) in enumerate(edge):
+                c = 1.5 / math.hypot(x, y)
+                d.node("r%d_%d" % (r, i), *[((1 - s) * c * v + s * W / 2 * v) * IN for v in (x, y)] + [0.0])
+        for r in range(rings):
+            for i in range(n):
+                j = (i + 1) % n
+                d.shells.append("{id: s%d_%d, nodes: [r%d_%d, r%d_%d, r%d_%d, r%d_%d], laminate: p0, direction: [1, 0, 0]}"
+                                % (r, i, r, i, r + 1, i, r + 1, j, r, j))
+        rim = [("r%d_%d" % (rings, i), x, y) for i, (x, y) in enumerate(edge)]
+    else:
+        for name, x, y in (("a", 0, 0), ("b", W, 0), ("c", W, W), ("d", 0, W)):
+            d.node(name, x * IN, y * IN, 0)
+        d.panels.append("{id: plate, corners: [a, b, c, d], mesh: [%d, %d], laminate: p0}" % (k, k))
+        rim = plate_rim(k, k)
+    for name, x, y in rim:
+        end = abs(x) == 1
+        d.support(name, fixes(*(["ux"] if end else []) + (["uy"] if (x, y) == (-1, -1) else []) + ["uz", "ry"]
+                              + (["rx"] if end else [])),
+                  ", prescribed: {ux: %s}" % g(-0.001 * IN) if x == 1 else "")
+    return d
+
+
+def plate_rim(nx, ny):
+    """Edge nodes of a panel with corners a, b, c, d, and where they lie from -1 to 1."""
+    out = [("a", -1, -1), ("b", 1, -1), ("c", 1, 1), ("d", -1, 1)]
+    for i in range(1, nx):
+        out += [("a-b.%d" % i, -1 + 2.0 * i / nx, -1), ("c-d.%d" % i, 1 - 2.0 * i / nx, 1)]
+    for j in range(1, ny):
+        out += [("b-c.%d" % j, 1, -1 + 2.0 * j / ny), ("a-d.%d" % j, -1, -1 + 2.0 * j / ny)]
+    return out
+
+
+def sandwich(d, tf, hc, a, b, k):
+    d.laminate("sandwich", [("face", tf * IN, 0), ("core", hc * IN, 0), ("face", tf * IN, 0)])
+    for name, x, y in (("a", 0, 0), ("b", a, 0), ("c", a, b), ("d", 0, b)):
+        d.node(name, x * IN, y * IN, 0)
+    d.panels.append("{id: plate, corners: [a, b, c, d], mesh: [%d, %d], laminate: sandwich}" % (k, k))
+
+
+def tn2637(k=16):
+    """Sandwich plate in end compression."""
+    d = Deck("""Sandwich plate in end compression: alclad 24S-T faces on a cellular cellulose
+acetate core, one of 24 tested to buckling by the Forest Products Laboratory.
+
+Source: Seide, NACA TN 2637 (February 1952), pp. 9 and 10 and Table 3, first row,
+https://ntrs.nasa.gov/citations/19930083504.
+
+From the report: faces 0.012 in, core 0.247 in, 33.00 in along the load by 39.82 in;
+E = 9.9e6 psi, nu = 1/3 (its charts), core G = 3,500 psi; loaded edges simply
+supported, sides clamped. Buckled at 167 lb/in; 178 in the report's theory.
+
+Inferred here: the core carries only shear, as in the report's theory, so its other
+moduli are 1 psi.
+
+X is the loading direction. The load is 1 lbf/in on each end.""", "plate")
+    tf, hc, a, b = 0.012, 0.247, 33.00, 39.82
+    d.material("face", 9.9e6 * PSI, 1.0 / 3.0)
+    d.ply("core", PSI, PSI, 0, PSI, 3500 * PSI, 3500 * PSI)
+    sandwich(d, tf, hc, a, b, k)
+    for name, x, y in plate_rim(k, k):
+        side = abs(y) == 1
+        d.support(name, fixes(*(["ux", "uy"] if (x, y) == (-1, -1) else ["uy"] if (x, y) == (1, -1) else [])
+                              + ["uz", "rx"] + (["ry"] if side else [])))
+        if abs(x) == 1:
+            d.load(name, "Fx", -x * b / k * LBF * (0.5 if side else 1), "push")
+    return d
+
+
+def tn2581(k=16):
+    """Sandwich plate under uniform pressure."""
+    d = Deck("""Square sandwich plate under uniform pressure: aluminium faces on a balsa core, the
+first of ten whose deflection was measured by the Forest Products Laboratory.
+
+Source: Yen, Gunturkun and Pohle, NACA TN 2581 (December 1951), pp. 14 and 15 and
+Table I, https://ntrs.nasa.gov/citations/19930083347.
+
+From the report: faces 0.032 in, core 0.514 in, 44.20 in square; E = 10e6 psi, core
+G = 12,670 psi; edges simply supported, on knife edges under one face. The middle
+moved 0.168 in under 0.5408 psi; 0.171 in the report's theory.
+
+Inferred here: nu = 0.3, the report's own worked example; the edges are held at the
+middle surface; the core carries only shear, its other moduli being 1 psi.
+
+The load is 1 psi.""", "plate")
+    tf, hc, a = 0.032, 0.514, 44.20
+    d.material("face", 10e6 * PSI, 0.3)
+    d.ply("core", PSI, PSI, 0, PSI, 12670 * PSI, 12670 * PSI)
+    sandwich(d, tf, hc, a, a, k)
+    for name, x, y in plate_rim(k, k):
+        d.support(name, fixes(*(["ux", "uy"] if (x, y) == (-1, -1) else ["uy"] if (x, y) == (1, -1) else []) + ["uz"]
+                              + (["rx"] if abs(x) == 1 else []) + (["ry"] if abs(y) == 1 else [])))
+    d.shell_loads.append("{panel: plate, pressure: %s}" % g(PSI))
+    return d
+
+
 def decks():
     out = {"nasa_cr4461_section%d.yaml" % s: cr4461(s) for s in (1, 2, 3, 4)}
     out["nasa_tm4371_reference_truss.yaml"] = tm4371()
@@ -564,6 +704,10 @@ def decks():
     out["naca_tn872_monocoque_box_sheet.yaml"] = tn872_shell()
     out["naca_tn2414_post_box.yaml"] = tn2414()
     out["naca_tn856_stringer_panel.yaml"] = tn856()
+    out["nasa_tp3007_plate.yaml"] = tp3007()
+    out["nasa_tp3007_plate_hole.yaml"] = tp3007(True)
+    out["naca_tn2637_sandwich_compression.yaml"] = tn2637()
+    out["naca_tn2581_sandwich_pressure.yaml"] = tn2581()
     out["vieira_silva_harrison.yaml"] = harrison()
     out["vieira_silva_gere_weaver.yaml"] = weaver()
     return out

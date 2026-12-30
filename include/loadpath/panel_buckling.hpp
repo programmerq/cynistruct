@@ -25,6 +25,8 @@
 //   - credit clamped edges, which raise the load by up to 74% in compression;
 //   - follow the structure past the first buckle. The sheet then sheds load on to
 //     its neighbours, so their factors here are too high;
+//   - estimate a laminate. The closed forms here are for one isotropic sheet, and
+//     leaving out a core's shear or a skew ply would err high;
 //   - allow for yield, initial waviness, curvature or a transverse load.
 // Where the stress varies along its own direction, the worst end is used for the
 // whole panel, which errs low.
@@ -92,7 +94,8 @@ struct PanelCheck {
   double across = 0;         // elements across the shorter side of that size
   double factor = 0;         // on the whole applied load; below 1 it has buckled
   std::string looseEdge;     // an edge nothing holds flat, or empty
-  bool buckled() const { return factor < 1.0; }
+  bool estimated = true;     // false for a laminate: factor means nothing
+  bool buckled() const { return estimated && factor < 1.0; }
 };
 
 namespace detail_buckling {
@@ -179,6 +182,12 @@ inline std::vector<PanelCheck> checkPanels(const ModelDoc& doc, const Result& re
     const double ra = std::min(1.0, c.a / a), rb = std::min(1.0, c.b / b);
     c.load = {-mean[0] + sx[0] + sy[0] * (1 - rb), -mean[1] + sy[1] + sx[1] * (1 - ra), sy[0] * rb, sx[1] * ra,
               std::fabs(mean[2]) + sx[2] + sy[2]};
+    if (m.shells[first].laminate.has_value()) {
+      c.estimated = false;
+      c.factor = std::numeric_limits<double>::infinity();
+      out.push_back(c);
+      continue;
+    }
     const Material& mat = m.materials[static_cast<std::size_t>(m.shells[first].material)];
     const double t = m.shells[first].t, D = mat.E * t * t * t / (12 * (1 - mat.nu * mat.nu));
     c.factor = plateBucklingFactor(c.a, c.b, D, c.load);
@@ -211,17 +220,21 @@ inline std::vector<PanelCheck> checkPanels(const ModelDoc& doc, const Result& re
 inline std::vector<std::string> bucklingSummary(const ModelDoc& doc, const std::vector<PanelCheck>& checks) {
   std::vector<std::string> out;
   char s[240];
-  std::size_t meshed = 0, buckled = 0, loose = 0;
+  std::size_t meshed = 0, buckled = 0, loose = 0, layered = 0;
   const PanelCheck* w = nullptr;
   for (const Panel& p : doc.panels) meshed += static_cast<std::size_t>(p.nx * p.ny);
   for (const PanelCheck& c : checks) {
+    if (!c.estimated) {
+      ++layered;
+      continue;
+    }
     buckled += c.buckled();
     loose += !c.looseEdge.empty();
     if (!w || c.factor < w->factor) w = &c;
   }
   if (w && buckled) {
     std::snprintf(s, sizeof s, "SHEET BUCKLED: %zu of %zu panels are past their estimated buckling load.", buckled,
-                  checks.size());
+                  checks.size() - layered);
     out.push_back(s);
     out.push_back("The real structure is softer than this answer: treat its stiffness as an upper bound.");
   }
@@ -239,6 +252,9 @@ inline std::vector<std::string> bucklingSummary(const ModelDoc& doc, const std::
                   loose);
     out.push_back(s);
   }
+  if (layered)
+    out.push_back(std::to_string(layered) +
+                  " laminated panels have no estimate; --buckling works out their buckling load");
   if (doc.model.shells.size() > meshed)
     out.push_back(std::to_string(doc.model.shells.size() - meshed) +
                   " sheet elements belong to no panel and were not checked for buckling");

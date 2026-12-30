@@ -1,0 +1,140 @@
+# Sandwich plate in end compression: alclad 24S-T faces on a cellular cellulose
+# acetate core, one of 24 tested to buckling by the Forest Products Laboratory.
+#
+# Source: Seide, NACA TN 2637 (February 1952), pp. 9 and 10 and Table 3, first row,
+# https://ntrs.nasa.gov/citations/19930083504.
+#
+# From the report: faces 0.012 in, core 0.247 in, 33.00 in along the load by 39.82 in;
+# E = 9.9e6 psi, nu = 1/3 (its charts), core G = 3,500 psi; loaded edges simply
+# supported, sides clamped. Buckled at 167 lb/in; 178 in the report's theory.
+#
+# Inferred here: the core carries only shear, as in the report's theory, so its other
+# moduli are 1 psi.
+#
+# X is the loading direction. The load is 1 lbf/in on each end.
+#
+# Written by tools/gen_published_decks.py; edit that, not this.
+
+archetype: plate
+units: {force: N, length: mm, stress: MPa}
+
+materials:
+  - {id: face, E_MPa: 68258.0972, poisson: 0.3333333333}
+  - {id: core, E1_MPa: 0.006894757293, E2_MPa: 0.006894757293, poisson12: 0, G12_MPa: 0.006894757293, G13_MPa: 24.13165053, G23_MPa: 24.13165053}
+
+laminates:
+  - {id: sandwich, plies: [{material: face, t_mm: 0.3048, angle_deg: 0}, {material: core, t_mm: 6.2738, angle_deg: 0}, {material: face, t_mm: 0.3048, angle_deg: 0}]}
+
+nodes:
+  - {id: a, x: 0, y: 0, z: 0}
+  - {id: b, x: 838.2, y: 0, z: 0}
+  - {id: c, x: 838.2, y: 1011.428, z: 0}
+  - {id: d, x: 0, y: 1011.428, z: 0}
+
+panels:
+  - {id: plate, corners: [a, b, c, d], mesh: [16, 16], laminate: sandwich}
+
+supports:
+  - {node: a, fix: [true, true, true, true, true, false]}
+  - {node: b, fix: [false, true, true, true, true, false]}
+  - {node: c, fix: [false, false, true, true, true, false]}
+  - {node: d, fix: [false, false, true, true, true, false]}
+  - {node: a-b.1, fix: [false, false, true, true, true, false]}
+  - {node: c-d.1, fix: [false, false, true, true, true, false]}
+  - {node: a-b.2, fix: [false, false, true, true, true, false]}
+  - {node: c-d.2, fix: [false, false, true, true, true, false]}
+  - {node: a-b.3, fix: [false, false, true, true, true, false]}
+  - {node: c-d.3, fix: [false, false, true, true, true, false]}
+  - {node: a-b.4, fix: [false, false, true, true, true, false]}
+  - {node: c-d.4, fix: [false, false, true, true, true, false]}
+  - {node: a-b.5, fix: [false, false, true, true, true, false]}
+  - {node: c-d.5, fix: [false, false, true, true, true, false]}
+  - {node: a-b.6, fix: [false, false, true, true, true, false]}
+  - {node: c-d.6, fix: [false, false, true, true, true, false]}
+  - {node: a-b.7, fix: [false, false, true, true, true, false]}
+  - {node: c-d.7, fix: [false, false, true, true, true, false]}
+  - {node: a-b.8, fix: [false, false, true, true, true, false]}
+  - {node: c-d.8, fix: [false, false, true, true, true, false]}
+  - {node: a-b.9, fix: [false, false, true, true, true, false]}
+  - {node: c-d.9, fix: [false, false, true, true, true, false]}
+  - {node: a-b.10, fix: [false, false, true, true, true, false]}
+  - {node: c-d.10, fix: [false, false, true, true, true, false]}
+  - {node: a-b.11, fix: [false, false, true, true, true, false]}
+  - {node: c-d.11, fix: [false, false, true, true, true, false]}
+  - {node: a-b.12, fix: [false, false, true, true, true, false]}
+  - {node: c-d.12, fix: [false, false, true, true, true, false]}
+  - {node: a-b.13, fix: [false, false, true, true, true, false]}
+  - {node: c-d.13, fix: [false, false, true, true, true, false]}
+  - {node: a-b.14, fix: [false, false, true, true, true, false]}
+  - {node: c-d.14, fix: [false, false, true, true, true, false]}
+  - {node: a-b.15, fix: [false, false, true, true, true, false]}
+  - {node: c-d.15, fix: [false, false, true, true, true, false]}
+  - {node: b-c.1, fix: [false, false, true, true, false, false]}
+  - {node: a-d.1, fix: [false, false, true, true, false, false]}
+  - {node: b-c.2, fix: [false, false, true, true, false, false]}
+  - {node: a-d.2, fix: [false, false, true, true, false, false]}
+  - {node: b-c.3, fix: [false, false, true, true, false, false]}
+  - {node: a-d.3, fix: [false, false, true, true, false, false]}
+  - {node: b-c.4, fix: [false, false, true, true, false, false]}
+  - {node: a-d.4, fix: [false, false, true, true, false, false]}
+  - {node: b-c.5, fix: [false, false, true, true, false, false]}
+  - {node: a-d.5, fix: [false, false, true, true, false, false]}
+  - {node: b-c.6, fix: [false, false, true, true, false, false]}
+  - {node: a-d.6, fix: [false, false, true, true, false, false]}
+  - {node: b-c.7, fix: [false, false, true, true, false, false]}
+  - {node: a-d.7, fix: [false, false, true, true, false, false]}
+  - {node: b-c.8, fix: [false, false, true, true, false, false]}
+  - {node: a-d.8, fix: [false, false, true, true, false, false]}
+  - {node: b-c.9, fix: [false, false, true, true, false, false]}
+  - {node: a-d.9, fix: [false, false, true, true, false, false]}
+  - {node: b-c.10, fix: [false, false, true, true, false, false]}
+  - {node: a-d.10, fix: [false, false, true, true, false, false]}
+  - {node: b-c.11, fix: [false, false, true, true, false, false]}
+  - {node: a-d.11, fix: [false, false, true, true, false, false]}
+  - {node: b-c.12, fix: [false, false, true, true, false, false]}
+  - {node: a-d.12, fix: [false, false, true, true, false, false]}
+  - {node: b-c.13, fix: [false, false, true, true, false, false]}
+  - {node: a-d.13, fix: [false, false, true, true, false, false]}
+  - {node: b-c.14, fix: [false, false, true, true, false, false]}
+  - {node: a-d.14, fix: [false, false, true, true, false, false]}
+  - {node: b-c.15, fix: [false, false, true, true, false, false]}
+  - {node: a-d.15, fix: [false, false, true, true, false, false]}
+
+loads:
+  - {node: a, Fx: 5.535255772, case: push}
+  - {node: b, Fx: -5.535255772, case: push}
+  - {node: c, Fx: -5.535255772, case: push}
+  - {node: d, Fx: 5.535255772, case: push}
+  - {node: b-c.1, Fx: -11.07051154, case: push}
+  - {node: a-d.1, Fx: 11.07051154, case: push}
+  - {node: b-c.2, Fx: -11.07051154, case: push}
+  - {node: a-d.2, Fx: 11.07051154, case: push}
+  - {node: b-c.3, Fx: -11.07051154, case: push}
+  - {node: a-d.3, Fx: 11.07051154, case: push}
+  - {node: b-c.4, Fx: -11.07051154, case: push}
+  - {node: a-d.4, Fx: 11.07051154, case: push}
+  - {node: b-c.5, Fx: -11.07051154, case: push}
+  - {node: a-d.5, Fx: 11.07051154, case: push}
+  - {node: b-c.6, Fx: -11.07051154, case: push}
+  - {node: a-d.6, Fx: 11.07051154, case: push}
+  - {node: b-c.7, Fx: -11.07051154, case: push}
+  - {node: a-d.7, Fx: 11.07051154, case: push}
+  - {node: b-c.8, Fx: -11.07051154, case: push}
+  - {node: a-d.8, Fx: 11.07051154, case: push}
+  - {node: b-c.9, Fx: -11.07051154, case: push}
+  - {node: a-d.9, Fx: 11.07051154, case: push}
+  - {node: b-c.10, Fx: -11.07051154, case: push}
+  - {node: a-d.10, Fx: 11.07051154, case: push}
+  - {node: b-c.11, Fx: -11.07051154, case: push}
+  - {node: a-d.11, Fx: 11.07051154, case: push}
+  - {node: b-c.12, Fx: -11.07051154, case: push}
+  - {node: a-d.12, Fx: 11.07051154, case: push}
+  - {node: b-c.13, Fx: -11.07051154, case: push}
+  - {node: a-d.13, Fx: 11.07051154, case: push}
+  - {node: b-c.14, Fx: -11.07051154, case: push}
+  - {node: a-d.14, Fx: 11.07051154, case: push}
+  - {node: b-c.15, Fx: -11.07051154, case: push}
+  - {node: a-d.15, Fx: 11.07051154, case: push}
+
+combinations:
+  - {id: push, factors: {push: 1}}

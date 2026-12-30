@@ -10,10 +10,11 @@ how hard it is. Everything here is an open invitation.
 **This solver is verified, not validated.**
 
 Ten published reference answers for idealised textbook frames are reproduced,
-several to floating-point precision. Eight structures are also compared
+several to floating-point precision. Eleven structures are also compared
 that were built, loaded and measured
 ([`published_structures.md`](published_structures.md)): five NASA trusses, two
-NACA boxes and a NACA stiffened panel. The solver lands within about 12%, about as close as the authors'
+NACA boxes, a NACA stiffened panel and three sets of flat composite or sandwich
+plates. The solver lands within about 12%, about as close as the authors'
 own models.
 
 That narrows the gap; it does not close it. The trusses are bolted struts loaded
@@ -106,7 +107,8 @@ members, not tens of thousands. Sheet metal has a four-node shell
 | **After buckling** | Nothing follows a structure past its first buckle, and factors after the first are too high because the load has moved | A nonlinear solve; or knock down buckled panels and solve again |
 | **Speed on fine sheet meshes** | The NACA box with 11,700 nodes takes about 30 s to solve and two minutes to buckle | A sparse factor with a better ordering than a skyline |
 | **Frequencies of a panelled body** | `--frequencies` lists at most 20, lowest first, and flat panels drum before a body bends or twists | A search from a chosen frequency upwards, or a filter by how much of the structure moves |
-| **Laminates and sandwich panels** | The shell element already reads a layered stiffness (`ShellStiffness`), but only a uniform sheet can be given | Needs layer input, per-layer stress and a failure check, each with a reference |
+| **Strength of laminates** | `laminates:` gives stiffness, buckling, mass and the stress in each layer, and judges none of the stresses. Peel, core crushing and face wrinkling are not looked at either | A failure rule per layer, and strengths measured on the material as made; compared with a published failure test |
+| **A quick buckling estimate for laminates** | The per-panel estimate in reports skips them; only `--buckling` answers | A closed form for a sheared, orthotropic plate, with a source, or a small energy solution per panel |
 | **Tapered sheet elements bent in their plane** | A strip of 45-degree trapezoids gives 5% of the right deflection (`test_shell_element`) | A known failing of this element family. Mesh with near-square corners |
 | **Warping (7th DOF)** | Open thin-walled sections transmit warping through a corner; a 12-DOF element cannot see it, so pure torsion through a corner is over-stiff. Interim mitigation is a torsional knockdown at the junction | A 14-DOF element, plus a rule for how much warping each joint detail transmits. That rule depends on the joint geometry and has no published reference answer here to check it against |
 

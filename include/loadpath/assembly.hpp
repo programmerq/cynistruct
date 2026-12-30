@@ -26,6 +26,7 @@
 
 #include "loadpath/beam_element.hpp"
 #include "loadpath/joint_condensation.hpp"
+#include "loadpath/laminate.hpp"
 #include "loadpath/linalg.hpp"
 #include "loadpath/member_strain.hpp"
 #include "loadpath/model.hpp"
@@ -208,7 +209,6 @@ inline std::vector<ShellCache> buildShells(const Model& m, const DofMap& dm) {
   out.reserve(m.shells.size());
   std::unordered_map<ShellId, std::size_t> ix;
   for (const Shell& sh : m.shells) {
-    const Material& mat = findMaterial(m, sh.material);
     std::array<Vec3, 4> p{};
     for (std::size_t i = 0; i < 4; ++i) {
       const Node& n = m.nodes[dm.nodeIndex(sh.nodes[i])];
@@ -219,7 +219,7 @@ inline std::vector<ShellCache> buildShells(const Model& m, const DofMap& dm) {
     c.nodes = sh.nodes;
     try {
       c.geometry = shellGeometry(p);
-      c.stiffness = isotropicShell(mat.E, mat.nu, mat.shearModulus(), sh.t);
+      c.stiffness = shellStiffness(m, sh, c.geometry);
     } catch (const std::exception& e) {
       throw std::runtime_error("shell " + std::to_string(sh.id) + ": " + e.what());
     }

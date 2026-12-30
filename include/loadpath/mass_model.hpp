@@ -55,16 +55,17 @@ inline double memberSelfMassTonne(const Model& m, const Member& mem) {
   return *mat.density * A * L;
 }
 
-// Mass of one shell [tonne] = density * thickness * area; 0 with no density.
+// Mass of one shell [tonne] = the density and thickness of its
+// layers, times its area. A layer with no density adds nothing.
 inline double shellSelfMassTonne(const Model& m, const Shell& sh) {
-  const Material& mat = findMaterial(m, sh.material);
-  if (!mat.density.has_value() || *mat.density <= 0.0) return 0.0;
+  const double perArea = sheetMass(m, sh).area;
+  if (!(perArea > 0.0)) return 0.0;
   std::array<Vec3, 4> p{};
   for (std::size_t i = 0; i < 4; ++i) {
     const Node& n = findNode(m, sh.nodes[i]);
     p[i] = {n.x, n.y, n.z};
   }
-  return *mat.density * sh.t * shellGeometry(p).area;
+  return perArea * shellGeometry(p).area;
 }
 
 // The assembled lumped nodal-mass model.
@@ -159,9 +160,8 @@ inline std::vector<MemberLoad> selfWeightMemberLoads(const Model& m,
 inline std::vector<ShellLoad> selfWeightShellLoads(const Model& m, const std::array<double, 3>& accel) {
   std::vector<ShellLoad> out;
   for (const Shell& sh : m.shells) {
-    const Material& mat = findMaterial(m, sh.material);
-    if (!mat.density.has_value() || *mat.density <= 0.0) continue;
-    const double w = *mat.density * sh.t;
+    const double w = sheetMass(m, sh).area;
+    if (!(w > 0.0)) continue;
     out.push_back({sh.id, 0.0, w * accel[0], w * accel[1], w * accel[2]});
   }
   return out;

@@ -5,6 +5,8 @@
 //   (A) NASA CR-4461  four ten-bay trusses, load tested
 //   (B) NASA TM-4371  eight-bay truss, load tested
 //   (C) NACA TN 872 / 953  riveted monocoque box, torsion tested
+//   (E) NASA TP-3007, NACA TN 2637, NACA TN 2581  flat laminates and sandwich
+//       plates, tested in compression or under pressure
 //   (D) Vieira & Silva  two space frames, another code's results (no test)
 //
 // Two bars are kept apart. Against the authors' own ANALYSIS the bar is tight.
@@ -257,6 +259,122 @@ void buckled() {
   check_true(strain > 2.0 && strain < 3.3, "TN 856: inside the spread of the three tests");
 }
 
+// ---- (E) flat laminates and sandwich plates -------------------------------
+
+// NASA TP-3007: six laminates, without a hole and with one 3 in across. `theory` is
+// the report's own analysis, Table 8, of the plates without.
+struct Laminated {
+  const char* name;
+  double load, stiff, holeLoad, holeStiff;  // Tables 2 to 7, lbf and lbf/in
+  double theoryLoad, theoryShortening;      // Table 8, lbf and in
+};
+
+void tp3007() {
+  const Laminated rows[] = {{"p0", 9256, 2020460, 7689, 1266500, 9272, 0.004556},
+                            {"p90", 2292, 133066, 1690, 125131, 2473, 0.014050},
+                            {"p0_90", 6950, 955427, 6207, 532187, 6544, 0.005875},
+                            {"p30", 10105, 764796, 8894, 675404, 9898, 0.011759},
+                            {"p45", 9651, 388964, 8314, 275011, 10962, 0.029268},
+                            {"p60", 5790, 202888, 4874, 149485, 5944, 0.027752}};
+  struct Answer {
+    double load, stiff;
+  };
+  auto answer = [&](ModelDoc doc, const std::string& laminate) {
+    LaminateId id = -1;
+    for (std::size_t i = 0; i < doc.laminateLabel.size(); ++i)
+      if (doc.laminateLabel[i] == laminate) id = static_cast<LaminateId>(i);
+    check_true(id >= 0, "laminate " + laminate + " exists");
+    for (Shell& sh : doc.model.shells) sh.laminate = id, sh.t = laminateThickness(findLaminate(doc.model, id));
+    const Result r = solve(doc.model);
+    double push = 0;  // on the end pushed in by 0.001 in
+    for (const BoundaryCondition& bc : doc.model.bcs)
+      if (bc.prescribed[0] != 0) push -= r.reactions[6 * static_cast<std::size_t>(bc.node)] / LBF;
+    const Buckling b = buckle(doc.model, r, 1);
+    check_true(b.trustworthy(), "TP-3007 " + laminate + ": converged and complete");
+    return Answer{push * b.modes.at(0).factor, push / 0.001};
+  };
+  const ModelDoc whole = deck("nasa_tp3007_plate.yaml"), hole = deck("nasa_tp3007_plate_hole.yaml");
+  std::printf("  NASA TP-3007, ours / test       whole: load  stiffness    3 in hole: load  stiffness   whole, ours / theirs\n");
+  double mean[4] = {};
+  for (const Laminated& row : rows) {
+    const Answer w = answer(whole, row.name), h = answer(hole, row.name);
+    const double got[4] = {w.load / row.load, w.stiff / row.stiff, h.load / row.holeLoad, h.stiff / row.holeStiff};
+    const double theirs = w.load / row.theoryLoad, stiff = w.stiff / (row.theoryLoad / row.theoryShortening);
+    std::printf("    %-6s %6.0f lbf %8.3f %8.3f %20.3f %8.3f %14.3f %8.3f\n", row.name, w.load, got[0], got[1], got[2], got[3], theirs, stiff);
+    for (int k = 0; k < 4; ++k) mean[k] += got[k] / 6;
+    const std::string what = std::string("TP-3007 ") + row.name;
+    check_near(theirs, 1.015, 0.02, what + ": buckling against the report's analysis; this mesh reads 1 to 3% high");
+    check_rel(stiff, 1.0, 0.002, what + ": stiffness against the report's analysis");
+    check_near(got[0], 1.0, 0.15, what + ": buckling against the test");
+    check_near(got[2], 1.0, 0.10, what + ": buckling with a hole against the test");
+  }
+  std::printf("    mean %26.3f %8.3f %20.3f %8.3f\n", mean[0], mean[1], mean[2], mean[3]);
+  ModelDoc soft = whole;
+  soft.model.materials[0].ply->G13 /= 2, soft.model.materials[0].ply->G23 /= 2;
+  check_near(mean[0], 1.0, 0.05, "TP-3007: mean buckling load against the tests");
+  check_near(mean[2], 1.0, 0.05, "TP-3007: mean buckling load with a hole against the tests");
+  std::printf("    halving the shear moduli the report does not give: %.4f\n", answer(soft, "p0").load / answer(whole, "p0").load);
+}
+
+// One deck stands for every plate of a sandwich table: same mesh, other sizes.
+ModelDoc resized(const ModelDoc& doc, double tf, double hc, double a, double b) {
+  ModelDoc out = doc;
+  double x = 0, y = 0;
+  for (const Node& n : doc.model.nodes) x = std::max(x, n.x), y = std::max(y, n.y);
+  for (Node& n : out.model.nodes) n.x *= a * IN / x, n.y *= b * IN / y;
+  for (NodalLoad& f : out.model.loads) f.Fx *= b * IN / y;  // per length of the loaded end
+  std::vector<Ply>& p = out.model.laminates.at(0).plies;
+  p.at(0).t = p.at(2).t = tf * IN, p.at(1).t = hc * IN;
+  for (Shell& sh : out.model.shells) sh.t = (2 * tf + hc) * IN;
+  return out;
+}
+
+void sandwiches() {
+  // NACA TN 2637, Table 3: one plate of each size. tf, hc, a, b [in], then its
+  // theory and the test [lbf/in].
+  const double push[][6] = {{0.012, 0.247, 33.00, 39.82, 178, 167}, {0.013, 0.246, 32.44, 39.86, 188, 176},
+                            {0.013, 0.243, 23.02, 35.98, 203, 193}, {0.013, 0.247, 19.01, 28.85, 294, 301},
+                            {0.013, 0.243, 16.02, 23.84, 377, 379}, {0.014, 0.257, 14.00, 20.80, 516, 558},
+                            {0.013, 0.254, 12.01, 18.88, 539, 554}, {0.014, 0.249, 10.99, 16.57, 615, 618}};
+  const ModelDoc c = deck("naca_tn2637_sandwich_compression.yaml");
+  double mean = 0;
+  std::printf("  NACA TN 2637, buckling [lbf/in]: ours, its theory, test\n");
+  for (const auto& p : push) {
+    const ModelDoc d = resized(c, p[0], p[1], p[2], p[3]);
+    const Buckling b = buckle(d.model, solve(d.model), 1);
+    check_true(b.trustworthy(), "TN 2637: converged and complete");
+    const double N = b.modes.at(0).factor;
+    std::printf("    %5.2f x %5.2f in  %6.1f %5.0f %5.0f   ours / theory %.3f, ours / test %.3f\n", p[2], p[3], N, p[4], p[5], N / p[4], N / p[5]);
+    mean += N / p[5] / 8;
+    check_near(N / p[4], 1.02, 0.025, "TN 2637: buckling against its theory");
+    check_near(N / p[5], 1.0, 0.08, "TN 2637: buckling against the test");
+  }
+  std::printf("    mean, ours / test %.3f\n", mean);
+  check_near(mean, 1.0, 0.03, "TN 2637: mean against the tests");
+
+  // NACA TN 2581, Table I, whole: hc, side [in], pressure [psi], test, theory [in].
+  const double press[][5] = {{0.514, 44.20, 0.5408, 0.168, 0.171}, {0.390, 44.20, 0.7211, 0.359, 0.377},
+                             {0.501, 38.04, 0.7211, 0.123, 0.134}, {0.381, 38.04, 0.6490, 0.189, 0.198},
+                             {0.507, 32.04, 0.7211, 0.072, 0.069}, {0.385, 32.04, 0.7211, 0.112, 0.111},
+                             {0.503, 28.04, 0.5768, 0.035, 0.034}, {0.388, 28.04, 0.7211, 0.065, 0.066},
+                             {0.513, 21.97, 1.803, 0.0460, 0.0422}, {0.390, 21.97, 1.082, 0.0441, 0.0402}};
+  const ModelDoc q = deck("naca_tn2581_sandwich_pressure.yaml");
+  mean = 0;
+  std::printf("  NACA TN 2581, deflection [in]: ours, its theory, test\n");
+  for (const auto& p : press) {
+    const ModelDoc d = resized(q, 0.032, p[0], p[1], p[1]);
+    const Result r = solve(d.model);
+    double w = 0;
+    for (std::size_t i = 2; i < r.displacements.size(); i += 6) w = std::max(w, std::fabs(r.displacements[i]) / IN * p[2]);
+    std::printf("    %5.2f in, core %.3f  %.4f %.4f %.4f   ours / theory %.3f, ours / test %.3f\n", p[1], p[0], w, p[4], p[3], w / p[4], w / p[3]);
+    mean += w / p[3] / 10;
+    check_near(w / p[4], 0.987, 0.013, "TN 2581: deflection against its theory");
+    check_near(w / p[3], 1.0, 0.115, "TN 2581: deflection against the test");
+  }
+  std::printf("    mean, ours / test %.3f\n", mean);
+  check_near(mean, 1.0, 0.03, "TN 2581: mean against the tests");
+}
+
 // ---- (D) Vieira & Silva, Tables 13, 14, 16 --------------------------------
 struct Row { const char* node; double authors[6], sap[6]; };
 
@@ -298,6 +416,8 @@ int main() {
   tn872();
   tn872Sheet();
   buckled();
+  tp3007();
+  sandwiches();
   frames("vieira_silva_harrison.yaml", "Harrison frame",
          {{"n2", {0, -.022129, -.007634, -.001945, .000868, -.002676},
            {9.198e-8, -.022169, -.007638, -.001947, .000868, -.002675}},

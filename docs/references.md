@@ -126,6 +126,16 @@ determine** the page each first appears on. The same goes for the coefficients i
 fixed and pinned column, and 7.837 for a column under its own weight. The first
 agrees with the energy solution; the rest were not checked against an opened source.
 
+### Laminates
+
+| Source | Where it is used | Access |
+|---|---|---|
+| **Nettles, A. T.** (1994). *Basic Mechanics of Laminated Composite Plates.* NASA RP-1351. https://ntrs.nasa.gov/citations/19950009349 | The 6 x 6 stiffness in `laminate.hpp`: eqs. (43) to (48), pp. 19 and 20 | **open** |
+| **Whitney, J. M.** (1973). *Shear Correction Factors for Orthotropic Laminates Under Static Load.* J. Appl. Mech. **40**(1), 302-304. https://doi.org/10.1115/1.3422950 | The idea of shear stiffness from equilibrium. Not opened: derived here and checked by summing thin slices, so no equation number | paywalled |
+
+Navier's plate solution in `tests/test_laminate.cpp` is derived in the test, not taken
+from a page.
+
 ### Section properties
 
 | Source | Where it is used | Access |
@@ -137,7 +147,7 @@ agrees with the energy solution; the rest were not checked against an opened sou
 ### Published structures
 
 Used by [`published_structures.md`](published_structures.md), with page and table
-numbers there. NTRS marks the six NASA and NACA reports "public use permitted".
+numbers there. NTRS marks the NASA and NACA reports "public use permitted".
 
 | Source | Access |
 |---|---|
@@ -146,6 +156,9 @@ numbers there. NTRS marks the six NASA and NACA reports "public use permitted".
 | **Levy, S., McPherson, A. E. & Ramberg, W.** *Torsion Test of a Monocoque Box.* NACA TN 872, November 1942. https://ntrs.nasa.gov/citations/19930081651 | **open** |
 | **Barrett, P. F. & Seide, P.** *An Experimental Determination of the Critical Bending Moment of a Box Beam Stiffened by Posts.* NACA TN 2414, July 1951. https://ntrs.nasa.gov/citations/19930082994 | **open** |
 | **Levy, S., McPherson, A. E. & Ramberg, W.** *Effect of Rivet and Spot-Weld Spacing on the Strength of Axially Loaded Sheet-Stringer Panels of 24S-T Aluminum Alloy.* NACA TN 856, August 1942. https://ntrs.nasa.gov/citations/19930081577 | **open** |
+| **Nemeth, M. P.** *Buckling and Postbuckling Behavior of Square Compression-Loaded Graphite-Epoxy Plates With Circular Cutouts.* NASA TP-3007, August 1990. https://ntrs.nasa.gov/citations/19900016761 | **open** |
+| **Seide, P.** *Compressive Buckling of Flat Rectangular Metalite Type Sandwich Plates With Simply Supported Loaded Edges and Clamped Unloaded Edges.* NACA TN 2637, February 1952. https://ntrs.nasa.gov/citations/19930083504. Its tests are the Forest Products Laboratory's Report 1525-B, not consulted | **open** |
+| **Yen, K. T., Gunturkun, S. & Pohle, F. V.** *Deflections of a Simply Supported Rectangular Sandwich Plate Subjected to Transverse Loads.* NACA TN 2581, December 1951. https://ntrs.nasa.gov/citations/19930083347. Its tests are the Forest Products Laboratory's Report 1583-A, not consulted | **open** |
 | **McPherson, A. E., Goldenberg, D. & Zibritosky, G.** *Torsion Test to Failure of a Monocoque Box.* NACA TN 953, October 1944. https://ntrs.nasa.gov/citations/19930081727 | **open** |
 | **Vieira & Silva.** *Elastoplastic analysis of reinforced concrete space frames using the uniaxial and biaxial bending method.* Acta Scientiarum. Technology **45**, e60188. https://doi.org/10.4025/actascitechnol.v45i1.60188. It attributes its frames to Harrison and to Gere & Weaver; neither original was consulted | **open**, CC BY 4.0 |
 
