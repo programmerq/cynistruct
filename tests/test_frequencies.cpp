@@ -398,7 +398,7 @@ int main() {
     b.sections[0].A = area, b.sections[0].Iy = b.sections[0].Iz = I, b.sections[0].J = w * w * w * t, b.sections[0].Asy = b.sections[0].Asz = 2 * w * t;
     for (Node& n : b.nodes) n.x *= len / L;
     const double bend1 = vibrate(b, 1).modes[0].hz / std::sqrt(1 + 49.48 * r2 / (len * len));
-    const double J = w * w * w * t, polar = 2 * I, twist = std::sqrt(E / 2.6 * J / (rho * polar)) / (2 * len);
+    const double bredt = w * w * w * t, polar = 2 * I, twist = std::sqrt(E / 2.6 * bredt / (rho * polar)) / (2 * len);
     std::printf("  thin box beam: bends at %.2f %.2f Hz (beam %.2f), twists at", v.modes[0].hz, v.modes[1].hz, bend1);
     double turning = 0;
     for (std::size_t k = 2; k < 6; ++k)
