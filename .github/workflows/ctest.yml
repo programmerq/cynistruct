@@ -46,7 +46,7 @@ jobs:
           CXX: ${{ matrix.cxx }}
         run: cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DLOADPATH_SANITIZE=ON -DLOADPATH_WERROR=ON
       - name: Build
-        run: cmake --build build-san -j
+        run: cmake --build build-san -j "$(nproc)"
       - name: Run the suite
         env:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
@@ -61,6 +61,6 @@ jobs:
       - name: Configure
         run: cmake -S . -B build-msvc -DLOADPATH_WERROR=ON
       - name: Build
-        run: cmake --build build-msvc --config Release -j
+        run: cmake --build build-msvc --config Release -j 4
       - name: Run the suite
         run: ctest --test-dir build-msvc -C Release --output-on-failure
