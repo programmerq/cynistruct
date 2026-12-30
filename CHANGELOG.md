@@ -44,6 +44,8 @@ extend this code, and nothing in this repository refers to it.
   N/mm with N.mm; each direction is now judged against its own stiffness.
 - Large solves run 2 to 3 times faster: the factor takes eight rows at a time. Same
   answers to rounding, no new dependency.
+- `--buckling` and `--frequencies` leave stubby members whole. Cutting up thousands of
+  short joint ties ran a large sheet structure out of memory.
 - `experiments/plate_holes.py` compares all 40 plates of NASA TP-3007 with their measured
   stiffness, and a closed form for a small hole is now a test. The gap lies in the tests.
 - `experiments/skins.py`: the invented shapes in other skins of the same mass.
