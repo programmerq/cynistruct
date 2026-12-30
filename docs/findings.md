@@ -3,6 +3,19 @@
 What was learned by running things, failures included. Newest first. Each entry
 says how to repeat it. The shapes are invented; none is a real structure.
 
+## 2026-12-30: a sound frame that `--diagnose` called loose
+
+A frame of about 100 nodes was reported with eight mechanisms. It has none: `--frequencies`
+finds six rigid motions and then real vibration, checked by count.
+
+- **Cause: mixed units.** The check compared bending stiffness in N/mm with the turning
+  stiffness of one short stout member in N.mm. It called a joint with 0.5% of its member's
+  stiffness missing.
+- **The first fix was not enough.** Scaling the eigenvalues alone still called pivots
+  of 10 N/mm zero. The pivots and the dead-direction scan had the same fault.
+- **An old test had hidden it.** Its hinge was described as 1e-7 of the member's
+  stiffness and was really 5e-5, so it held the false alarm in place.
+
 ## 2026-12-30: why the composite plates tested softer than they should
 
 `python3 experiments/plate_holes.py` runs all 40 plates of NASA TP-3007 against their

@@ -49,6 +49,7 @@
 // throwing — so it can classify rather than fail.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -76,13 +77,20 @@ using loadpath::Result;
 // Threshold constants — all RELATIVE to the computed scale = max_i |K_ii|.
 // (spec Part B "Threshold discipline"; Nastran/Femap-familiar anchors.)
 // ---------------------------------------------------------------------------
-constexpr double kZeroDiagRel = 1e-9;   // zero-stiffness DOF: |K_ii| < rel*scale
-constexpr double kZeroPivotRel = 1e-9;  // rank-deficiency pivot: |D_i| < rel*scale
+// @design 2026-12-30: each is a share of the DOF's own kind or its own stiffness, not
+// of the largest entry of K. That entry is usually the turning stiffness, in N.mm, of
+// a short stout member; against it the N/mm of a long thin one read as zero.
+constexpr double kZeroDiagRel = 1e-9;   // zero-stiffness DOF: |K_ii| < rel * largest of its kind
+// The pivot line is where a case refuses to answer, MAXRATIO 1e7. Rounding leaves the
+// last pivots of a free body near 1e-9 of K_ii, so it cannot be much finer.
+constexpr double kZeroPivotRel = 1e-7;  // rank-deficiency pivot: |D_i| < rel * K_ii
 constexpr double kMaxRatioWarn = 1e7;   // Nastran MAXRATIO default — soft mechanism
 constexpr double kMaxRatioErr = 1e11;   // hard tier — treat as singular
 constexpr double kEpsilonWarn = 1e-6;   // post-solve strain-energy residual
 // --- B2 (spectral tier) thresholds -----------------------------------------
-constexpr double kZeroEigRel = 1e-8;    // near-zero eigenvalue: |lambda| < rel*lambda_max
+// Of the block scaled to a unit diagonal. Rounding leaves a true zero near 1e-16, and
+// a sound beam in n pieces has about 3 / n^4, so this holds to some 200 in a row.
+constexpr double kZeroEigRel = 1e-9;    // near-zero eigenvalue: |lambda| < rel*lambda_max
 constexpr double kRbmProjRel = 1e-5;    // "phi in span(R)" residual: mechanism if larger
 constexpr double kGroundEnergyRel = 1e-6;  // GROUNDCHECK: rigid-motion strain energy dᵀKd/scale
 
@@ -114,7 +122,7 @@ struct PivotFinding {
   DofRef dof;
   double value;       // the pivot D[i]
   double diag_ratio;  // |K_ii| / |D_i|
-  bool zero;          // |D_i| < kZeroPivotRel * scale
+  bool zero;          // |D_i| < kZeroPivotRel * K_ii
   bool negative;      // D_i < 0 (and not merely zero)
 };
 
@@ -209,8 +217,39 @@ struct PivotRecord {
   double orig_diag;  // K_ii (assembled diagonal)
 };
 
+// Largest diagonal stiffness of each kind of DOF: moving [N/mm], turning [N.mm/rad].
+inline std::array<double, 2> kindScale(const loadpath::Matrix& K) {
+  std::array<double, 2> out{0.0, 0.0};
+  for (std::size_t i = 0; i < K.rows(); ++i) out[i % 6 / 3] = std::max(out[i % 6 / 3], std::fabs(K(i, i)));
+  for (double& v : out)
+    if (v <= 0.0) v = 1.0;
+  return out;
+}
+
+// The factors s that give a block of K a unit diagonal, s_i^2 K_ii = 1, whatever the
+// units of each row. A DOF with no stiffness of its own takes the largest of its kind in
+// the block, so its row stays as near zero as it was. `dofs`: the block's rows in K.
+inline loadpath::Vector unitScale(const loadpath::Matrix& K, const std::vector<std::size_t>& dofs) {
+  std::array<double, 2> kind{0.0, 0.0};
+  for (std::size_t a = 0; a < dofs.size(); ++a)
+    kind[dofs[a] % 6 / 3] = std::max(kind[dofs[a] % 6 / 3], std::fabs(K(a, a)));
+  loadpath::Vector s(dofs.size(), 1.0);
+  for (std::size_t a = 0; a < dofs.size(); ++a) {
+    const double most = kind[dofs[a] % 6 / 3] > 0.0 ? kind[dofs[a] % 6 / 3] : 1.0;
+    s[a] = 1.0 / std::sqrt(K(a, a) > kZeroDiagRel * most ? K(a, a) : most);
+  }
+  return s;
+}
+
+inline loadpath::Matrix scaledBy(const loadpath::Matrix& K, const loadpath::Vector& s) {
+  loadpath::Matrix out(K.rows(), K.cols(), 0.0);
+  for (std::size_t i = 0; i < K.rows(); ++i)
+    for (std::size_t j = 0; j < K.cols(); ++j) out(i, j) = s[i] * K(i, j) * s[j];
+  return out;
+}
+
 // Factor `A` (symmetric) recording every pivot; never throws. `scale` sets the
-// global-relative floor for the near-zero substitution.
+// floor for the near-zero substitution; 1 for a block scaled to a unit diagonal.
 inline std::vector<PivotRecord> factorizeDiagnostic(const loadpath::Matrix& A,
                                                     double scale) {
   const std::size_t n = A.rows();
@@ -364,16 +403,16 @@ inline loadpath::Matrix buildBodyGenerators(const Model& m, const std::vector<st
 // leave free, or contains a MECHANISM (deformation at zero energy: a missing
 // member, an unintended hinge). Method (spec §B2, CHOSEN):
 //   1. cyclic-Jacobi eigensolver (eigensolver.hpp; Golub & Van Loan §8.5, Bathe
-//      §11.3.3) — all eigenpairs of the dense symmetric Kred, resolving the tiny
-//      null eigenvalues to high relative accuracy;
+//      §11.3.3) — all eigenpairs of the dense symmetric Kred, each DOF
+//      scaled to unit stiffness (detail::unitScale), resolving the tiny null eigenvalues to high relative accuracy;
 //   2. near-zero extraction: |lambda| < kZeroEigRel * lambda_max;
 //   3. Sturm/Sylvester inertia CROSS-CHECK: the near-zero eigen count and the
-//      Kred zero-pivot count are compared within ONE shared near-zero band
-//      (|x| < kZeroEigRel*lambda_max) so the two are commensurate. The eigen
+//      Kred zero-pivot count are compared, both of the scaled block. The pivot
+//      line, kZeroPivotRel, is the coarser: what a load case would refuse. The eigen
 //      count is the AUTHORITATIVE modal count; the pivot inertia is the check. A
 //      residual disagreement means the model is genuinely near-singular (a
-//      soft-but-real near-mechanism has a small eigenvalue while its LDL^T pivot
-//      need not be as small) — it is RECORDED as a validation finding and the
+//      soft-but-real near-mechanism has a pivot too small to solve with and an
+//      eigenvalue that is not zero) — it is RECORDED as a validation finding and the
 //      eigen count is used, NOT a throw (spec §B2 count-first, §D.6; honors this
 //      file's non-throwing "classify rather than fail" contract);
 //   4. classification against the rigid-body generators of every connected
@@ -416,8 +455,11 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc, const loadpath::M
     return;  // counts stay at the -1 sentinel
   }
 
-  // (1) all eigenpairs via cyclic Jacobi.
-  loadpath::SymEig eig = loadpath::jacobiEigenSymmetric(Kred);
+  // (1) all eigenpairs via cyclic Jacobi, of the scaled block (detail::unitScale):
+  //     S v is null for Kred exactly when v is null for S Kred S.
+  const Vector S = detail::unitScale(Kred, dofs);
+  const Matrix Ks = detail::scaledBy(Kred, S);
+  loadpath::SymEig eig = loadpath::jacobiEigenSymmetric(Ks);
   if (!eig.converged) {
     report.validation.push_back(ValidationFinding{
         "eigensolver_unconverged",
@@ -436,21 +478,19 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc, const loadpath::M
   const int mCount = static_cast<int>(nz.size());
 
   // (3) inertia cross-check (see the method note above). `factorizeDiagnostic`'s
-  //     scale only sets its substitution floor, so it stays the diagonal scale;
+  //     scale only sets its substitution floor, so it stays the diagonal scale, 1 here;
   //     the COUNTING band is the shared `zeroEig`. (Audit major, 2026-07-21.)
-  double dscale = 0.0;
-  for (std::size_t i = 0; i < nr; ++i) dscale = std::max(dscale, std::fabs(Kred(i, i)));
-  std::vector<detail::PivotRecord> recs = detail::factorizeDiagnostic(Kred, dscale);
+  std::vector<detail::PivotRecord> recs = detail::factorizeDiagnostic(Ks, 1.0);
   int zeroPiv = 0;
   for (const detail::PivotRecord& r : recs)
-    if (std::fabs(r.pivot) < zeroEig) ++zeroPiv;
+    if (std::fabs(r.pivot) < kZeroPivotRel) ++zeroPiv;
   if (zeroPiv != mCount) {
     std::ostringstream os;
     os << "modal-count vs pivot-inertia disagreement at the near-zero threshold "
           "(cyclic-Jacobi near-zero eigenvalue count "
        << mCount << " != zero-pivot count " << zeroPiv
-       << ", shared band |x| < " << kZeroEigRel
-       << "*lambda_max) — model is near-singular; proceeding with the eigen-based "
+       << "; |lambda| < " << kZeroEigRel << "*lambda_max, |D| < " << kZeroPivotRel
+       << "*K_ii) — model is near-singular; proceeding with the eigen-based "
           "modal count (authoritative).";
     report.validation.push_back(ValidationFinding{
         "spectral_inertia_disagreement", os.str(), std::nullopt, "error"});
@@ -487,12 +527,29 @@ inline void diagnoseModes(const Model& m, const ModelDoc* doc, const loadpath::M
     return rho;
   };
 
+  // Undo the scaling. That skews the null vectors, so make them orthonormal again
+  // (Gram-Schmidt, twice): the split below needs unit combinations of them.
+  std::vector<Vector> null;
+  for (std::size_t idx : nz) {
+    Vector v(nr, 0.0);
+    for (std::size_t a = 0; a < nr; ++a) v[a] = S[a] * eig.vectors(a, idx);
+    for (int pass = 0; pass < 2; ++pass) {
+      for (const Vector& q : null) {
+        const double d = loadpath::dot(q, v);
+        for (std::size_t a = 0; a < nr; ++a) v[a] -= d * q[a];
+      }
+      const double len = loadpath::norm2(v);
+      for (double& x : v) x /= len;
+    }
+    null.push_back(std::move(v));
+  }
+
   // Extended null vectors U (global axes, unit length: T is orthogonal) and
   // their deformation content Rho = (I - P) U.
   std::vector<Vector> U, Rho;
-  for (std::size_t idx : nz) {
+  for (const Vector& v : null) {
     Vector u(n, 0.0);
-    for (std::size_t a = 0; a < nr; ++a) u[dofs[a]] = eig.vectors(a, idx);
+    for (std::size_t a = 0; a < nr; ++a) u[dofs[a]] = v[a];
     if (T != nullptr) u = (*T) * u;
     Rho.push_back(deflate(u));
     U.push_back(std::move(u));
@@ -589,7 +646,7 @@ inline DiagnosticsReport diagnose(const Model& model,
   // scale = max_i |K_ii| — the normalizer for every relative threshold.
   double scale = 0.0;
   for (std::size_t i = 0; i < ndof; ++i) scale = std::max(scale, std::fabs(K(i, i)));
-  const double zeroDiag = kZeroDiagRel * (scale > 0.0 ? scale : 1.0);
+  const std::array<double, 2> kind = detail::kindScale(K);
 
   // ---- GROUNDCHECK: rigid-body motions must be zero-energy in the unconstrained
   // K (NASTRAN practice; validates assembly + the R generators). Support-
@@ -630,6 +687,7 @@ inline DiagnosticsReport diagnose(const Model& model,
   const Matrix& Kp = skew ? Kframe : K;
   std::vector<char> zeroStiff(ndof, 0);
   for (std::size_t i = 0; i < ndof; ++i) {
+    const double zeroDiag = kZeroDiagRel * kind[i % 6 / 3];
     if (std::fabs(Kp(i, i)) >= zeroDiag) continue;
     double rowMax = 0.0;
     for (std::size_t k = 0; k < ndof; ++k)
@@ -661,14 +719,15 @@ inline DiagnosticsReport diagnose(const Model& model,
     for (std::size_t b = 0; b < nf; ++b) Kff(a, b) = Kp(freeDofs[a], freeDofs[b]);
   if (nf > 0) {
 
-    std::vector<detail::PivotRecord> recs = detail::factorizeDiagnostic(Kff, scale);
-    const double pivFloor = kZeroPivotRel * (scale > 0.0 ? scale : 1.0);
+    // Factor the scaled block: its pivots are s_i^2 D_i, so undo that to report D_i.
+    const Vector s = detail::unitScale(Kff, freeDofs);
+    std::vector<detail::PivotRecord> recs = detail::factorizeDiagnostic(detail::scaledBy(Kff, s), 1.0);
     for (std::size_t a = 0; a < nf; ++a) {
-      const double d = recs[a].pivot;
-      const double od = recs[a].orig_diag;
+      const double d = recs[a].pivot / (s[a] * s[a]);
+      const double od = recs[a].orig_diag / (s[a] * s[a]);
       const double denom = std::max(std::fabs(d), (scale > 0.0 ? scale : 1.0) * 1e-30);
       const double ratio = std::fabs(od) / denom;
-      const bool zero = std::fabs(d) < pivFloor;
+      const bool zero = std::fabs(recs[a].pivot) < kZeroPivotRel;
       const bool negative = !zero && d < 0.0;
       report.worst_max_ratio = std::max(report.worst_max_ratio, ratio);
       if (zero) { ++report.n_zero_pivots; pivotSingular[freeDofs[a]] = 1; }
@@ -717,7 +776,8 @@ inline DiagnosticsReport diagnose(const Model& model,
       // On supports, any mechanism is a defect: the solve cannot proceed, and
       // the name says why. Rigid motions alone are a support problem.
       report.verdict =
-          report.n_mechanisms > 0 ? Verdict::Mechanism : Verdict::UnderConstrained;
+          report.n_mechanisms > 0 || report.n_rigid_body_modes == 0  // softer than a case accepts
+              ? Verdict::Mechanism : Verdict::UnderConstrained;
     } else if (modesRan) {
       // Support-free: advisory verdict gated on `expected_rbm` (default 6). A
       // mechanism escalates only when it pushes the total zero-energy count past
