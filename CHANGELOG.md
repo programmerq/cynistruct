@@ -38,6 +38,8 @@ extend this code, and nothing in this repository refers to it.
   hole, and sandwich plates in compression and under pressure.
 - Fixed: `--buckling` could report a factor near 1e17 for a structure that only bends,
   from rounding. It now says nothing buckles.
+- `--frequencies --no-drumming` finds the structure's own modes, its panels carried along
+  without vibrating themselves. Every mode now says how much of the mass moves with it.
 - `experiments/skins.py`: the invented shapes in other skins of the same mass.
 - For users of the headers: `shellMass()` takes a `SheetMass`, and `meshPanel()` a
   `Shell` to copy, in place of density, thickness and material.

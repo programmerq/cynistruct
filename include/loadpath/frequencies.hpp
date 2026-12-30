@@ -17,6 +17,14 @@
 // Nothing need hold the structure. A free body's rigid motions come out at 0 Hz and
 // are counted, not listed. A supported structure with any is a mechanism.
 //
+// PANELS RIDING ALONG. A thin flat panel drums at a few Hz, long before the
+// structure it belongs to bends or twists, and a body has dozens. bodyFrequencies()
+// leaves the drumming out: it moves each panel's mass to its four corners, as
+// though the panel were one element of the same mass and stayed flat between them.
+// Weight and turning inertia stay exact and so does every stiffness, but the sheet
+// between the corners has nothing left to vibrate. This is an idealisation. In the
+// real thing a panel that drums near a body frequency splits it into several.
+//
 // What this deliberately does NOT do:
 //   - stiffen or soften with load: tension does not raise a frequency here;
 //   - damping, or the response to a shaking force;
@@ -31,6 +39,8 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -48,7 +58,21 @@ struct VibrationMode {
   double hz = 0;
   double residual = 0;
   Vector shape;  // global DOFs of Vibration::model, largest translation 1
+  double moving = 0;  // share of the mass that moves with it, 0 to 1: see movingShare
 };
+
+// How much of the mass takes part in a shape: (sum m u^2)^2 / (M sum m u^4), with u
+// how far each node moves. 1 when everything moves alike, n / N when n of N equal
+// masses do and the rest stand still. A supported bar bending has 2/3.
+inline double movingShare(const MassModel& mass, const Vector& shape) {
+  double two = 0, four = 0, all = 0;
+  for (std::size_t n = 0; n < mass.nodeMass.size(); ++n) {
+    double u = 0;
+    for (std::size_t d = 0; d < 3; ++d) u += shape[6 * n + d] * shape[6 * n + d];
+    all += mass.nodeMass[n], two += mass.nodeMass[n] * u, four += mass.nodeMass[n] * u * u;
+  }
+  return four > 0 ? two * two / (all * four) : 0;
+}
 
 struct Vibration : CutModel {
   std::vector<VibrationMode> modes;  // lowest first, rigid motions left out
@@ -57,6 +81,9 @@ struct Vibration : CutModel {
   bool converged = false;
   double mass = 0;                   // tonne
   std::size_t massless = 0;          // members and sheets whose material has no density
+  bool riding = false;               // panels' mass moved to their corners
+  std::size_t looseCorners = 0;      // of those, panels with a corner nothing holds flat
+  std::size_t looseShells = 0;       // sheet elements in no panel, which can still drum
   bool trustworthy() const { return converged && missed == 0; }
 };
 
@@ -97,7 +124,10 @@ inline Matrix shellMass(const ShellGeometry& g, const SheetMass& sheet) {
 }
 
 // The lowest `count` natural frequencies above zero. The model's loads are ignored.
-inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4) {
+// With `riding`, those panels carry their mass at their corners; bodyFrequencies()
+// is the way to ask for that.
+inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4,
+                         const std::vector<Panel>* riding = nullptr) {
   if (count < 1 || count > 20) throw std::runtime_error("vibrate: ask for 1 to 20 modes");
   Vibration out;
   static_cast<CutModel&>(out) = cutMembers(m, pieces);
@@ -122,7 +152,26 @@ inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4) 
   }
   for (std::size_t i = 0; i < shells.size(); ++i)
     g.push_back(shellMass(shells[i].geometry, sheetMass(c, c.shells[i])));
-  const System sys = buildSystem(c, dm, cache, shells);
+  std::vector<std::array<NodeId, 4>> corners;
+  if (riding) {
+    out.riding = true;
+    out.looseShells = shells.size();
+    for (const Panel& p : *riding) {
+      std::array<Vec3, 4> at{};
+      for (std::size_t k = 0; k < 4; ++k) {
+        const Node& n = findNode(c, p.corners[k]);
+        at[k] = {n.x, n.y, n.z};
+      }
+      const std::size_t first = static_cast<std::size_t>(p.first), n = static_cast<std::size_t>(p.nx * p.ny);
+      SheetMass sheet = sheetMass(c, c.shells.at(first));
+      sheet.turning = 0;
+      corners.push_back(p.corners);
+      g.push_back(shellMass(shellGeometry(at), sheet));
+      for (std::size_t e = first; e < first + n; ++e) g[cache.size() + e] = Matrix(24, 24, 0.0);
+      out.looseShells -= n;
+    }
+  }
+  const System sys = buildSystem(c, dm, cache, shells, corners);
   // A point mass rides on any one element at its node.
   for (const PointMass& pm : c.masses) {
     const std::size_t dof = dm.dof(pm.node, 0);
@@ -168,22 +217,68 @@ inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4) 
     }
     blurred = out.rigid < found.modes.size() && found.modes[out.rigid].value < 1e-4 * offset;
   }
-  for (std::size_t i = out.rigid; i < found.modes.size(); ++i)
-    out.modes.push_back({std::sqrt(found.modes[i].value) / (2 * std::acos(-1.0)), found.modes[i].residual, std::move(found.modes[i].shape)});
+  const MassModel lumps = buildMassModel(c);
+  for (std::size_t i = out.rigid; i < found.modes.size(); ++i) {
+    const double moving = movingShare(lumps, found.modes[i].shape);
+    out.modes.push_back({std::sqrt(found.modes[i].value) / (2 * std::acos(-1.0)), found.modes[i].residual, std::move(found.modes[i].shape), moving});
+  }
   out.missed = found.missed;
   out.converged = found.converged && !blurred;
+  return out;
+}
+
+// How many panels have a corner that nothing holds flat: no member, support, or
+// sheet at more than 20 degrees.
+inline std::size_t looseCornerPanels(const ModelDoc& doc) {
+  const Model& m = doc.model;
+  std::set<NodeId> held;
+  for (const Member& mem : m.members) held.insert(mem.fromNode), held.insert(mem.toNode);
+  for (const BoundaryCondition& bc : m.bcs)
+    if (bc.fixed[0] || bc.fixed[1] || bc.fixed[2]) held.insert(bc.node);
+  std::map<NodeId, Vec3> normal;
+  for (const Shell& s : m.shells) {
+    std::array<Vec3, 4> p{};
+    for (std::size_t k = 0; k < 4; ++k) {
+      const Node& n = m.nodes[static_cast<std::size_t>(s.nodes[k])];
+      p[k] = {n.x, n.y, n.z};
+    }
+    const Vec3 z = shellGeometry(p).R[2];
+    for (NodeId n : s.nodes)
+      if (std::fabs(vdot(normal.emplace(n, z).first->second, z)) < 0.94) held.insert(n);
+  }
+  std::size_t count = 0;
+  for (const Panel& p : doc.panels) {
+    bool loose = false;
+    for (NodeId n : p.corners) loose = loose || !held.count(n);
+    count += loose;
+  }
+  return count;
+}
+
+// The lowest frequencies of the structure as a whole, its panels riding along
+// without drumming (see the top of this file).
+inline Vibration bodyFrequencies(const ModelDoc& doc, std::size_t count = 6, int pieces = 4) {
+  if (doc.panels.empty())
+    throw std::runtime_error("no panels here to stop drumming; only sheets given under panels: can ride along");
+  Vibration out = vibrate(doc.model, count, pieces, &doc.panels);
+  out.looseCorners = looseCornerPanels(doc);
   return out;
 }
 
 inline std::string vibrationText(const ModelDoc& doc, const Vibration& v) {
   std::ostringstream o;
   char s[200];
-  std::snprintf(s, sizeof s, "natural frequencies in Hz, and where each shape moves most (mass %.4g kg):\n", v.mass * 1000);
+  std::snprintf(s, sizeof s, "natural frequencies in Hz, how much of the mass moves, and what moves most (mass %.4g kg):\n", v.mass * 1000);
   o << s;
   for (const VibrationMode& m : v.modes) {
-    std::snprintf(s, sizeof s, "  %-12.5g %s\n", m.hz, modePlace(doc, v, m.shape).c_str());
+    std::snprintf(s, sizeof s, "  %-12.5g %3.0f%%  %s\n", m.hz, 100 * m.moving, modePlace(doc, v, m.shape).c_str());
     o << s;
   }
+  if (v.riding) o << "panels ride along on their corners and do not drum: an idealisation, for finding the body's own modes\n";
+  if (v.looseCorners)
+    o << v.looseCorners << " panels have a corner nothing holds flat, so the sheet can still drum there; make one panel of\n"
+      << "  each stretch of sheet between real supports\n";
+  if (v.riding && v.looseShells) o << v.looseShells << " sheet elements belong to no panel and can still drum\n";
   if (v.rigid && doc.model.bcs.empty()) o << "nothing holds this structure: " << v.rigid << " rigid motions at 0 Hz left out\n";
   else if (v.rigid) o << "MECHANISM: " << v.rigid << " motions that nothing resists, at 0 Hz, left out. Run --diagnose.\n";
   if (!v.converged) o << "NOT CONVERGED: do not use these frequencies.\n";
@@ -201,10 +296,11 @@ inline std::string vibrationJson(const ModelDoc& doc, const Vibration& v) {
   std::ostringstream o;
   o << "{\"schema\":\"loadpath-frequencies/1\",\"trustworthy\":" << (v.trustworthy() ? "true" : "false")
     << ",\"mass_kg\":" << jnum(v.mass * 1000) << ",\"rigid_motions\":" << v.rigid << ",\"without_density\":" << v.massless
+    << ",\"panels_ride\":" << (v.riding ? "true" : "false") << ",\"loose_corners\":" << v.looseCorners
     << ",\"modes\":[";
   for (std::size_t k = 0; k < v.modes.size(); ++k) {
     const VibrationMode& m = v.modes[k];
-    o << (k ? "," : "") << "{\"hz\":" << jnum(m.hz) << ",\"at\":\"" << jesc(modePlace(doc, v, m.shape)) << "\",\"shape\":{";
+    o << (k ? "," : "") << "{\"hz\":" << jnum(m.hz) << ",\"moving\":" << jnum(m.moving) << ",\"at\":\"" << jesc(modePlace(doc, v, m.shape)) << "\",\"shape\":{";
     for (std::size_t n = 0; n < doc.model.nodes.size(); ++n) {
       o << (n ? "," : "") << "\"" << jesc(doc.nodeLabel[n]) << "\":[";
       for (std::size_t d = 0; d < 6; ++d) o << (d ? "," : "") << jnum(m.shape[6 * n + d]);

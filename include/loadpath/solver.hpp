@@ -141,8 +141,10 @@ struct System {
   }
 };
 
+// `tied` adds elements of four nodes after the shells, with no stiffness: room for a
+// caller's own matrix that joins nodes no element does.
 inline System buildSystem(const Model& m, const DofMap& dm, const std::vector<ElementCache>& cache,
-                          std::vector<ShellCache>& shells) {
+                          std::vector<ShellCache>& shells, const std::vector<std::array<NodeId, 4>>& tied = {}) {
   const std::size_t ndof = dm.nDof(), nNodes = dm.nNodes();
   constexpr std::size_t kNone = System::kNone;
   System sys;
@@ -175,6 +177,10 @@ inline System buildSystem(const Model& m, const DofMap& dm, const std::vector<El
     for (NodeId na : sc.nodes)
       for (NodeId nb : sc.nodes)
         if (na != nb) adj[dm.nodeIndex(na)].push_back(dm.nodeIndex(nb));
+  for (const std::array<NodeId, 4>& t : tied)
+    for (NodeId na : t)
+      for (NodeId nb : t)
+        if (na != nb) adj[dm.nodeIndex(na)].push_back(dm.nodeIndex(nb));
   for (auto& l : adj) {
     std::sort(l.begin(), l.end());
     l.erase(std::unique(l.begin(), l.end()), l.end());
@@ -200,6 +206,7 @@ inline System buildSystem(const Model& m, const DofMap& dm, const std::vector<El
     addElement(globalStiffness(ec.kLocal, ec.T), {map.begin(), map.end()});
   }
   for (ShellCache& sc : shells) addElement(std::move(sc.k), shellDofMap(dm, sc.nodes));
+  for (const std::array<NodeId, 4>& t : tied) addElement(Matrix(24, 24, 0.0), shellDofMap(dm, t));
 
   // Envelope: row i starts at the lowest equation any element shares with it.
   sys.first.resize(nf);

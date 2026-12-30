@@ -3,6 +3,32 @@
 What was learned by running things, failures included. Newest first. Each entry
 says how to repeat it. The shapes are invented; none is a real structure.
 
+## 2026-12-30: a body's own frequencies, its panels kept from drumming
+
+`--no-drumming` moves each panel's mass to its corners. Same shapes, nothing holding
+them; repeat with `python3 experiments/shapes.py`. The bulkhead and thick-sheet rows
+need the arguments of its `body()` changed.
+
+| Shape | Lowest of all, Hz | Lowest with no drumming, Hz | Share of mass moving |
+|---|---|---|---|
+| Crude car body, tube across the roof | 14.0 | 57.7 | 34% |
+| Same, no bulkheads | 14.0 | 44.6 | 38% |
+| No roof | 14.0 | 31.0 | 51% |
+| No roof, sheet four times as thick | 21.5 | 21.8 | 48% |
+| Ladder with a flat floor | 14.0 | 40.6 | 40% |
+
+- **The roof nearly doubles the body's first frequency**, 31 to 58 Hz. The plain solve
+  gives 14 Hz for both, because it finds the floor drumming.
+- **The two solves agree where nothing drums first**: 21.5 and 21.8 Hz.
+- **A bare ladder frame is 43.8 Hz and its floor brings it to 40.6.** The floor
+  adds mass and no stiffness. The 14 Hz logged before was the floor alone.
+- **Not every body mode is the whole body.** Just above 57.7 Hz comes 57.9, with 16% of
+  the mass moving, and 62, with 5%: the ends of the sides flapping. The share was added
+  to the report because those pairs looked like body modes in the first list.
+- **The first try was fooled by the roof.** Its middle joint is held by nothing,
+  so it drummed at 15.5 Hz with its mass there. Such corners are now counted
+  and reported, and a light tube across the roof was added for the table above.
+
 ## 2026-12-30: the same shapes in composite and sandwich skins
 
 Repeat with `python3 experiments/skins.py`. Every panel keeps its mass; what it is made
