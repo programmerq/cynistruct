@@ -73,9 +73,12 @@ int usage() {
       "                           [--modes <n>] [--joints-lib f]\n"
       "                           the factors on the load at which the structure\n"
       "                           buckles (linear), lowest first; text + JSON.\n"
-      "       loadpath --frequencies <model.yaml> [--modes <n>] [--joints-lib f]\n"
+      "       loadpath --frequencies <model.yaml> [--no-drumming] [--modes <n>]\n"
+      "                           [--joints-lib f]\n"
       "                           natural frequencies in Hz and their shapes, with the\n"
       "                           deck's supports or none; loads ignored; text + JSON.\n"
+      "                           --no-drumming: panels carry their mass at their\n"
+      "                           corners, leaving the whole structure's own modes.\n"
       "       loadpath --section \"{shape: rect_tube, h_mm: 60, b_mm: 40, t_mm: 3}\"\n"
       "                           print a section's stiffness properties and stress\n"
       "                           factors; the braces take what a deck's sections: do.\n"
@@ -130,6 +133,7 @@ int main(int argc, char** argv) {
   bool haveLoad = false, haveG = false, haveSwr = false;
   bool wantSvg = false, wantPayoff = false, wantDiagnose = false, wantSolve = false, wantBuckling = false, wantFrequencies = false;
   double load = 0.0, gMag = 0.0, swr = 0.0;
+  bool noDrumming = false;  // --frequencies: panels ride along
   int modes = 0;        // --buckling, --frequencies: how many; 0 for the default
   int expectedRbm = 6;  // --diagnose: intended zero-energy mode count, support-free deck
 
@@ -153,6 +157,7 @@ int main(int argc, char** argv) {
     else if (a == "--solve") wantSolve = true;
     else if (a == "--buckling") wantBuckling = true;
     else if (a == "--frequencies") wantFrequencies = true;
+    else if (a == "--no-drumming") noDrumming = true;
     else if (a == "--modes") {
       modes = std::stoi(next("--modes"));
       if (modes < 1 || modes > 20) { std::fprintf(stderr, "error: --modes must be 1 to 20\n"); return 2; }
@@ -298,7 +303,8 @@ int main(int argc, char** argv) {
       bool haveLib = false;
       if (!jointsLib.empty()) { lib = loadJointLibraryFile(jointsLib); haveLib = true; }
       const ModelDoc doc = loadModelFile(modelPath, haveLib ? &lib : nullptr);
-      const Vibration v = vibrate(doc.model, modes ? static_cast<std::size_t>(modes) : 6);
+      const std::size_t count = modes ? static_cast<std::size_t>(modes) : 6;
+      const Vibration v = noDrumming ? bodyFrequencies(doc, count) : vibrate(doc.model, count);
       std::printf("%s\n%s\n", vibrationText(doc, v).c_str(), vibrationJson(doc, v).c_str());
       return v.trustworthy() ? 0 : 1;
     } catch (const std::exception& e) {

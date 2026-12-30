@@ -95,7 +95,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (50 tests, a second or so)
+make test                  # build + run the whole suite (50 tests, about half a minute)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -149,13 +149,20 @@ frames swaying and sheets rippling, together (`include/loadpath/buckling.hpp`).
 ./build/loadpath --frequencies models/tube_frame.yaml
 ```
 
-prints the lowest natural frequencies in Hz and what moves most in each. It uses the
+prints the lowest natural frequencies in Hz, how much of the structure's mass moves in
+each, and what moves most. It uses the
 deck's supports, or none: a free structure is fine, as most bodies are tested that
 way. Loads are ignored. Materials need `density_kg_m3`, and point `masses:` count
 (`include/loadpath/frequencies.hpp`).
 
-- Large flat sheets drum at low frequencies and fill the list. The whole structure's
-  own bending and twisting can lie beyond the 20 modes it will print.
+- **Large flat sheets drum at low frequencies and fill the list.** Add `--no-drumming` to
+  find the structure's own bending and twisting. Each panel then carries its mass at its
+  corners and still stiffens the structure, but has nothing of its own to vibrate. It is
+  an idealisation: in the real thing a panel drumming near a body mode splits it.
+- A panel corner that nothing holds flat can still drum, and it says so. Give one panel
+  to each stretch of sheet between real supports.
+- A mode with a small share of the mass moving is one part flapping, not the whole. The
+  reverse is not certain: many alike panels drumming together move a lot of it.
 - There is no damping, and tension does not raise a frequency.
 
 ### Naming where a case acts

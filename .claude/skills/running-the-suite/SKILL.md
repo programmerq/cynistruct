@@ -8,7 +8,7 @@ description: Build cynistruct and run its tests, and interpret what passing does
 ## The commands
 
 ```bash
-make test                  # configure, build, run all 50 tests. Under a second.
+make test                  # configure, build, run all 50 tests. About half a minute.
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 make build                 # build without running
 make clean                 # remove build/
@@ -19,7 +19,7 @@ C++17 and the standard library. No dependencies to install, no network access
 needed, no reference material needed on disk — the reference-case test hard-codes
 the transcribed numbers, so a clean clone passes.
 
-**A run under a second is normal.** If `make test` is slow, something is
+**A run of about half a minute is normal.** If `make test` is slow, something is
 rebuilding that should not be.
 
 ## Reading a failure

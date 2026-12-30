@@ -118,6 +118,18 @@ supports, sprung ends, point masses, units, rigid motions and warnings. Two pass
 at first, and checks were added for them. One still passes: starting from four
 vectors where a free body has six rigid motions, which the count guards.
 
+**Panels riding along** (`--no-drumming`), 2026-12-30:
+
+| Case | Ours | Closed form |
+|---|---|---|
+| Sheet on four posts: up and down, then tipping | 10.162, 17.600 Hz | sqrt(4k/m), sqrt(12k/m): the same to 1e-6 and 1e-4 |
+| Free box beam, 200 x 200 x 4000 x 0.5 mm, bending | 90.7 Hz | beam with shear and turning inertia: 89.8 |
+| the same, twisting | 340.8 Hz | Bredt: 338.9 |
+| the same, 12 mm sheet, against the plain solve | 90.9 Hz | plain: 90.2 |
+
+The plain solve of the thin box finds its sides drumming at 43 Hz. The mode was broken
+14 ways. Two passed at first, over what counts as holding a corner, and checks were added.
+
 ### Laminates
 
 `test_laminate` checks the layered stiffness against hand formulas, then whole sheets

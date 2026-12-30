@@ -3,6 +3,8 @@
 //   (A) beams against closed forms: end conditions, both planes, stretching,
 //       twisting, taper, a tip mass, a free beam, a skew support
 //   (B) sheets: a supported plate, a free one, stretching, a sheet with a beam
+//   (D) panels riding along: a sheet on four posts, a thin-walled box beam, thick
+//       panels, corners nothing holds, panels turned in space
 //   (C) rigid motions, mechanisms, refusals, missing density, wording
 //
 // Bending is Euler and Bernoulli's: w = (beta L)^2 sqrt(E I / (rho A L^4)), with
@@ -283,6 +285,156 @@ int main() {
     const double thick = run(sheet(12, 1000, 1.0), 1).modes[0].hz, thin = run(sheet(12, 1000, 0.1), 1).modes[0].hz;
     check_rel(thin * 10, thick, 1e-4, "and a free sheet's too");
     check_true(!vibrate(sheet(12, 1000, 0.01), 1).trustworthy(), "a free foil's frequency is not vouched for");
+  }
+
+  {  // Half a sine: the share that moves is (1/2)^2 / (3/8). One weight on a light bar: 1.
+    Model m = beam({1, 0, 0}, 20, {true, true, true, true, false, false}, {false, true, true, false, false, false});
+    check_rel(vibrate(m, 1).modes[0].moving, 2.0 / 3, 1e-4, "share of a supported bar that moves");
+    m.materials[0].density = 1e-15;
+    m.masses.push_back({7, 0.01});
+    check_rel(vibrate(m, 1).modes[0].moving, 1, 1e-6, "one weight that moves is all of the mass");
+    m.masses.push_back({0, 0.03});
+    check_rel(vibrate(m, 1).modes[0].moving, 0.25, 1e-6, "three times as much standing still leaves a quarter");
+  }
+
+  // ---- (D) ----
+  {  // A floppy sheet on four springy posts. Riding along it is a rigid mass m on four
+     // springs k: up and down sqrt(4 k / m), tipping sqrt(12 k / m) either way.
+    const double a = 1000, t = 0.5, area = 2, h = 100;
+    std::string d = "units: {force: N, length: mm, stress: MPa}\nmaterials:\n"
+                    "  - {id: sheet, E_MPa: 200000, poisson: 0.3, density_kg_m3: 7850}\n  - {id: post, E_MPa: 200, poisson: 0.3}\n"
+                    "sections:\n  - {id: s, A_mm2: 2, Iy_mm4: 1, Iz_mm4: 1, J_mm4: 1}\nnodes:\n";
+    const char* corner[4] = {"a", "b", "c", "d"};
+    std::string low, posts, fix;
+    for (int k = 0; k < 4; ++k) {
+      const std::string xy = std::string(", x: ") + (k == 1 || k == 2 ? "1000" : "0") + ", y: " + (k > 1 ? "1000" : "0");
+      d += std::string("  - {id: ") + corner[k] + xy + ", z: 100}\n";
+      low += std::string("  - {id: g") + corner[k] + xy + ", z: 0}\n";
+      posts += std::string("  - {id: p") + corner[k] + ", from: g" + corner[k] + ", to: " + corner[k] + ", section: s, material: post}\n";
+      fix += std::string("  - {node: g") + corner[k] + ", fix: [true, true, true, true, true, true]}\n  - {node: " + corner[k] +
+             ", fix: [true, true, false, false, false, true]}\n";
+    }
+    d += low + "panels:\n  - {id: p, corners: [a, b, c, d], mesh: [6, 6], t_mm: 0.5, material: sheet}\nmembers:\n" + posts + "supports:\n" + fix;
+    const ModelDoc doc = parseModel(d);
+    const Vibration v = bodyFrequencies(doc, 3);
+    check_true(v.trustworthy() && v.riding && v.looseCorners == 0 && v.looseShells == 0, "every panel rides");
+    const double k = 200 * area / h, m = rho * a * a * t, bounce = std::sqrt(4 * k / m) / (2 * pi);
+    std::vector<double> hz;
+    for (const VibrationMode& q : v.modes) hz.push_back(q.hz);
+    std::printf("  sheet on posts: %.3f %.3f %.3f Hz riding, %.3f Hz drumming\n", hz[0], hz[1], hz[2], vibrate(doc.model, 1).modes[0].hz);
+    int up = 0, tip = 0;
+    for (double f : hz) up += std::fabs(f / bounce - 1) < 1e-6, tip += std::fabs(f / bounce / std::sqrt(3.0) - 1) < 1e-4;
+    check_true(up == 1, "a riding sheet goes up and down as one mass");
+    check_true(tip == 2, "and tips with the turning inertia of the whole sheet");
+    check_true(vibrate(doc.model, 1).modes[0].hz < 0.5 * bounce, "left alone it drums first");
+    check_rel(v.mass, m, 1e-12, "no mass is lost");
+    for (std::size_t j = 0; j < 3; ++j)
+      if (std::fabs(hz[j] / bounce - 1) < 1e-6) check_rel(v.modes[j].moving, 1, 1e-6, "all of the sheet moves in the first");
+    // What holds a corner: here both a post and a support do.
+    ModelDoc less = doc;
+    less.model.bcs.clear();
+    check_true(looseCornerPanels(less) == 0, "a member holds a corner");
+    less.model.members.clear();
+    check_true(looseCornerPanels(less) == 1, "nothing holds it");
+    less.model.bcs = doc.model.bcs;
+    check_true(looseCornerPanels(less) == 0, "a support holds a corner");
+    const std::string text = vibrationText(doc, v);
+    check_true(text.find("do not drum: an idealisation") != std::string::npos, "says what it did");
+    check_true(text.find("corner nothing holds") == std::string::npos, "and has nothing to warn of");
+    check_true(vibrationJson(doc, v).find("\"panels_ride\":true,\"loose_corners\":0") != std::string::npos, "in json too");
+    check_true(vibrationText(doc, vibrate(doc.model, 1)).find("ride along") == std::string::npos, "the plain solve says nothing of it");
+  }
+  // A free box beam of thin sheet, 200 x 200 x 4000, a panel per face per bay, a sheet
+  // across each joint; `t` its thickness. Bending against a beam's, twist against Bredt.
+  auto box = [](double t, int bays, int n, bool tilt, bool lidsWhole) {
+    const double w = 200, len = 4000;
+    std::string d = "units: {force: N, length: mm, stress: MPa}\nmaterials:\n  - {id: m, E_MPa: 200000, poisson: 0.3, density_kg_m3: 7850}\n"
+                    "  - {id: light, E_MPa: 200000, poisson: 0.3, density_kg_m3: 1}\nsections:\n  - {id: s, shape: round_bar, D_mm: 9}\nnodes:\n";
+    char s[200];
+    auto put = [&](const char* id, int i, double x, double y, double z) {
+      const double r3 = 1 / std::sqrt(3.0), r2 = 1 / std::sqrt(2.0), r6 = 1 / std::sqrt(6.0);
+      const double q[3] = {tilt ? x * r3 + y * r2 + z * r6 : x, tilt ? x * r3 - y * r2 + z * r6 : y, tilt ? x * r3 - 2 * z * r6 : z};
+      std::snprintf(s, sizeof s, "  - {id: %s%d, x: %.12g, y: %.12g, z: %.12g}\n", id, i, q[0], q[1], q[2]);
+      d += s;
+    };
+    const char* id[4] = {"a", "b", "c", "d"};
+    const double y[4] = {0, w, w, 0}, z[4] = {0, 0, w, w};
+    for (int i = 0; i <= bays; ++i) {
+      for (int k = 0; k < 4; ++k) put(id[k], i, len * i / bays, y[k], z[k]);
+      if (!lidsWhole) put("e", i, len * i / bays, w / 2, 0);
+    }
+    d += "panels:\n";
+    auto panel = [&](const std::string& name, const std::string& nodes, int nx, int ny, double th, const char* mat) {
+      std::snprintf(s, sizeof s, "  - {id: %s, corners: [%s], mesh: [%d, %d], t_mm: %g, material: %s}\n", name.c_str(), nodes.c_str(), nx, ny, th, mat);
+      d += s;
+    };
+    for (int i = 0; i < bays; ++i) {
+      const std::string p = std::to_string(i), q = std::to_string(i + 1);
+      if (lidsWhole) panel("w0_" + p, "a" + p + ", a" + q + ", b" + q + ", b" + p, n, n, t, "m");
+      else {
+        panel("w0_" + p, "a" + p + ", a" + q + ", e" + q + ", e" + p, n, n / 2, t, "m");
+        panel("v0_" + p, "e" + p + ", e" + q + ", b" + q + ", b" + p, n, n / 2, t, "m");
+      }
+      for (int k = 1; k < 4; ++k) {
+        const std::string u = id[k], v = id[(k + 1) % 4];
+        panel("w" + std::to_string(k) + "_" + p, u + p + ", " + u + q + ", " + v + q + ", " + v + p, n, n, t, "m");
+      }
+    }
+    for (int i = 0; lidsWhole && i <= bays; ++i) {
+      const std::string p = std::to_string(i);
+      panel("across" + p, "a" + p + ", b" + p + ", c" + p + ", d" + p, n, n, t, "light");
+    }
+    return parseModel(d + "members: []\n");
+  };
+  {
+    const double w = 200, len = 4000, t = 0.5;
+    const ModelDoc doc = box(t, 10, 4, false, true);
+    const Vibration v = bodyFrequencies(doc, 6), plain = vibrate(doc.model, 1);
+    check_true(v.trustworthy() && v.rigid == 6 && v.looseCorners == 0, "free box: six rigid motions, every corner held");
+    // Beam with the box's area, inertia, web area and mass; its sections' own turning
+    // counted by Rayleigh's factor for the first free mode, 49.48 (r / L)^2 on f^2.
+    const double area = 4 * w * t, I = 2.0 / 3 * w * w * w * t, r2 = I / area;
+    Model b = beam({1, 0, 0}, 1, kFree, kFree);
+    b.sections[0].A = area, b.sections[0].Iy = b.sections[0].Iz = I, b.sections[0].J = w * w * w * t, b.sections[0].Asy = b.sections[0].Asz = 2 * w * t;
+    for (Node& n : b.nodes) n.x *= len / L;
+    const double bend1 = vibrate(b, 1).modes[0].hz / std::sqrt(1 + 49.48 * r2 / (len * len));
+    const double J = w * w * w * t, polar = 2 * I, twist = std::sqrt(E / 2.6 * J / (rho * polar)) / (2 * len);
+    std::printf("  thin box beam: bends at %.2f %.2f Hz (beam %.2f), twists at", v.modes[0].hz, v.modes[1].hz, bend1);
+    double turning = 0;
+    for (std::size_t k = 2; k < 6; ++k)
+      if (std::fabs(v.modes[k].hz / twist - 1) < std::fabs(turning / twist - 1)) turning = v.modes[k].hz;
+    std::printf(" %.2f (Bredt %.2f); its sides drum at %.2f, %.0f%% of it moving\n", turning, twist, plain.modes[0].hz, 100 * plain.modes[0].moving);
+    check_rel(turning, twist, 0.02, "box beam, twist");
+    check_rel(v.modes[0].hz, bend1, 0.02, "box beam, bending");
+    check_rel(v.modes[1].hz, v.modes[0].hz, 1e-3, "the same both ways");
+    check_true(vibrationText(doc, v).find("%  node ") != std::string::npos && vibrationJson(doc, v).find("\"moving\":0.") != std::string::npos,
+               "both reports give the share that moves");
+    check_true(plain.modes[0].hz < 0.6 * v.modes[0].hz, "the plain solve finds its sides drumming first");
+    const Vibration turned = bodyFrequencies(box(t, 10, 4, true, true), 2);
+    for (std::size_t k = 0; k < 2; ++k) check_rel(turned.modes[k].hz, v.modes[k].hz, 1e-6, "turned in space");
+    // Sides too stiff to drum: riding along changes little.
+    const ModelDoc thick = box(12, 10, 2, false, true);
+    const double ride = bodyFrequencies(thick, 1).modes[0].hz, full = vibrate(thick.model, 1).modes[0].hz;
+    std::printf("  thick box beam: %.2f Hz riding, %.2f plain\n", ride, full);
+    check_rel(ride, full, 0.02, "thick sides: both solves agree");
+  }
+  {  // A joint in the middle of a flat side holds nothing.
+    const ModelDoc doc = box(1, 2, 2, false, false);
+    const Vibration v = bodyFrequencies(doc, 1);
+    check_true(v.looseCorners == 4, "panels with a loose corner are counted");
+    check_true(vibrationText(doc, v).find("4 panels have a corner nothing holds flat") != std::string::npos, "and said");
+    ModelDoc some = doc;
+    some.panels.pop_back();
+    const Vibration u = bodyFrequencies(some, 1);
+    check_true(u.looseShells == 4 && vibrationText(some, u).find("4 sheet elements belong to no panel") != std::string::npos, "sheet in no panel");
+    some.panels.clear();
+    bool threw = false;
+    try {
+      bodyFrequencies(some, 1);
+    } catch (const std::exception& e) {
+      threw = std::string(e.what()).find("no panels here") != std::string::npos;
+    }
+    check_true(threw, "nothing to carry is an error");
   }
 
   // ---- (C) rigid motions, refusals, words ----
