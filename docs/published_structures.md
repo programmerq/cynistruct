@@ -237,11 +237,24 @@ two decks list all six; the test swaps them in turn. Loads in lbf (Tables 2 to 8
 
 - The shipped mesh reads 1 to 3% high; elements half the size close most of the gap to
   the report's analysis.
-- **The measured end stiffnesses do not all agree with the material.** Whole plates come
-  out up to 32% stiffer here than in the test, yet exactly as the report's own Table 8.
-  Its plain aluminium plate shows the same: 16% less in the test than in Table 8. With
-  the hole, the 0 and 90 laminate is 60% stiffer here. That one was not explained: its
-  measured stiffness drops by a third for a 1 in hole, the others' by under 1% to 27%.
+- **The measured end stiffnesses run low, and the reason lies in the tests.** Whole
+  plates come out up to 32% stiffer here than in the test, yet exactly as the report's
+  own Table 8. Over all 40 plates, holes of every size, ours is 22% higher on average
+  (`python3 experiments/plate_holes.py`). Four things point at the tests:
+  - Aluminium, whose stiffness is not in doubt, is 16% soft without a hole.
+  - A 1 in hole should cost 2 to 5%, by this solver and by a closed form. The tests lose
+    up to 32%, and 12% in aluminium.
+  - The plate with every layer at 90 tests 16% stiffer with a 4 in hole than whole. Cutting
+    material out of an elastic plate cannot stiffen it.
+  - The report took slack in the fixture out of every curve (p. 3), and found the ends of
+    one holed plate badly machined (pp. 4 and 12), which it thinks made that one stiffer.
+- **Extra movement at the ends would explain most of it, but is not proved.** Letting
+  every plate's ends give 0.29 thousandths of an inch per 1000 lbf, fitted, brings the
+  average from 22% to 4% high and the scatter from 0.26 to 0.17. What is left varies
+  from plate to plate. The report does not say where on the fixture it measured. A bow in the
+  sheet was ruled out for aluminium: it would have to be about 0.3 of the thickness, and
+  the sideways movement in the report's figure 3 shows a few hundredths.
+- The buckling loads do not use that measurement, and agree far better.
 - Table 8's aluminium figures fit E = 10.0e6 psi, not the 11.0e6 the text gives
   (inferred by working both back). The aluminium plates were not modelled.
 - The report gives no shear moduli through the thickness. Halving the assumed ones
@@ -307,6 +320,7 @@ Run 2026-12-24, and 2026-12-30 for the plates, one change at a time:
 | TP-3007: laminate not mirrored | fails |
 | TP-3007: loaded ends not clamped | fails |
 | TP-3007, with hole: layers 10% thicker | fails |
+| TP-3007, small hole: 2 in where the closed form has 1; layers turned a quarter; G12 three times | fails |
 | TN 2637: core 30% stiffer in shear | fails |
 | TN 2637: sides not clamped | fails |
 | TN 2581: core 30% stiffer in shear | fails |

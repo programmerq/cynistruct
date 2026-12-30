@@ -569,8 +569,8 @@ def fixes(*dofs):
     return "[" + ", ".join("true" if d in dofs else "false" for d in ("ux", "uy", "uz", "rx", "ry", "rz")) + "]"
 
 
-def tp3007(hole=False, k=16, rings=8):
-    """Square graphite-epoxy plate in end compression, whole or with a 3 in hole."""
+def tp3007(hole=0, k=16, rings=8):
+    """Square graphite-epoxy plate in end compression, with a hole that many inches across."""
     d = Deck("""Square graphite-epoxy plates in end compression, %s, whose
 stiffness and buckling load were measured.
 
@@ -587,7 +587,7 @@ ends are free to widen, as in the report's own analysis.
 
 X is the loading direction. All six laminates are listed; the plate is the first.
 Swap `laminate:` for the others. One end is pushed in by 0.001 in.""" % (
-        "with a central hole 3 in across" if hole else "without a hole"), "plate")
+        "with a central hole %g in across" % hole if hole else "without a hole"), "plate")
     d.ply("as4_3502", 18.5e6 * PSI, 1.6e6 * PSI, 0.35, 0.832e6 * PSI, 0.832e6 * PSI, 0.5e6 * PSI)
     for name, half, repeat, H in (("p0", [0], 10, 0.11), ("p90", [90], 10, 0.11), ("p0_90", [0, 90], 5, 0.11),
                                   ("p30", [30, -30], 6, 0.1176), ("p45", [45, -45], 6, 0.13),
@@ -603,7 +603,7 @@ Swap `laminate:` for the others. One end is pushed in by 0.001 in.""" % (
         for r in range(rings + 1):
             s = (float(r) / rings) ** 1.4
             for i, (x, y) in enumerate(edge):
-                c = 1.5 / math.hypot(x, y)
+                c = hole / 2.0 / math.hypot(x, y)
                 d.node("r%d_%d" % (r, i), *[((1 - s) * c * v + s * W / 2 * v) * IN for v in (x, y)] + [0.0])
         for r in range(rings):
             for i in range(n):
@@ -705,7 +705,7 @@ def decks():
     out["naca_tn2414_post_box.yaml"] = tn2414()
     out["naca_tn856_stringer_panel.yaml"] = tn856()
     out["nasa_tp3007_plate.yaml"] = tp3007()
-    out["nasa_tp3007_plate_hole.yaml"] = tp3007(True)
+    out["nasa_tp3007_plate_hole.yaml"] = tp3007(3)
     out["naca_tn2637_sandwich_compression.yaml"] = tn2637()
     out["naca_tn2581_sandwich_pressure.yaml"] = tn2581()
     out["vieira_silva_harrison.yaml"] = harrison()

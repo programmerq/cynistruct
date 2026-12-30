@@ -3,6 +3,24 @@
 What was learned by running things, failures included. Newest first. Each entry
 says how to repeat it. The shapes are invented; none is a real structure.
 
+## 2026-12-30: why the composite plates tested softer than they should
+
+`python3 experiments/plate_holes.py` runs all 40 plates of NASA TP-3007 against their
+measured end stiffness. The whole ones had come out up to 32% stiffer here, and one with
+a hole 60%.
+
+- **The solver is not the cause.** What a 1 in hole costs matches a closed form to 1% of
+  the plate's stiffness, now a test. The measured losses are up to nine times that, and
+  five times in aluminium.
+- **The tests contradict themselves.** One plate got 16% stiffer when a 4 in hole was cut in it.
+- **Likely cause: the ends moved more than the plate did**, by an amount that differs
+  from plate to plate. One fitted allowance removes most of the average error and a third
+  of the scatter. The report cannot confirm it.
+- **First guess, wrong:** a slight bow in each sheet. It fits the size of the error in
+  four of the plates, but the report's sideways movement for aluminium is ten times too small.
+- **For later:** measured end movement is weak evidence for stiffness. Look for
+  strain gauges or a gauge length clear of the ends.
+
 ## 2026-12-30: a body's own frequencies, its panels kept from drumming
 
 `--no-drumming` moves each panel's mass to its corners. Same shapes, nothing holding

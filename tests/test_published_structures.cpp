@@ -269,6 +269,18 @@ struct Laminated {
   double theoryLoad, theoryShortening;      // Table 8, lbf and in
 };
 
+// The holed plate with a hole `d` inches across: each node slides along its ray.
+ModelDoc withHole(ModelDoc doc, double d) {
+  const double half = 9.5 / 2 * IN;
+  for (Node& n : doc.model.nodes) {
+    const double size = std::max(std::fabs(n.x), std::fabs(n.y)), r = std::hypot(n.x, n.y) / size;  // r: the ray's slope
+    const double out = (size - 1.5 * IN / r) / (half - 1.5 * IN / r);  // 0 at the hole, 1 at the rim
+    const double to = (1 - out) * d / 2 * IN / r + out * half;
+    n.x *= to / size, n.y *= to / size;
+  }
+  return doc;
+}
+
 void tp3007() {
   const Laminated rows[] = {{"p0", 9256, 2020460, 7689, 1266500, 9272, 0.004556},
                             {"p90", 2292, 133066, 1690, 125131, 2473, 0.014050},
@@ -309,6 +321,18 @@ void tp3007() {
     check_near(got[2], 1.0, 0.10, what + ": buckling with a hole against the test");
   }
   std::printf("    mean %26.3f %8.3f %20.3f %8.3f\n", mean[0], mean[1], mean[2], mean[3]);
+  // What a small hole costs has a closed form. The hole's edge moves (1 + n) s a / E1
+  // along the load, n = sqrt(2 (sqrt(E1 / E2) - nu12) + E1 / G12), so the plate gives
+  // pi a^2 (1 + n) / (W L) more (derived here from the edge stress, Lekhnitskii's 1 + n).
+  for (const char* name : {"p0", "p90"}) {
+    const bool along = std::string(name) == "p0";
+    const double e1 = along ? 18.5 : 1.6, e2 = along ? 1.6 : 18.5, nu = along ? 0.35 : 0.35 * 1.6 / 18.5;
+    const double n = std::sqrt(2 * (std::sqrt(e1 / e2) - nu) + e1 / 0.832);
+    const double left = 1 / (1 + std::acos(-1.0) * 0.25 * (1 + n) / (9.5 * 9.5));
+    const double got = answer(withHole(hole, 1), name).stiff / answer(whole, name).stiff;
+    std::printf("    %-6s a 1 in hole leaves %.3f of the stiffness, closed form %.3f\n", name, got, left);
+    check_near(got, left, 0.01, std::string("small hole, ") + name);
+  }
   ModelDoc soft = whole;
   soft.model.materials[0].ply->G13 /= 2, soft.model.materials[0].ply->G23 /= 2;
   check_near(mean[0], 1.0, 0.05, "TP-3007: mean buckling load against the tests");

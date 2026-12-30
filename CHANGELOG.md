@@ -40,6 +40,8 @@ extend this code, and nothing in this repository refers to it.
   from rounding. It now says nothing buckles.
 - `--frequencies --no-drumming` finds the structure's own modes, its panels carried along
   without vibrating themselves. Every mode now says how much of the mass moves with it.
+- `experiments/plate_holes.py` compares all 40 plates of NASA TP-3007 with their measured
+  stiffness, and a closed form for a small hole is now a test. The gap lies in the tests.
 - `experiments/skins.py`: the invented shapes in other skins of the same mass.
 - For users of the headers: `shellMass()` takes a `SheetMass`, and `meshPanel()` a
   `Shell` to copy, in place of density, thickness and material.
