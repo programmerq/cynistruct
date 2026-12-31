@@ -36,6 +36,7 @@
 //
 // @design 2026-12-27
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -152,6 +153,10 @@ inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4,
   }
   for (std::size_t i = 0; i < shells.size(); ++i)
     g.push_back(shellMass(shells[i].geometry, sheetMass(c, c.shells[i])));
+  std::vector<double> own(g.size(), 0.0);  // each element's mass, before any moves off it
+  for (std::size_t e = 0; e < g.size(); ++e)
+    for (std::size_t i = 0; i < g[e].rows(); ++i)
+      if (i % 6 < 3) own[e] += g[e](i, i);
   std::vector<std::array<NodeId, 4>> corners;
   if (riding) {
     out.riding = true;
@@ -186,36 +191,50 @@ inline Vibration vibrate(const Model& m, std::size_t count = 6, int pieces = 4,
   }
   for (std::size_t e = 0; e < g.size(); ++e) sys.toFrame(g[e], sys.maps[e]);
 
-  // Held: start at zero.
+  // The elements' own typical w^2, times a millionth: nothing a structure does is
+  // slower than a millionth of this. Typical goes by mass, or stiff joints that weigh
+  // next to nothing would set it.
+  double k = 0, mass = 0, light = 0, slow = 0;
+  for (std::size_t e = 0; e < g.size(); ++e) {
+    double ke = 0;
+    for (std::size_t i = 0; i < g[e].rows(); ++i)
+      if (i % 6 < 3) ke += sys.kElem[e](i, i), mass += g[e](i, i);
+    k += ke;
+    if (e < own.size() && ke > 0) light += own[e], slow += own[e] * own[e] / ke;
+  }
+  // What rounding in K alone gives a motion that nothing resists: digits of the
+  // stiffest joints, over the whole mass. No w^2 near it means anything.
+  const double noise = 2.2e-16 * k / mass;
+  const double offset = std::max(1e-6 * (slow > 0 ? std::min(k / mass, light / slow) : k / mass), 1e4 * noise);
+  const double still = std::max(1e-6 * offset, noise);  // slower than this is not moving
+
+  // Held: start at zero. Supports need not hold everything: half of a free body has
+  // them along its centre plane. Among very stiff joints rounding can hide that from
+  // the pivots, so a motion that nothing resists is looked for in the answer too.
   EigenModes found;
   bool held = !c.bcs.empty();
   if (held) {
     try {
       found = lowestModes(sys, g, count);
       held = found.pivotRatio < 1e10;  // Skyline gives up at 1e12
+      for (const EigenMode& e : found.modes) held = held && e.value > still;
     } catch (const std::runtime_error&) {
       held = false;
     }
   }
-  // Not held: start below zero by a millionth of the elements' own typical w^2, so
-  // that K still factorises. That much offset costs digits in a very low frequency,
+  // Not held: start below zero by that offset, so that K still factorises. That much offset costs digits in a very low frequency,
   // so one below a hundredth of it (in Hz) is not vouched for.
   bool blurred = false;
   if (!held) {
-    double k = 0, mass = 0;
-    for (std::size_t e = 0; e < g.size(); ++e)
-      for (std::size_t i = 0; i < g[e].rows(); ++i)
-        if (i % 6 < 3) k += sys.kElem[e](i, i), mass += g[e](i, i);
-    const double offset = 1e-6 * k / mass;
     for (std::size_t want = count;;) {
       found = lowestModes(sys, g, want, -offset, 6);
       out.rigid = 0;
-      for (const EigenMode& e : found.modes) out.rigid += e.value < 1e-6 * offset;
+      for (const EigenMode& e : found.modes) out.rigid += e.value < still;
       if (found.modes.size() < want || want >= count + out.rigid) break;
       want = count + out.rigid;
       if (want > 26) throw std::runtime_error("vibrate: too many motions that nothing resists; run --diagnose");
     }
-    blurred = out.rigid < found.modes.size() && found.modes[out.rigid].value < 1e-4 * offset;
+    blurred = out.rigid < found.modes.size() && found.modes[out.rigid].value < std::max(1e-4 * offset, 100 * noise);
   }
   const MassModel lumps = buildMassModel(c);
   for (std::size_t i = out.rigid; i < found.modes.size(); ++i) {

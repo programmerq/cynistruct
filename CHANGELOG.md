@@ -44,6 +44,10 @@ extend this code, and nothing in this repository refers to it.
   N/mm with N.mm; each direction is now judged against its own stiffness.
 - Large solves run 2 to 3 times faster: the factor takes eight rows at a time. Same
   answers to rounding, no new dependency.
+- `--frequencies` finds the free motions of a structure whose supports do not hold it, such as
+  half a free body, when some of its joints are very stiff. It used to list them as
+  frequencies near zero and stop, or set its search from the joints and miss the lowest ones.
+  Near what rounding allows it now says the answer is not to be used.
 - `--buckling` and `--frequencies` leave stubby members whole. Cutting up thousands of
   short joint ties ran a large sheet structure out of memory.
 - `experiments/plate_holes.py` compares all 40 plates of NASA TP-3007 with their measured
