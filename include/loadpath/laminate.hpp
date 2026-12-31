@@ -22,8 +22,7 @@
 // Angles are in degrees from the laminate's 0 direction, positive turning about +z.
 //
 // What this deliberately does NOT do:
-//   - failure: it reports stress in each layer and judges none of it. Strengths
-//     of fibre composites need tests of the material as made;
+//   - failure: layer_failure.hpp judges the stresses found here;
 //   - peel, or stress concentrations at free edges, holes and joints;
 //   - crushing of the core, or wrinkling of a face on it. Both can come before
 //     the buckling that buckling.hpp finds;

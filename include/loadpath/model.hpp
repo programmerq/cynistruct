@@ -63,6 +63,12 @@ struct PlyConstants {
   double E2 = 0.0, G13 = 0.0, G23 = 0.0;
 };
 
+// Strengths of such a layer, all positive, MPa: pulled and pressed along the fibres,
+// pulled and pressed across them, and in-plane shear. See layer_failure.hpp.
+struct PlyStrength {
+  double Xt = 0.0, Xc = 0.0, Yt = 0.0, Yc = 0.0, S = 0.0;
+};
+
 // Isotropic linear-elastic material, unless `ply` is set. E,G in MPa; nu dimensionless.
 //   G is derived from E and nu when not supplied: G = E / (2(1+nu)).
 //   density — OPTIONAL mass density in tonne/mm^3 (the units.hpp mass unit; e.g.
@@ -79,6 +85,7 @@ struct Material {
   std::optional<double> density;  // tonne/mm^3 (units.hpp mass contract)
   double alpha = 0.0;             // linear thermal expansion [1/K]; MemberStrain::dT
   std::optional<PlyConstants> ply = std::nullopt;  // laminate layers only
+  std::optional<PlyStrength> strength = std::nullopt;  // only with `ply`
 
   double shearModulus() const {
     return G.has_value() ? *G : units::shear_modulus(E, nu);

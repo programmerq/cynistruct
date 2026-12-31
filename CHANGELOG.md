@@ -28,6 +28,15 @@ What that origin explains about the design:
 Nothing about the originating project is required to build, run, understand or
 extend this code, and nothing in this repository refers to it.
 
+## 2026-12-31 — when a composite layer first fails
+
+- A material with a grain can carry five strengths, and reports then say how many times the load
+  the first layer fails at, where, and how: fibres or matrix, pulled or pressed
+  (`include/loadpath/layer_failure.hpp`, Hashin 1980). Layers without strengths are counted, not
+  passed. In JSON each of `layers` gains `judged`, `fails_at` and `fails_by`.
+- Compared with NASA TP-1081, one carbon-epoxy sheet pulled at seven angles to its fibres: 18% below
+  to 11% above, mean 5% below (`docs/published_structures.md`).
+
 ## 2026-12-30 — laminates and sandwich panels
 
 - `laminates:` describes bonded layers, and `panels:` and `shells:` take `laminate:`

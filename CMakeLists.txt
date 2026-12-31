@@ -156,6 +156,11 @@ target_link_libraries(test_laminate PRIVATE loadpath)
 target_include_directories(test_laminate PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 add_test(NAME test_laminate COMMAND test_laminate)
 
+add_executable(test_layer_failure tests/test_layer_failure.cpp)
+target_link_libraries(test_layer_failure PRIVATE loadpath)
+target_include_directories(test_layer_failure PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+add_test(NAME test_layer_failure COMMAND test_layer_failure)
+
 add_executable(test_section_shape tests/test_section_shape.cpp)
 target_link_libraries(test_section_shape PRIVATE loadpath)
 target_include_directories(test_section_shape PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
