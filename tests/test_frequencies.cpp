@@ -6,6 +6,7 @@
 //   (D) panels riding along: a sheet on four posts, a thin-walled box beam, thick
 //       panels, corners nothing holds, panels turned in space
 //   (C) rigid motions, mechanisms, refusals, missing density, wording
+//   (E) half of a free body, held along its centre plane, with very stiff joints
 //
 // Bending is Euler and Bernoulli's: w = (beta L)^2 sqrt(E I / (rho A L^4)), with
 // beta L the root of each end condition's own equation, solved here.
@@ -435,6 +436,34 @@ int main() {
       threw = std::string(e.what()).find("no panels here") != std::string::npos;
     }
     check_true(threw, "nothing to carry is an error");
+  }
+
+  // ---- (E) half of a free body, among stiff joints ----
+  // Supports along its centre plane, and three motions they leave free. A stub that
+  // weighs nothing hangs off it, so it changes no frequency however stiff it is.
+  const double whole = root([](double x) { return std::cos(x) * std::cosh(x) - 1; }, 4, 5.5);
+  for (double stiff : {1e2, 1e6, 1e7, 1e9}) {
+    Model m = beam({1, 0, 0}, 4, {true, false, false, false, true, true}, kFree);
+    Material ghost = m.materials[0];
+    ghost.id = 1, ghost.density = 0;
+    m.materials.push_back(ghost);
+    Section fat = m.sections[0];
+    fat.id = 1, fat.A *= stiff, fat.Iy *= stiff, fat.Iz *= stiff, fat.J *= stiff;
+    m.sections.push_back(fat);
+    Node end = m.nodes[2];
+    end.id = 5, end.z += 10;
+    m.nodes.push_back(end);
+    Member stub = m.members[0];
+    stub.id = 4, stub.fromNode = 2, stub.toNode = 5, stub.section = 1, stub.material = 1;
+    m.members.push_back(stub);
+    const Vibration v = vibrate(m, 2);
+    if (stiff > 1e8) {
+      check_true(!v.trustworthy(), "past what rounding allows, it is not vouched for");
+      continue;
+    }
+    check_true(v.trustworthy() && v.rigid == 3, "half a free beam drifts three ways, whatever its joints");
+    check_rel(v.modes.at(0).hz, bend(whole, Iy) / 4, 3e-3, "and vibrates as the whole one does");
+    check_rel(v.modes.at(1).hz, bend(whole, Iz) / 4, 3e-3, "the strong way too");
   }
 
   // ---- (C) rigid motions, refusals, words ----
