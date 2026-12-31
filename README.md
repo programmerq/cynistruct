@@ -58,6 +58,7 @@ and `tests/test_published_structures.cpp` compares each with the printed result:
 | NACA TN 2414, box stiffened by posts, buckling in bending | 5% above | 7% above |
 | NACA TN 856, stringer panels, sheet buckling in compression | 18% below | inside the spread of three tests |
 | NASA TP-3007, six graphite-epoxy laminates in compression | buckling within 3.3%; stiffness exact | buckling 5% below to 13% above, mean 4% above; with a 3 in hole, mean 2% above |
+| NASA TP-1081, carbon-epoxy strips pulled at seven angles to the fibres | none given | breaking stress 18% below to 11% above, mean 5% below |
 | NACA TN 2637, eight sandwich plates in compression | 0.5 to 4% above | within 8%, mean 2% above |
 | NACA TN 2581, ten sandwich plates under pressure | deflection 0.5 to 2.4% less | within 11%, mean 1.5% less |
 | the TN 872 box, skin as sheet | skin shear stress within 2% | within 1%; 7% too soft without its end covers |
@@ -95,7 +96,7 @@ No dependencies beyond a C++17 compiler and CMake.
 
 ```bash
 make build                 # configure + build (CMake + CTest), -Wall -Wextra
-make test                  # build + run the whole suite (50 tests, about half a minute)
+make test                  # build + run the whole suite (51 tests, about half a minute)
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 
 # solve a model for one load case -> <prefix>.txt/.json/.html + a stdout summary
@@ -349,9 +350,13 @@ panels:
 - `direction` is the 0 degrees, laid flat on the sheet. Without it, it is a to b.
 - Any material can be a layer. One with a grain needs all six constants.
 - Reports give the largest stress in each layer, along and across its fibres.
+- Give a layer's material its five strengths and reports say how many times the load
+  the first layer fails at, and how: `Xt_MPa` and `Xc_MPa` pulled and pressed along the
+  fibres, `Yt_MPa` and `Yc_MPa` across them, `S12_MPa` in shear, all positive. They must
+  come from tests of the material as made (`include/loadpath/layer_failure.hpp`).
 
-**Stiffness and buckling only.** Nothing judges those stresses: no layer strength,
-peel, core crushing or face wrinkling. The per-panel buckling estimate skips
+**First failure is not the laminate's strength.** It may carry more after a layer cracks,
+or less at a hole or a joint. Peel, core crushing and face wrinkling are not looked at. The per-panel buckling estimate skips
 laminates, so use `--buckling` (`include/loadpath/laminate.hpp`).
 
 ### Member-end joint springs (`joint:`)
@@ -479,6 +484,7 @@ the most useful thing you can send.
 | `include/loadpath/member_stress.hpp` | peak axial + bending + torsion stress in a member |
 | `include/loadpath/shell_element.hpp` | four-node shell for sheet metal |
 | `include/loadpath/laminate.hpp` | bonded layers → the shell's stiffness; stress in each layer |
+| `include/loadpath/layer_failure.hpp` | those stresses and measured strengths → when a layer first fails, and how |
 | `include/loadpath/panel_mesh.hpp` | a panel between four nodes → a mesh of shells |
 | `include/loadpath/panel_buckling.hpp` | the load that buckles each panel, estimated |
 | `include/loadpath/buckling.hpp` | the loads that buckle the whole structure, and the shapes |

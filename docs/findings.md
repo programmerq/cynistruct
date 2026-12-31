@@ -3,6 +3,31 @@
 What was learned by running things, failures included. Newest first. Each entry
 says how to repeat it. The shapes are invented; none is a real structure.
 
+## 2026-12-31: a published breaking test of a composite, and what it leaves open
+
+NASA TP-1081 pulled strips of one carbon-epoxy sheet at seven angles to its fibres. Hashin's rule,
+given the laboratory's strengths, lands 18% below to 11% above, mean 5% below
+([`published_structures.md`](published_structures.md)).
+
+- **The two worst angles miss in opposite directions.** At 5 degrees it reads 11% high, at 10
+  degrees 18% low, and one strip was tested at each, so scatter cannot be told from error.
+- **The shear strength decides it.** With the maker's 6.52 ksi in place of the laboratory's 8.0,
+  the mean goes from 5% to 12% low.
+- To repeat: `./build/test_layer_failure`.
+
+## 2026-12-31: half a free body among very stiff joints
+
+`--frequencies` gave three near-zero frequencies for a free half body of sheets with thousands of
+stiff, weightless joints, and marked them as incomplete.
+
+- **Cause: supports along the centre plane made it look held**, and rounding in the stiff joints hid
+  the three free motions.
+- **The first fix was not enough.** The search then started from the average element, which the
+  joints set, and missed the lowest frequencies.
+- **The second was worse:** at one joint stiffness it vouched for frequencies that were rounding.
+  A floor set by what rounding can produce closed that.
+- To repeat: part (E) of `tests/test_frequencies.cpp`.
+
 ## 2026-12-30: where the time goes in a large sheet solve
 
 Nearly all of it is in factoring the stiffness matrix, and most of that was waiting for memory:

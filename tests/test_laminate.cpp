@@ -517,7 +517,7 @@ int main() {
                "every constant of the ply comes back");
 
     const std::string text = textReport(doc, r), json = jsonReport(doc, r);
-    for (const char* want : {"skin layer 2, tape at -45.0 deg", "layer strength, peel, core crushing and face wrinkling are not checked",
+    for (const char* want : {"skin layer 2, tape at -45.0 deg", "not judged: no layer's material gives strengths", "peel, core crushing and face wrinkling are not checked",
                              "1 laminated panels have no estimate; --buckling works out", "lowest 1 of 1"})
       check_true(text.find(want) != std::string::npos, std::string("text report says: ") + want);
     for (const char* want : {"\"von_mises\":null", "\"layers\":[{\"laminate\":\"skin\",\"layer\":1", "\"estimated\":false"})

@@ -34,6 +34,7 @@ what had to be supplied here. Nothing was adjusted to improve agreement.
 | NASA TP-3007, six graphite-epoxy laminates | buckling load | 0.2% below to 3.3% above | 5% below to 13% above, mean 4% above |
 | | the same with a 3 in hole | not printed | 5% below to 9% above, mean 2% above |
 | | end stiffness | exact | 4% below to 32% above, mean 10% above |
+| NASA TP-1081, one carbon-epoxy sheet at seven angles | stress at first failure | not printed | 18% below to 11% above, mean 5% below |
 | NACA TN 2637, eight sandwich plates | buckling load | 0.5 to 4% above | 6% below to 8% above, mean 2% above |
 | NACA TN 2581, ten sandwich plates | deflection under pressure | 0.5 to 2.4% less | 11% less to 8% more, mean 1.5% less |
 | Vieira & Silva, two frames | all displacements, five nodes | every printed digit | no test exists |
@@ -54,7 +55,9 @@ It does **not** make this a validated solver for vehicle structures:
   little about frames that work in bending.
 - **No welded joint is tested here**, and joint compliance usually dominates a
   welded frame. The shipped joint rates remain uncalibrated.
-- Only global stiffness is compared. No member force or stress is.
+- Only global stiffness and buckling are compared, and the breaking stress of plain
+  strips of one composite. No member force or stress is, nor the strength of a laminate
+  with layers at different angles.
 - The cases were solved after their answers were known.
 
 ## The cases
@@ -219,6 +222,27 @@ rivet spacing.
   report's theory clamps every edge, which is most of the difference.
 - The stringer's inertias are worked out from its drawing, not given.
 
+### NASA TP-1081: carbon-epoxy strips pulled off the fibre direction
+
+Sinclair & Chamis, *Mechanical Behavior and Fracture Characteristics of Off-Axis Fiber
+Composites, 1: Experimental Investigation*, December 1977. Strips 0.5 in wide, all eight
+layers one way, cut from one sheet of Modmor I / ERLA-4617 at angles to the fibres. Breaking
+stress in ksi (Table II, p. 13):
+
+| Angle, degrees | 5 | 10 | 15 | 30 | 45 | 60 | 75 |
+|---|---|---|---|---|---|---|---|
+| Ours | 61.4 | 40.9 | 28.2 | 12.1 | 7.2 | 5.1 | 4.2 |
+| Test | 55.2 | 49.8 | 28.7 | 12.7 | 7.5 | 5.7 | 4.5 |
+| Difference | +11% | -18% | -2% | -5% | -5% | -10% | -6% |
+
+- `tests/test_layer_failure.cpp` builds each strip and solves it; there is no deck. The strips
+  at 0 and 90 degrees supply two of the strengths, so they are not compared.
+- **One strip was tested at each angle** (p. 3), so the scatter is unknown. The rule cannot
+  follow both 5 and 10 degrees: the measured stress barely falls between them.
+- The shear strength is the laboratory's 8.0 ksi (Table I). How it was measured: could not
+  determine from this report. The maker's 6.52 ksi would put the mean 12% below.
+- It says nothing of compression, which was not tested, or of layers at several angles.
+
 ### NASA TP-3007: graphite-epoxy plates in compression
 
 Nemeth, *Buckling and Postbuckling Behavior of Square Compression-Loaded
@@ -302,7 +326,7 @@ textbook answers.
 
 ## Breaking it on purpose
 
-Run 2026-12-24, and 2026-12-30 for the plates, one change at a time:
+Run 2026-12-24, 2026-12-30 for the plates and 2026-12-31 for TP-1081, one change at a time:
 
 | Change | Result |
 |---|---|
@@ -315,6 +339,8 @@ Run 2026-12-24, and 2026-12-30 for the plates, one change at a time:
 | TN 872: far end free to warp | fails |
 | TN 872: cover shear stiffness up 5% | fails |
 | TN 872: corner flange area halved | fails |
+| TP-1081: shear left out of the matrix's failure | fails |
+| TP-1081: strengths pulled and pressed across the fibres swapped | fails |
 | TP-3007: E2 up 20% | fails |
 | TP-3007: one of each pair of skew layers turned the wrong way | fails |
 | TP-3007: laminate not mirrored | fails |

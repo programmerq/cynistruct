@@ -8,7 +8,7 @@ description: Build cynistruct and run its tests, and interpret what passing does
 ## The commands
 
 ```bash
-make test                  # configure, build, run all 50 tests. About half a minute.
+make test                  # configure, build, run all 51 tests. About half a minute.
 make test ARGS=<regex>     # focused, e.g. make test ARGS=validation
 make build                 # build without running
 make clean                 # remove build/

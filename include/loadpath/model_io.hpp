@@ -21,7 +21,10 @@
 //                 density_tonne_mm3?, alpha_per_K?, ...} ]
 //              # or a layer with a grain, for laminates only: E1_MPa along the
 //              # fibres, E2_MPa across, poisson12, G12_MPa in the sheet, G13_MPa
-//              # and G23_MPa through it. All six are needed.
+//              # and G23_MPa through it. All six are needed. OPTIONAL with them,
+//              # all five or none: its strengths Xt_MPa and Xc_MPa pulled and
+//              # pressed along the fibres, Yt_MPa and Yc_MPa across, S12_MPa in
+//              # shear (layer_failure.hpp).
 //   laminates: [ {id, plies: [ {material, t_mm, angle_deg?} ], repeat?, symmetric?} ]
 //              # OPTIONAL bonded layers, from the -normal face up. repeat: n
 //              # stacks the list n times; symmetric: true then adds its mirror
@@ -455,7 +458,18 @@ inline ModelDoc parseModel(const std::string& text,
         mat.nu = req_num(e, "poisson12", who);
         mat.G = req_num(e, "G12_MPa", who);
         mat.ply = PlyConstants{req_num(e, "E2_MPa", who), req_num(e, "G13_MPa", who), req_num(e, "G23_MPa", who)};
+        // All five strengths or none: a missing one would leave a way to fail unseen.
+        const char* names[5] = {"Xt_MPa", "Xc_MPa", "Yt_MPa", "Yc_MPa", "S12_MPa"};
+        if (std::any_of(names, names + 5, [&](const char* k) { return e.has(k); })) {
+          double v[5];
+          for (int i = 0; i < 5; ++i)
+            if (!((v[i] = req_num(e, names[i], who)) > 0))
+              throw std::runtime_error("model_io: " + who + " needs " + names[i] + " above zero; give pressing strengths as positive");
+          mat.strength = PlyStrength{v[0], v[1], v[2], v[3], v[4]};
+        }
       } else {
+        for (const char* k : {"Xt_MPa", "Xc_MPa", "Yt_MPa", "Yc_MPa", "S12_MPa"})
+          if (e.has(k)) throw std::runtime_error("model_io: " + who + " gives " + k + ", which needs a layer with a grain (E1_MPa)");
         mat.E = req_num(e, "E_MPa", who);
         mat.nu = req_num(e, "poisson", who);
       }
@@ -1134,6 +1148,9 @@ inline std::string serializeModel(const ModelDoc& doc) {
       o << "    E1_MPa: " << fnum(mat.E) << "\n    E2_MPa: " << fnum(mat.ply->E2) << "\n    poisson12: " << fnum(mat.nu)
         << "\n    G12_MPa: " << fnum(mat.shearModulus()) << "\n    G13_MPa: " << fnum(mat.ply->G13)
         << "\n    G23_MPa: " << fnum(mat.ply->G23) << "\n";
+      if (const auto& k = mat.strength)
+        o << "    Xt_MPa: " << fnum(k->Xt) << "\n    Xc_MPa: " << fnum(k->Xc) << "\n    Yt_MPa: " << fnum(k->Yt)
+          << "\n    Yc_MPa: " << fnum(k->Yc) << "\n    S12_MPa: " << fnum(k->S) << "\n";
     } else {
       o << "    E_MPa: " << fnum(mat.E) << "\n";
       o << "    poisson: " << fnum(mat.nu) << "\n";

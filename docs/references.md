@@ -132,6 +132,9 @@ agrees with the energy solution; the rest were not checked against an opened sou
 |---|---|---|
 | **Nettles, A. T.** (1994). *Basic Mechanics of Laminated Composite Plates.* NASA RP-1351. https://ntrs.nasa.gov/citations/19950009349 | The 6 x 6 stiffness in `laminate.hpp`: eqs. (43) to (48), pp. 19 and 20 | **open** |
 | **Whitney, J. M.** (1973). *Shear Correction Factors for Orthotropic Laminates Under Static Load.* J. Appl. Mech. **40**(1), 302-304. https://doi.org/10.1115/1.3422950 | The idea of shear stiffness from equilibrium. Not opened: derived here and checked by summing thin slices, so no equation number | paywalled |
+| **Hashin, Z.** (1980). *Failure Criteria for Unidirectional Fiber Composites.* J. Appl. Mech. **47**(2), 329-334. https://doi.org/10.1115/1.3153664 | `layer_failure.hpp`: eqs. (24) to (27), p. 332. Seen in part only; checked against Table 1 of the next row | paywalled |
+| **Dávila, C. G. & Camanho, P. P.** (2003). *Failure Criteria for FRP Laminates in Plane Stress.* NASA/TM-2003-212663. https://ntrs.nasa.gov/citations/20040001363 | The same four rules in one place, Table 1, and what they miss under pressure across the fibres | **open** |
+| **Sinclair, J. H. & Chamis, C. C.** (1977). *Mechanical Behavior and Fracture Characteristics of Off-Axis Fiber Composites, 1: Experimental Investigation.* NASA TP-1081. https://ntrs.nasa.gov/citations/19780005195 | Strengths and breaking stresses in `tests/test_layer_failure.cpp`: Tables I and II, p. 13 | **open** |
 
 Navier's plate solution in `tests/test_laminate.cpp` is derived in the test, not taken
 from a page.

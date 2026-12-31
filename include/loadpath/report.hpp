@@ -25,6 +25,8 @@
 #include <vector>
 
 #include "loadpath/assembly.hpp"
+#include "loadpath/layer_failure.hpp"
+#include "loadpath/laminate.hpp"
 #include "loadpath/member_stress.hpp"
 #include "loadpath/model_io.hpp"
 #include "loadpath/solver.hpp"
@@ -135,6 +137,9 @@ struct LayerPeak {
   std::size_t ply = 0;
   std::array<double, 3> stress{};
   std::array<std::string, 3> where{};  // shell labels
+  bool judged = false;                 // its material gives strengths
+  LayerFailure first{};                // the lowest anywhere in the layer
+  std::string failsIn;                 // shell label
 };
 
 inline std::vector<LayerPeak> layerPeaks(const ModelDoc& doc, const Result& res) {
@@ -142,7 +147,11 @@ inline std::vector<LayerPeak> layerPeaks(const ModelDoc& doc, const Result& res)
   std::vector<std::size_t> start;
   for (const Laminate& l : doc.model.laminates) {
     start.push_back(out.size());
-    for (std::size_t k = 0; k < l.plies.size(); ++k) out.push_back({l.id, k, {}, {}});
+    for (std::size_t k = 0; k < l.plies.size(); ++k) {
+      LayerPeak p;
+      p.laminate = l.id, p.ply = k, p.judged = detail_laminate::plyMaterial(doc.model, l.plies[k]).strength.has_value();
+      out.push_back(p);
+    }
   }
   for (std::size_t i = 0; i < res.shellForces.size(); ++i) {
     const Shell& sh = doc.model.shells[i];
@@ -157,9 +166,35 @@ inline std::vector<LayerPeak> layerPeaks(const ModelDoc& doc, const Result& res)
             peak.stress[c] = p.s[c];
             peak.where[c] = i < doc.shellLabel.size() ? doc.shellLabel[i] : std::to_string(sh.id);
           }
+        if (!peak.judged) continue;
+        const LayerFailure f = layerFailure(*detail_laminate::plyMaterial(doc.model, l.plies[p.ply]).strength, p.s);
+        if (f.factor < peak.first.factor) {
+          peak.first = f;
+          peak.failsIn = i < doc.shellLabel.size() ? doc.shellLabel[i] : std::to_string(sh.id);
+        }
       }
   }
   return out;
+}
+
+// One line on the first layer to fail, saying how many it covers.
+inline std::string firstFailureLine(const ModelDoc& doc, const std::vector<LayerPeak>& peaks) {
+  const LayerPeak* w = nullptr;
+  std::size_t judged = 0;
+  for (const LayerPeak& p : peaks) {
+    judged += p.judged;
+    if (p.judged && std::isfinite(p.first.factor) && (!w || p.first.factor < w->first.factor)) w = &p;
+  }
+  if (!judged) return "not judged: no layer's material gives strengths";
+  std::ostringstream o;
+  o.precision(4);
+  if (w)
+    o << (w->first.factor < 1 ? "FAILS at " : "first failure at ") << w->first.factor << " times this load, " << w->first.mode << ", in "
+      << doc.laminateLabel[static_cast<std::size_t>(w->laminate)] << " layer " << w->ply + 1 << ", " << w->failsIn;
+  else
+    o << "no stress in the layers judged";
+  if (judged < peaks.size()) o << " (only " << judged << " of " << peaks.size() << " layers give strengths)";
+  return o.str();
 }
 
 // One line on the most highly stressed sheet element.
@@ -321,7 +356,8 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
     o << "  peak sheet stress = " << peakSheetLine(sps) << "\n";
     if (!m.laminates.empty()) {
       o << "\n== Laminates — largest stress in each layer [MPa], first layer on the -normal face ==\n";
-      for (const LayerPeak& p : layerPeaks(doc, res)) {
+      const std::vector<LayerPeak> peaks = layerPeaks(doc, res);
+      for (const LayerPeak& p : peaks) {
         const Ply& ply = m.laminates[static_cast<std::size_t>(p.laminate)].plies[p.ply];
         o.precision(1);
         o << "  " << doc.laminateLabel[static_cast<std::size_t>(p.laminate)] << " layer " << p.ply + 1 << ", "
@@ -330,9 +366,11 @@ inline std::string textReport(const ModelDoc& doc, const Result& res) {
         o.precision(3);
         for (std::size_t c = 0; c < 3; ++c)
           o << "  " << name[c] << " " << p.stress[c] << (p.where[c].empty() ? "" : " in " + p.where[c]);
+        if (p.judged && std::isfinite(p.first.factor)) o << "  first fails at " << p.first.factor << " x, " << p.first.mode;
         o << "\n";
       }
-      o << "  stress only: layer strength, peel, core crushing and face wrinkling are not checked\n";
+      o << "  " << firstFailureLine(doc, peaks) << "\n"
+        << "  peel, core crushing and face wrinkling are not checked\n";
     }
     std::vector<PanelCheck> checks = checkPanels(doc, res);
     o << "\n== Sheet buckling — estimate, each panel simply supported ==\n";
@@ -473,7 +511,9 @@ inline std::string jsonReport(const ModelDoc& doc, const Result& res) {
         o << (i ? "," : "") << "{\"laminate\":\""
           << jesc(doc.laminateLabel[static_cast<std::size_t>(peaks[i].laminate)]) << "\",\"layer\":" << peaks[i].ply + 1
           << ",\"along\":" << jnum(peaks[i].stress[0]) << ",\"across\":" << jnum(peaks[i].stress[1])
-          << ",\"shear\":" << jnum(peaks[i].stress[2]) << "}";
+          << ",\"shear\":" << jnum(peaks[i].stress[2]) << ",\"judged\":" << (peaks[i].judged ? "true" : "false")
+          << ",\"fails_at\":" << (std::isfinite(peaks[i].first.factor) ? jnum(peaks[i].first.factor) : std::string("null"))
+          << ",\"fails_by\":\"" << peaks[i].first.mode << "\"}";
     }
     o << "],\"panels\":[";
     const std::vector<PanelCheck> checks = checkPanels(doc, res);
