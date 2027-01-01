@@ -75,16 +75,18 @@ inline std::array<double, 3> scenarioDir(LoadCase c) {
 
 // FMVSS 216a platen unit normal (the direction the platen pushes into the roof).
 // Start straight down (0,0,-1); ROLL about +X (longitudinal) by rollDeg toward
-// +Y (outboard), then PITCH about +Y (lateral) by pitchDeg nose-down (toward -X,
-// i.e. forward). Rotation algebra gives, exactly:
-//     n = ( -sin(pitch)cos(roll),  sin(roll),  -cos(pitch)cos(roll) )
+// +Y, then PITCH about Y (lateral) by pitchDeg so the platen's FRONT edge is the
+// low one (S7.3(a)). A plate low at the front faces down and back, so it pushes
+// the roof REARWARD, +X. Rotation algebra gives, exactly:
+//     n = (  sin(pitch)cos(roll),  sin(roll),  -cos(pitch)cos(roll) )
 // which is a unit vector (rotations preserve norm). FMVSS 216a: pitch 5°, roll
-// 25°. @design 2026-07-20; @source (49 CFR 571.216a platen orientation).
+// 25°. @design 2026-07-20; @source (49 CFR 571.216a S7.3, S7.5). @design 2027-01-01:
+// the sign of X, which pushed the roof forward until then.
 inline std::array<double, 3> platenNormalFMVSS216(double pitchDeg = 5.0,
                                                   double rollDeg = 25.0) {
   const double p = pitchDeg * units::pi / 180.0;
   const double r = rollDeg * units::pi / 180.0;
-  return {{-std::sin(p) * std::cos(r), std::sin(r), -std::cos(p) * std::cos(r)}};
+  return {{std::sin(p) * std::cos(r), std::sin(r), -std::cos(p) * std::cos(r)}};
 }
 
 namespace detail_scn {

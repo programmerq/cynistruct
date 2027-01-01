@@ -124,14 +124,14 @@ vehicle's crash performance.
 ## Roof-crush **analog** (FMVSS 216a) — `roofcrush`
 
 **Formulation.** A quasi-static **platen** load on the **front roof-rail /
-A-pillar-top** nodes, at the standard platen orientation: **5° pitch nose-down**
+A-pillar-top** nodes, at the standard platen orientation: **5° pitch, front edge low**
 about the lateral (Y) axis and **25° roll outboard** about the longitudinal (X)
 axis. Starting from straight-down and applying roll-then-pitch gives the exact
 unit platen normal
 
 ```
-n = ( −sin(pitch)·cos(roll),  sin(roll),  −cos(pitch)·cos(roll) )
-  = ( −0.0790,  0.4226,  −0.9029 )     for pitch 5°, roll 25°
+n = (  sin(pitch)·cos(roll),  sin(roll),  −cos(pitch)·cos(roll) )
+  = (  0.0790,  0.4226,  −0.9029 )     for pitch 5°, roll 25°
 ```
 
 The platen magnitude is **SWR × vehicle weight**, where the vehicle weight is the
