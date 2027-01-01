@@ -359,6 +359,10 @@ panels:
 or less at a hole or a joint. Peel, core crushing and face wrinkling are not looked at. The per-panel buckling estimate skips
 laminates, so use `--buckling` (`include/loadpath/laminate.hpp`).
 
+**A very soft middle layer needs more care.** In laminated glass the buckling load of a single
+layered sheet drops with every finer mesh and means nothing. Model each ply as its own sheet
+there, as `experiments/windshield_frame.py` does.
+
 ### Member-end joint springs (`joint:`)
 
 Each member end can carry 6-DOF linear joint springs. A member with no `joint:`
@@ -497,7 +501,7 @@ the most useful thing you can send.
 | `docs/published_structures.md` | those decks: sources, results, assumptions, blind spots |
 | `tools/gen_published_decks.py` | writes them |
 | `docs/findings.md` | what was learned by running things, failures included |
-| `experiments/` | invented structures: ladders, boxes, a crude car body, and what they do |
+| `experiments/` | invented structures: ladders, boxes, a crude car body, a rough convertible windshield frame, and what they do |
 | `docs/agent_brief.md` | cold-start brief: what this is, what is checked, what is open |
 | `docs/formulation.md` | the locked beam formulation, term by term |
 | `docs/joint_springs.md` | joint-spring contract, rate formulas, what they are worth |

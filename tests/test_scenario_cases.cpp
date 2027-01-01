@@ -131,7 +131,11 @@ int main() {
 
     // platen unit normal has the FMVSS 216a components.
     const double pitch = 5.0 * units::pi / 180.0, roll = 25.0 * units::pi / 180.0;
-    check_rel(cr.platenNormal[0], -std::sin(pitch) * std::cos(roll), 1e-9, "platen nx = -sin5 cos25");
+    check_rel(cr.platenNormal[0], std::sin(pitch) * std::cos(roll), 1e-9, "platen nx = sin5 cos25");
+    // 49 CFR 571.216a S7.3(a): the platen's long axis runs forward (-X) and 5 deg DOWN. It lies
+    // in the face, so the push is square to it. Demonstrated failing 2027-01-01: nx negated.
+    check_near(-std::cos(pitch) * cr.platenNormal[0] - std::sin(pitch) * cr.platenNormal[2], 0.0, 1e-12,
+               "platen pushes square to an axis that is low at the front");
     check_rel(cr.platenNormal[1], std::sin(roll), 1e-9, "platen ny = sin25 (25deg roll)");
     check_rel(cr.platenNormal[2], -std::cos(pitch) * std::cos(roll), 1e-9, "platen nz = -cos5 cos25");
     const double nmag = std::sqrt(cr.platenNormal[0] * cr.platenNormal[0] +

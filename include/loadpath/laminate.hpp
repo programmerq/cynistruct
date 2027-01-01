@@ -26,6 +26,10 @@
 //   - peel, or stress concentrations at free edges, holes and joints;
 //   - crushing of the core, or wrinkling of a face on it. Both can come before
 //     the buckling that buckling.hpp finds;
+//   - a stiff layer bending on its own over a very soft one. Two 2.1 mm glass
+//     plies on 1.1 MPa film come out about 20% too soft pressed on the face, and
+//     their buckling load falls without limit as the mesh is refined. Give each
+//     stiff layer a sheet of its own there (experiments/windshield_frame.py);
 //   - heat, moisture, or stress left by curing;
 //   - the coupling of mass to rotation where an unsymmetric stack has layers of
 //     different density.

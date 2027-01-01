@@ -3,6 +3,39 @@
 What was learned by running things, failures included. Newest first. Each entry
 says how to repeat it. The shapes are invented; none is a real structure.
 
+## 2027-01-01: a convertible's windshield frame upside down, with and without glass
+
+**The glass barely helps a windshield frame hold the car up.** It adds 3 to 5% in stiffness and lets the
+metal take 4 to 9% more before it yields. Repeat with `python3 experiments/windshield_frame.py`.
+
+The frame is approximate: about the size of a first-generation Mazda Miata, with that car's glass size and
+weight, and every steel section guessed. Loads are in car weights, 9709 N.
+
+| Push on the header's ends | Glass | Stiffness, N/mm | Metal first yields | First buckles |
+|---|---|---|---|---|
+| Straight down, both ends | no | 842 | 0.57 | 46 |
+| | yes | 864 | 0.59 | 45 |
+| Roof crush angles, one end | no | 427 | 0.31 | 31 |
+| | yes | 449 | 0.34 | 24 to 28 |
+| Straight sideways, one end | no | 757 | 0.32 | 24 |
+| | yes | 1868 | 0.83 | 10 to 11 |
+
+- **Why so little:** the pillars lean back, so weight on the header folds them rearward about their feet, and
+  the glass simply tips with them. Pushed sideways, the opening would go out of square. The glass stops that, and
+  the frame is 2.5 times as stiff. A closed car's roof stops the folding, so this says nothing about those.
+- **Yield comes long before buckling**, at a pillar's foot. Yield is not collapse: the frame would carry more
+  while it bends, and nothing here follows it.
+- **The comparison holds; the car weights do not.** Over 16 changes to the guesses the glass adds 1 to 10% straight
+  down and 3 to 13% at the crush angles. First yield with glass runs from 0.20 to 0.95 car weights, mostly on
+  the pillar's section. The top end of both gains needs urethane twelve times as stiff as its data sheets say.
+- **The glass and bead are not the limit** in the first two. At first yield the glass is at about a twentieth of its breaking stress,
+  and the bead carries less shear than that share of its own. Glass edges, and pull on the bead, were not judged.
+- **First answer, wrong:** glass seemed to cut the buckling load from 46 to 8, then to 1.9 on finer meshes.
+  One layered sheet over so soft a film ripples at ever shorter waves. With each ply a sheet of its own the
+  answer is steady straight down, and still drops from 28 to 24 at the crush angles on a mesh three times finer.
+- **Found on the way:** `roofcrush` pushed the roof forward. The standard's plate is low at the front
+  (49 CFR 571.216a S7.3), which pushes it back. Fixed; the two-door demo's stiffness there moved by 0.1%.
+
 ## 2026-12-31: a published breaking test of a composite, and what it leaves open
 
 NASA TP-1081 pulled strips of one carbon-epoxy sheet at seven angles to its fibres. Hashin's rule,
